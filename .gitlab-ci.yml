@@ -571,7 +571,7 @@ pages:
 renovate:
   stage: maintenance
   needs: []
-  image: ghcr.io/renovatebot/renovate:44.221.4
+  image: ghcr.io/renovatebot/renovate:45.10.0
   # Two runs at once would race on the same branches.
   resource_group: renovate
   timeout: 1h
