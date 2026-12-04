@@ -68,7 +68,7 @@ jobs:
       - uses: renovatebot/github-action@v48.0.1
         with:
           token: ${{ secrets.RENOVATE_TOKEN }}
-          renovate-version: 45.12.1
+          renovate-version: 45.14.1
           mount-docker-socket: false
         env:
           # This repository only, not every repository the token can reach.
