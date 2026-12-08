@@ -7,6 +7,7 @@ import { RouterModule } from '@angular/router';
 import { AppHeaderComponent } from '../app-header/app-header.component';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { CommandPaletteComponent } from '../../components/command-palette/command-palette.component';
+import { UndoToastComponent } from '../../components/ui/undo-toast/undo-toast.component';
 
 @Component({
   selector: 'app-layout',
@@ -17,6 +18,7 @@ import { CommandPaletteComponent } from '../../components/command-palette/comman
     AppSidebarComponent,
     BackdropComponent,
     CommandPaletteComponent,
+    UndoToastComponent,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,

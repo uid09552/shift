@@ -22,6 +22,8 @@ import {
   leaveDays,
 } from '../../../shared/services/leave.service';
 import { UserService } from '../../../shared/services/user.service';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 
 type Tab = 'requests' | 'overview' | 'rules';
 
@@ -62,7 +64,7 @@ function today(): string {
 @Component({
   selector: 'app-leave',
   standalone: true,
-  imports: [CommonModule, FormsModule, PageBreadcrumbComponent, TranslatePipe, ErrorNoticeComponent, LoadErrorComponent],
+  imports: [EmptyStateComponent, SkeletonComponent, CommonModule, FormsModule, PageBreadcrumbComponent, TranslatePipe, ErrorNoticeComponent, LoadErrorComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './leave.component.html',
 })

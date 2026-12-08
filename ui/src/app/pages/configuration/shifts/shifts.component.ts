@@ -6,6 +6,8 @@ import { SavedNoticeComponent } from '../../../shared/components/form/form-page/
 import { ButtonComponent } from '../../../shared/components/ui/button/button.component';
 import { IconButtonComponent } from '../../../shared/components/ui/icon-button/icon-button.component';
 import { LoadErrorComponent } from '../../../shared/components/ui/load-error/load-error.component';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 import { ImportDialogComponent } from '../../../shared/components/import-dialog/import-dialog.component';
 import { ImportConfirmation } from '../../../shared/components/import-dialog/import.models';
 import { ErrorNoticeComponent } from '../../../shared/components/ui/error-notice/error-notice.component';
@@ -21,6 +23,8 @@ import { crossesMidnight, trimTime, weekdayName } from './shift-time';
   selector: 'app-shifts',
   standalone: true,
   imports: [
+    SkeletonComponent,
+    EmptyStateComponent,
     CommonModule,
     PageBreadcrumbComponent,
     SavedNoticeComponent,
@@ -112,9 +116,7 @@ import { crossesMidnight, trimTime, weekdayName } from './shift-time';
           <tbody class="table-striped">
             @if (loading) {
               <tr>
-                <td colspan="5" class="table-empty">
-                  {{ 'shifts.loading' | t }}
-                </td>
+                <td colspan="5" class="p-0"><app-skeleton variant="table" [rows]="5" [cols]="5" [label]="\'shifts.loading\' | t" /></td>
               </tr>
             } @else if (loadError) {
               <tr>
@@ -124,12 +126,14 @@ import { crossesMidnight, trimTime, weekdayName } from './shift-time';
               </tr>
             } @else if (shifts.length === 0) {
               <tr>
-                <td colspan="5" class="table-empty">
-                  <svg class="mx-auto mb-3 h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
-                  </svg>
-                  <p class="text-sm">{{ 'shifts.empty' | t }}</p>
+                <td colspan="5" class="p-0">
+                  <app-empty-state
+                    icon="calendar"
+                    [title]="'shifts.emptyTitle' | t"
+                    [message]="'shifts.emptyHint' | t"
+                    [actionLabel]="'shifts.add' | t"
+                    (action)="openAddForm()"
+                  />
                 </td>
               </tr>
             } @else {

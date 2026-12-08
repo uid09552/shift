@@ -8,6 +8,8 @@ import { SavedNoticeComponent } from '../../../shared/components/form/form-page/
 import { ButtonComponent } from '../../../shared/components/ui/button/button.component';
 import { IconButtonComponent } from '../../../shared/components/ui/icon-button/icon-button.component';
 import { LoadErrorComponent } from '../../../shared/components/ui/load-error/load-error.component';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 import { ImportDialogComponent } from '../../../shared/components/import-dialog/import-dialog.component';
 import { ImportConfirmation } from '../../../shared/components/import-dialog/import.models';
 import { ErrorNoticeComponent } from '../../../shared/components/ui/error-notice/error-notice.component';
@@ -23,6 +25,8 @@ import { PlannerSettingsService } from '../../../shared/services/planner-setting
   selector: 'app-user-profiles',
   standalone: true,
   imports: [
+    SkeletonComponent,
+    EmptyStateComponent,
     CommonModule,
     PageBreadcrumbComponent,
     SavedNoticeComponent,
@@ -117,9 +121,7 @@ import { PlannerSettingsService } from '../../../shared/services/planner-setting
           <tbody class="table-striped">
             @if (loading) {
               <tr>
-                <td colspan="5" class="table-empty">
-                  {{ 'userProfiles.loading' | t }}
-                </td>
+                <td colspan="5" class="p-0"><app-skeleton variant="table" [rows]="5" [cols]="5" [label]="\'userProfiles.loading\' | t" /></td>
               </tr>
             } @else if (loadError) {
               <tr>
@@ -129,8 +131,14 @@ import { PlannerSettingsService } from '../../../shared/services/planner-setting
               </tr>
             } @else if (employees.length === 0 && !loading) {
               <tr>
-                <td colspan="5" class="table-empty">
-                  {{ 'userProfiles.empty' | t }}
+                <td colspan="5" class="p-0">
+                  <app-empty-state
+                    icon="people"
+                    [title]="'userProfiles.emptyTitle' | t"
+                    [message]="'userProfiles.emptyHint' | t"
+                    [actionLabel]="'userProfiles.add' | t"
+                    (action)="openAddForm()"
+                  />
                 </td>
               </tr>
             } @else {

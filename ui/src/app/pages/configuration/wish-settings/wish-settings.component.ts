@@ -13,6 +13,7 @@ import { PageBreadcrumbComponent } from '../../../shared/components/common/page-
 import { LabelComponent } from '../../../shared/components/form/label/label.component';
 import { ButtonComponent } from '../../../shared/components/ui/button/button.component';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
 
 /** The three states, in the order they are offered. */
 const MODES: { value: WishMode; label: string; hint: string }[] = [
@@ -36,6 +37,7 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
   selector: 'app-wish-settings',
   standalone: true,
   imports: [
+    SkeletonComponent,
     CommonModule,
     FormsModule,
     PageBreadcrumbComponent,
@@ -51,8 +53,8 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
     </p>
 
     @if (loading) {
-      <div class="rounded-2xl border border-gray-200 bg-white px-5 py-12 text-center text-sm text-gray-400 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-500">
-        {{ 'wishSettings.loading' | t }}
+      <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+        <app-skeleton variant="lines" [rows]="4" [label]="'wishSettings.loading' | t" />
       </div>
     } @else {
       <div class="space-y-6">

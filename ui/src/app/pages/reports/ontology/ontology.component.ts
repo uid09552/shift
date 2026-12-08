@@ -53,6 +53,7 @@ import {
   endId,
   neighbourhood,
 } from './ontology-graph';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
 
 type SimNode = GraphNode & SimulationNodeDatum;
 type SimLink = Omit<GraphLink, 'source' | 'target'> & SimulationLinkDatum<SimNode>;
@@ -82,7 +83,7 @@ const SHAPE: Record<NodeType, string> = {
 @Component({
   selector: 'app-ontology',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, PageBreadcrumbComponent, LoadErrorComponent, TranslatePipe],
+  imports: [SkeletonComponent, CommonModule, FormsModule, RouterModule, PageBreadcrumbComponent, LoadErrorComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   // d3 creates the SVG elements outside Angular's templates; the stylesheet
   // scopes itself to the host class `rel` instead.
@@ -177,7 +178,7 @@ const SHAPE: Record<NodeType, string> = {
       @if (error) {
         <app-load-error [message]="error | t" (retry)="load()" />
       } @else if (!graph) {
-        <p class="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500">{{ 'ontology.loading' | t }}</p>
+        <app-skeleton class="p-5" variant="chart" [label]="'ontology.loading' | t" />
       } @else if (!graph.nodes.length) {
         <div class="px-5 py-12 text-center" data-testid="ontology-empty">
           <p class="text-sm text-gray-500 dark:text-gray-400">{{ 'ontology.empty' | t }}</p>

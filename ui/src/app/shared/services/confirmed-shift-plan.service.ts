@@ -41,11 +41,12 @@ export interface CreateConfirmedShiftPlanRequest {
 }
 
 /**
- * Marks a write as part of a short-notice replacement, so the change notices
- * the employees get say so (`X-Change-Source`). Every other write is "manual".
+ * Marks a write as part of a short-notice replacement, or as the undo of an
+ * earlier edit, so the change notices the employees get and the audit log say
+ * so (`X-Change-Source`). Every other write is "manual".
  */
 export interface RosterWriteOptions {
-  source?: 'replacement';
+  source?: 'replacement' | 'undo';
 }
 
 function sourceHeaders(options?: RosterWriteOptions): { headers?: HttpHeaders } {

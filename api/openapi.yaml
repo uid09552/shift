@@ -4653,7 +4653,7 @@ paths:
         Every change notice created in the period (UTC days), oldest first: the
         employee and the roster day, workstation, shift and absence before and
         after, the source (`manual`, `take_as_plan`, `absence`, `swap`,
-        `replacement`), the actor, the reason and when it was acknowledged (null
+        `replacement`, `undo`), the actor, the reason and when it was acknowledged (null
         while unread). Planners and admins only. At most one year per request.
       operationId: getChangeFacts
       parameters:
@@ -8025,7 +8025,7 @@ components:
           description: The entry after the change; null when it was removed
         source:
           type: string
-          enum: [manual, take_as_plan, absence, swap, replacement]
+          enum: [manual, take_as_plan, absence, swap, replacement, undo]
         actor:
           type: string
           nullable: true
@@ -9650,10 +9650,11 @@ components:
       required: false
       description: >
         `replacement` marks a manual roster edit as a short-notice replacement in its
-        change notices; anything else is ignored.
+        change notices; `undo` marks it as taking back an edit just made (the
+        notice and the audit log say so). Anything else is ignored.
       schema:
         type: string
-        enum: [replacement]
+        enum: [replacement, undo]
 
     SwapId:
       name: swapId

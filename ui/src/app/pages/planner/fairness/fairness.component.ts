@@ -19,6 +19,8 @@ import {
   targetDelta,
   teamSpread,
 } from './fairness-stats';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 
 type Preset = 'thisMonth' | 'lastMonth' | 'thisQuarter' | 'last3Months' | 'last6Months' | 'last12Months' | 'custom';
 
@@ -30,7 +32,7 @@ type Preset = 'thisMonth' | 'lastMonth' | 'thisQuarter' | 'last3Months' | 'last6
 @Component({
   selector: 'app-fairness',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, PageBreadcrumbComponent, LoadErrorComponent, TranslatePipe],
+  imports: [EmptyStateComponent, SkeletonComponent, CommonModule, FormsModule, RouterModule, PageBreadcrumbComponent, LoadErrorComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-page-breadcrumb pageTitle="nav.fairness" />
@@ -74,9 +76,9 @@ type Preset = 'thisMonth' | 'lastMonth' | 'thisQuarter' | 'last3Months' | 'last6
       @if (error) {
         <app-load-error [message]="error | t" (retry)="load()" />
       } @else if (!report) {
-        <p class="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500">{{ 'fairness.loading' | t }}</p>
+        <app-skeleton class="px-5 py-4" variant="table" [rows]="6" [cols]="6" [label]="'fairness.loading' | t" />
       } @else if (team.working === 0) {
-        <p class="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500">{{ 'fairness.empty' | t }}</p>
+        <app-empty-state icon="chart" [title]="'fairness.empty' | t" />
       } @else {
         <div class="transition-opacity" [class.opacity-50]="loading">
           <!-- How far apart the team is -->

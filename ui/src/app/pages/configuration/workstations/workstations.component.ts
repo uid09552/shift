@@ -8,6 +8,8 @@ import { SavedNoticeComponent } from '../../../shared/components/form/form-page/
 import { ButtonComponent } from '../../../shared/components/ui/button/button.component';
 import { IconButtonComponent } from '../../../shared/components/ui/icon-button/icon-button.component';
 import { LoadErrorComponent } from '../../../shared/components/ui/load-error/load-error.component';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 import { ImportDialogComponent } from '../../../shared/components/import-dialog/import-dialog.component';
 import { ImportConfirmation } from '../../../shared/components/import-dialog/import.models';
 import { ErrorNoticeComponent } from '../../../shared/components/ui/error-notice/error-notice.component';
@@ -54,6 +56,8 @@ type DeactivateMode = 'complete' | 'period';
   selector: 'app-workstations',
   standalone: true,
   imports: [
+    SkeletonComponent,
+    EmptyStateComponent,
     CommonModule,
     FormsModule,
     TitleCasePipe,
@@ -151,9 +155,7 @@ type DeactivateMode = 'complete' | 'period';
           <tbody class="table-striped">
             @if (loading) {
               <tr>
-                <td colspan="7" class="table-empty">
-                  {{ 'workstations.loading' | t }}
-                </td>
+                <td colspan="7" class="p-0"><app-skeleton variant="table" [rows]="5" [cols]="7" [label]="\'workstations.loading\' | t" /></td>
               </tr>
             } @else if (loadError) {
               <tr>
@@ -163,12 +165,14 @@ type DeactivateMode = 'complete' | 'period';
               </tr>
             } @else if (workstations.length === 0) {
               <tr>
-                <td colspan="7" class="table-empty">
-                  <svg class="mx-auto mb-3 h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                  </svg>
-                  <p class="text-sm">{{ 'workstations.empty' | t }}</p>
+                <td colspan="7" class="p-0">
+                  <app-empty-state
+                    icon="inbox"
+                    [title]="'workstations.emptyTitle' | t"
+                    [message]="'workstations.emptyHint' | t"
+                    [actionLabel]="'workstations.add' | t"
+                    (action)="openAddForm()"
+                  />
                 </td>
               </tr>
             } @else {

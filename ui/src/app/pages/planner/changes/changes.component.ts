@@ -8,6 +8,8 @@ import { UserService } from '../../../shared/services/user.service';
 import { EmployeeService } from '../../../shared/services/employee.service';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 
 type Tab = 'mine' | 'unseen';
 
@@ -19,7 +21,7 @@ type Tab = 'mine' | 'unseen';
 @Component({
   selector: 'app-changes',
   standalone: true,
-  imports: [CommonModule, PageBreadcrumbComponent, TranslatePipe],
+  imports: [EmptyStateComponent, SkeletonComponent, CommonModule, PageBreadcrumbComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './changes.component.html',
 })

@@ -1,0 +1,189 @@
+<!-- Who is on this station / shift on this day -->
+<app-modal
+  [isOpen]="store.detail !== null"
+  ariaLabelledby="schedule-detail-title"
+  className="max-w-[560px] m-4"
+  (close)="store.detail = null"
+>
+  @if (store.detail) {
+    <div class="p-5 sm:p-6">
+      <div class="flex items-center gap-2.5 pr-10">
+        @if (store.detail.color) {
+          <span class="h-5 w-1.5 shrink-0 rounded-full" [style.backgroundColor]="store.detail.color"></span>
+        }
+        <h4 id="schedule-detail-title" class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ store.detail.title }}</h4>
+      </div>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        {{ detailDateLabel(store.detail.day) }} · {{ 'schedule.assignedCount' | t: { count: store.detail.total } }}
+      </p>
+
+      <div class="mt-5 max-h-[60vh] space-y-4 overflow-y-auto">
+        @for (bucket of store.detail.buckets; track bucket.shift?.id ?? 'none') {
+          <div>
+            <div class="flex items-baseline gap-2 border-b border-gray-100 pb-1.5 dark:border-white/[0.08]">
+              <span
+                class="text-sm font-semibold"
+                [style.color]="getShiftColor(bucket.shift)"
+              >
+                {{ bucket.shift?.name ?? ('schedule.unknownShift' | t) }}
+              </span>
+              <span class="text-xs tabular-nums text-gray-400 dark:text-gray-500">
+                {{ bucketTimeLabel(bucket, store.detail.day.date) }}
+              </span>
+              <span
+                class="ml-auto text-xs font-semibold tabular-nums"
+                [class]="bucketShort(bucket)
+                  ? 'text-warning-600 dark:text-warning-400'
+                  : 'text-gray-500 dark:text-gray-400'"
+              >
+                {{ bucket.required ? bucket.people.length + '/' + bucket.required : bucket.people.length }}
+              </span>
+            </div>
+
+            <ul class="divide-y divide-gray-100 dark:divide-white/[0.05]">
+              @for (person of bucket.people; track person.employeeId) {
+                <li>
+                  <button
+                    type="button"
+                    (click)="store.goToEmployeeCalendar(person.employeeId)"
+                    class="flex w-full items-center gap-3 py-2 text-left transition-colors hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:hover:text-brand-400"
+                    [title]="'schedule.openEmployeeCalendarClick' | t"
+                  >
+                    <span
+                      class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200"
+                    >
+                      {{ person.employeeName.charAt(0).toUpperCase() }}
+                    </span>
+                    <span class="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                      {{ person.employeeName }}
+                    </span>
+                    <span class="ml-auto shrink-0 text-xs text-gray-500 dark:text-gray-400">
+                      {{ person.workstation?.name ?? ('schedule.noWorkstation' | t) }}
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+
+            @if (bucketShort(bucket)) {
+              <p class="mt-1.5 text-xs text-warning-600 dark:text-warning-400">
+                {{ 'schedule.understaffedBy' | t: { count: bucket.required - bucket.people.length } }}
+              </p>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+</app-modal>
+
+<!-- An employee's swap request: who would give which shift to whom, before it is sent -->
+<app-modal
+  [isOpen]="swap.pending !== null"
+  ariaLabelledby="swap-confirm-title"
+  className="max-w-[560px] m-4"
+  (close)="swap.cancelRequest()"
+>
+  @if (swap.pending) {
+    <div class="p-5 sm:p-6" data-testid="swap-confirm-dialog">
+      <h4 id="swap-confirm-title" class="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">{{ 'swaps.confirmTitle' | t }}</h4>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ 'swaps.confirmText' | t }}</p>
+
+      <div class="mt-5 space-y-3">
+        @for (row of swap.pending.rows; track row.name) {
+          <div class="rounded-xl border border-gray-200 p-4 dark:border-white/[0.08]">
+            <div class="mb-3 flex items-center gap-2.5">
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                {{ row.name.charAt(0).toUpperCase() }}
+              </span>
+              <span class="text-sm font-semibold text-gray-800 dark:text-white/90">{{ row.name }}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              @for (side of [row.from, row.to]; track $index) {
+                <div class="min-w-0 flex-1 rounded-lg px-3 py-2" [style.backgroundColor]="getShiftBg(side.shift)" [style.borderLeft]="'3px solid ' + getShiftColor(side.shift)">
+                  <div class="text-[11px] uppercase text-gray-500 dark:text-gray-400">
+                    {{ ($index === 0 ? 'schedule.swapNow' : 'schedule.swapAfter') | t }}
+                  </div>
+                  <div class="truncate text-sm font-bold" [style.color]="getShiftColor(side.shift)">
+                    {{ side.free ? ('schedule.freeDay' | t) : (side.shift?.name ?? ('schedule.unknownShift' | t)) }}
+                  </div>
+                  <div class="truncate text-xs text-gray-600 dark:text-gray-300">{{ side.date }}</div>
+                  @if (!side.free) {
+                    <div class="truncate text-xs text-gray-500 dark:text-gray-400">
+                      {{ side.workstation?.name ?? ('schedule.noWorkstation' | t) }}
+                    </div>
+                  }
+                </div>
+                @if ($index === 0) {
+                  <svg class="shrink-0 text-gray-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                  </svg>
+                }
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="mt-6 flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="swap.cancelRequest()"
+          class="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05]"
+        >
+          {{ 'common.cancel' | t }}
+        </button>
+        <button
+          type="button"
+          (click)="swap.sendRequest()"
+          data-testid="swap-confirm"
+          class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-600"
+        >
+          {{ 'swaps.send' | t }}
+        </button>
+      </div>
+    </div>
+  }
+</app-modal>
+
+<!-- Minutes called in on an on-call duty (planners) -->
+<app-modal [isOpen]="!!editor.callIn" (close)="editor.callIn = null" ariaLabelledby="call-in-title" className="max-w-md m-4">
+  @if (editor.callIn) {
+    <form class="p-6" (submit)="$event.preventDefault(); editor.saveCallIn()" data-testid="call-in-dialog">
+      <h3 id="call-in-title" class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ 'schedule.callInTitle' | t }}</h3>
+      <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ 'schedule.callInText' | t: { name: editor.callIn.name, date: editor.callIn.date } }}</p>
+      <label for="call-in-minutes" class="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'schedule.callInMinutes' | t }}</label>
+      <input id="call-in-minutes" type="number" min="0" max="1440" step="5" name="minutes" [(ngModel)]="editor.callIn.minutes" data-testid="call-in-minutes"
+        class="mt-1.5 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+      <label for="call-in-note" class="mt-3 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'schedule.callInNote' | t }}</label>
+      <input id="call-in-note" name="note" [(ngModel)]="editor.callIn.note" maxlength="200"
+        class="mt-1.5 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ 'schedule.callInHint' | t }}</p>
+      @if (editor.callInError) {
+        <p class="mt-2 text-sm text-error-600 dark:text-error-400" role="alert">{{ editor.callInError }}</p>
+      }
+      <div class="mt-5 flex justify-end gap-3">
+        <button type="button" (click)="editor.callIn = null" class="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400">{{ 'common.cancel' | t }}</button>
+        <button type="submit" data-testid="call-in-save" class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">{{ 'common.save' | t }}</button>
+      </div>
+    </form>
+  }
+</app-modal>
+
+<app-replacement-dialog
+  [request]="store.replacementRequest"
+  (closed)="store.replacementRequest = null"
+  (replaced)="editor.onReplaced($event)"
+/>
+
+<app-swap-requests-dialog
+  [open]="store.swapRequestsOpen"
+  [meId]="store.meId"
+  [canPlan]="store.canPlan"
+  [employees]="store.allEmployees"
+  [shifts]="store.shifts"
+  [workstations]="store.workstations"
+  (closed)="store.closeSwapRequests()"
+  (rosterChanged)="store.loadPlans()"
+  (changed)="swapNotifications.refresh()"
+/>

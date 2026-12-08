@@ -43,12 +43,9 @@
   }
 
   @if (loading) {
-    <p class="px-6 py-10 text-center text-sm text-gray-400">{{ 'common.loading' | t }}</p>
+    <app-skeleton class="px-6 py-4" variant="lines" [rows]="5" />
   } @else if (notices.length === 0) {
-    <div class="px-6 py-12 text-center" data-testid="changes-empty">
-      <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ ('changes.empty.' + tab + '.title') | t }}</p>
-      <p class="mx-auto mt-1 max-w-sm text-sm text-gray-500 dark:text-gray-400">{{ ('changes.empty.' + tab + '.text') | t }}</p>
-    </div>
+    <app-empty-state data-testid="changes-empty" icon="inbox" [title]="('changes.empty.' + tab + '.title') | t" [message]="('changes.empty.' + tab + '.text') | t" />
   } @else {
     <ul class="divide-y divide-gray-100 dark:divide-white/[0.05]">
       @for (n of notices; track n.id) {

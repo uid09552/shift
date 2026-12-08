@@ -83,13 +83,7 @@
   </div>
 
   @if (loading) {
-    <div class="flex items-center justify-center py-20 text-gray-400 dark:text-gray-500">
-      <svg class="mr-2 h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
-        <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
-      </svg>
-      {{ 'common.loading' | t }}
-    </div>
+    <app-skeleton class="p-5" variant="grid" [rows]="5" [cols]="7" />
   } @else if (error) {
     <app-load-error class="py-10" [message]="error | t" (retry)="loadInitialData()" />
   } @else if (!selectedEmployeeId) {

@@ -1,0 +1,268 @@
+<section role="tabpanel" id="optimizer-panel-proposal" aria-labelledby="optimizer-proposal" data-testid="optimizer-proposal">
+  @if (store.selectedResult) {
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-3 dark:border-white/[0.05] sm:px-6">
+  <div class="flex flex-wrap items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+    <span>{{ 'scheduler.period' | t: {
+      from: store.formatDateLabel(store.selectedResult.result.planning_period.start_date),
+      to: store.formatDateLabel(store.selectedResult.result.planning_period.end_date)
+    } }}</span>
+    <span>{{ 'scheduler.score' | t: { value: objectiveValue } }}</span>
+    <span>{{ 'scheduler.statusValue' | t: { value: status } }}</span>
+    @if (store.savingSchedule) {
+      <span class="flex items-center gap-1 text-brand-500">
+        <svg class="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+          <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
+        </svg>
+        {{ 'scheduler.savingEdit' | t }}
+      </span>
+    }
+    @if (viewMode === 'employee') {
+      <span class="italic text-gray-400 dark:text-gray-500">{{ 'scheduler.editHint' | t }}</span>
+    }
+  </div>
+      <div class="flex flex-wrap items-center gap-2">
+    <div class="flex items-center rounded-lg border border-gray-200 p-0.5 dark:border-gray-700">
+      <button
+        (click)="setView('workstation')"
+        class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition"
+        [class.bg-white]="viewMode === 'workstation'"
+        [class.text-gray-800]="viewMode === 'workstation'"
+        [class.dark:bg-gray-700]="viewMode === 'workstation'"
+        [class.dark:text-white]="viewMode === 'workstation'"
+        [class.text-gray-500]="viewMode !== 'workstation'"
+        [class.dark:text-gray-400]="viewMode !== 'workstation'"
+      >
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+        </svg>
+        {{ 'scheduler.viewWorkstations' | t }}
+      </button>
+      <button
+        (click)="setView('employee')"
+        class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition"
+        [class.bg-white]="viewMode === 'employee'"
+        [class.text-gray-800]="viewMode === 'employee'"
+        [class.dark:bg-gray-700]="viewMode === 'employee'"
+        [class.dark:text-white]="viewMode === 'employee'"
+        [class.text-gray-500]="viewMode !== 'employee'"
+        [class.dark:text-gray-400]="viewMode !== 'employee'"
+      >
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        {{ 'scheduler.viewEmployees' | t }}
+      </button>
+    </div>
+    <button
+      (click)="store.takeAsPlan()"
+      [disabled]="store.takingAsPlan"
+      class="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20"
+      [title]="'scheduler.takeAsPlanTitle' | t"
+    >
+      @if (store.takingAsPlan) {
+        <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+          <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
+        </svg>
+        <span>{{ 'scheduler.saving' | t }}</span>
+      } @else if (store.takePlanSuccess) {
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        <span>{{ 'scheduler.saved' | t }}</span>
+      } @else {
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline>
+        </svg>
+        <span>{{ 'scheduler.takeAsPlan' | t }}</span>
+      }
+    </button>
+        <button
+          type="button"
+          (click)="openCheck()"
+          class="flex items-center gap-2 rounded-lg border border-violet-300 bg-violet-50 px-4 py-2 text-sm font-medium text-violet-700 transition hover:bg-violet-100 dark:border-violet-700 dark:bg-violet-500/10 dark:text-violet-400 dark:hover:bg-violet-500/20"
+          [title]="'scheduler.verifyPlanTitle' | t"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline>
+          </svg>
+          <span>{{ 'scheduler.verifyPlan' | t }}</span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Mass operations toolbar (employee view, multi-select) -->
+  @if (viewMode === 'employee' && editSelectedIds.size > 0) {
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-brand-100 bg-brand-50 px-5 py-2.5 dark:border-brand-900/40 dark:bg-brand-500/10 sm:px-6">
+      <span class="text-xs font-medium text-brand-700 dark:text-brand-300">{{ 'scheduler.selectedCount' | t: { label: editSelectedLabel } }}</span>
+      <div class="flex items-center gap-2">
+        <button (click)="store.takeAsPlan([...editSelectedIds])" class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20">
+          {{ 'scheduler.takeAsPlan' | t }}
+        </button>
+        <button (click)="confirmClearEmployees([...editSelectedIds])" class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-500/10">
+          {{ 'scheduler.clearAssignments' | t }}
+        </button>
+        <button (click)="clearEditSelection()" class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05]">
+          {{ 'scheduler.clearSelection' | t }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (store.selectedResult) {
+    <div class="flex items-center justify-start border-b border-gray-100 px-5 py-4 dark:border-white/[0.05] sm:px-6">
+      <app-calendar-nav [label]="weekLabel" periodType="week" (prev)="prevWeek()" (next)="nextWeek()" (today)="goToday()" />
+    </div>
+  }
+
+  <!-- Calendar table (shared component, toggled by viewMode) -->
+  @if (store.loading) {
+    <app-skeleton variant="grid" [rows]="6" [cols]="7" [label]="'scheduler.loadingSchedule' | t" />
+  } @else if (!store.selectedResult) {
+    <app-empty-state
+      icon="calendar"
+      [title]="'scheduler.noPlan' | t"
+      [message]="'scheduler.empty.noPlanHint' | t"
+      [actionLabel]="'scheduler.calculateNewPlan' | t"
+      (action)="store.setTab('calculate')"
+    />
+  } @else {
+    <app-calendar-table
+      [rows]="currentRows"
+      [days]="days"
+      [cellMap]="currentCellMap"
+      [rowLabel]="currentRowLabel"
+      [rowIcon]="currentRowIcon"
+      [cellDisplayMode]="currentCellMode"
+      [selectable]="viewMode === 'employee'"
+      [selectedRowIds]="editSelectedIds"
+      (cellClick)="onTableCellClick($event)"
+      (cellContextMenu)="onCellContextMenu($event)"
+      (rowContextMenu)="onRowContextMenu($event)"
+      (rowSelectionToggle)="onRowSelectionToggle($event)"
+    />
+  }
+
+  @if (store.selectedResult && uniqueShifts.length > 0) {
+<div class="border-t border-gray-100 px-5 py-3 dark:border-white/[0.05] sm:px-6">
+  <div class="mb-2 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">{{ 'scheduler.shiftLegend' | t }}</div>
+  <div class="flex flex-wrap gap-3">
+    @for (shift of uniqueShifts; track shift.id) {
+      <div class="flex items-center gap-1.5">
+        <div class="h-3 w-3 rounded" [style.backgroundColor]="getShiftColor(shift.colorIndex)"></div>
+        <span class="text-xs text-gray-600 dark:text-gray-400">{{ shift.name }}</span>
+      </div>
+    }
+  </div>
+</div>
+  }
+</section>
+
+<!-- Cell Detail Modal -->
+<app-modal [isOpen]="!!selectedCellDetail" (close)="closeCellDetail()" [showCloseButton]="false" ariaLabelledby="proposal-cell-detail-title" className="mx-4 w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
+  @if (selectedCellDetail) {
+    <div>
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h3 id="proposal-cell-detail-title" class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ selectedCellDetail.rowName }}</h3>
+          <p class="text-sm text-gray-500 dark:text-gray-400">{{ formatModalDate(selectedCellDetail.date) }}</p>
+        </div>
+        <button [attr.aria-label]="'common.close' | t" (click)="closeCellDetail()" class="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="space-y-4">
+        @for (group of selectedCellDetail.cell.groups; track group.shiftId) {
+          <div class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+            <div class="mb-2 flex items-center gap-2">
+              <div class="h-3 w-3 rounded" [style.backgroundColor]="group.shiftColor"></div>
+              <span class="font-semibold text-gray-800 dark:text-white/90">{{ group.shiftName }}</span>
+            </div>
+            <div class="space-y-1">
+              @for (name of group.employeeNames; track name) {
+                <div class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800">
+                  <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-600 dark:bg-brand-900/30 dark:text-brand-400">
+                    {{ name.charAt(0).toUpperCase() }}
+                  </div>
+                  <span class="text-sm text-gray-700 dark:text-gray-300">{{ name }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</app-modal>
+
+<!-- Edit Assignment Modal -->
+<app-modal [isOpen]="!!editingAssignment" (close)="closeEditAssignment()" [showCloseButton]="false" ariaLabelledby="proposal-edit-title" className="mx-4 w-full max-w-sm rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
+  @if (editingAssignment) {
+    <div>
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h3 id="proposal-edit-title" class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ 'scheduler.editAssignment' | t }}</h3>
+          <p class="text-sm text-gray-500 dark:text-gray-400">{{ editingAssignment.employeeName }} · {{ editingAssignment.date }}</p>
+        </div>
+        <button [attr.aria-label]="'common.close' | t" (click)="closeEditAssignment()" class="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ 'common.status' | t }}</label>
+          <select [(ngModel)]="editingAssignment.status" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-brand-500 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+            <option value="assigned">{{ 'scheduler.statusAssigned' | t }}</option>
+            <option value="free">{{ 'scheduler.statusFree' | t }}</option>
+            <option value="unassigned">{{ 'scheduler.statusUnassigned' | t }}</option>
+          </select>
+        </div>
+
+        @if (editingAssignment.status === 'assigned') {
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ 'common.shift' | t }}</label>
+            <select [(ngModel)]="editingAssignment.shiftId" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-brand-500 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+              <option [ngValue]="null">{{ 'scheduler.selectShift' | t }}</option>
+              @for (s of store.shifts; track s.id) {
+                <option [ngValue]="s.id">{{ s.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ 'common.workstation' | t }}</label>
+            <select [(ngModel)]="editingAssignment.workstationId" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-brand-500 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+              <option [ngValue]="null">{{ 'common.none' | t }}</option>
+              @for (w of store.workstations; track w.id) {
+                <!-- Closed that day: still listed when it is the current choice, never pickable. -->
+                @let closed = store.isWorkstationClosed(w, editingAssignment.date);
+                <option [ngValue]="w.id" [disabled]="closed && editingAssignment.workstationId !== w.id">
+                  {{ w.name }}{{ closed ? ' — ' + ('schedule.workstationClosed' | t) : '' }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+
+      <div class="mt-5 flex items-center justify-end gap-3">
+        <button (click)="closeEditAssignment()" class="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05]">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button
+          (click)="saveEditAssignment()"
+          [disabled]="editingAssignment.status === 'assigned' && !editingAssignment.shiftId"
+          class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {{ 'common.save' | t }}
+        </button>
+      </div>
+    </div>
+  }
+</app-modal>

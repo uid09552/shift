@@ -4,7 +4,7 @@ import { dayNumber } from './model/dates';
 import { RosterFacts } from './model/facts';
 
 /** Roster change sources the backend writes (ChangeSource). */
-export const CHANGE_SOURCES = ['manual', 'take_as_plan', 'absence', 'swap', 'replacement'] as const;
+export const CHANGE_SOURCES = ['manual', 'take_as_plan', 'absence', 'swap', 'replacement', 'undo'] as const;
 
 /**
  * Names for what the page shows by id or code: employees, shifts,

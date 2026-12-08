@@ -11,7 +11,8 @@ use uuid::Uuid;
 use crate::errors::AppError;
 use crate::repository::AppState;
 use crate::repository::domain::{ChangeSource, ConfirmedShiftPlan, ConfirmedShiftPlanRepository};
-use crate::services::roster_guard::RosterChange;
+use crate::services::audit_log;
+use crate::services::roster_guard::{RosterChange, RosterChangeCtx};
 use crate::services::tenant::{RoleContext, TenantContext};
 use crate::services::workstation_unavailability::WorkstationClosures;
 
@@ -29,6 +30,38 @@ pub struct PaginatedResponse<T: Serialize> {
     pub total: i64,
     pub limit: i64,
     pub offset: i64,
+}
+
+/// Who changed which roster day, and to what. A write that takes back an edit
+/// just made (`X-Change-Source: undo`) is `roster_entry.undo`, so the log shows
+/// both the edit and its undo.
+async fn audit_entry(state: &AppState, tenant_id: &str, ctx: &RosterChangeCtx, op: &str, plan: &ConfirmedShiftPlan) {
+    let action = if ctx.source == ChangeSource::Undo {
+        "roster_entry.undo".to_string()
+    } else {
+        format!("roster_entry.{op}")
+    };
+    let changes = serde_json::json!({
+        "op": op,
+        "employee_id": plan.employee_id,
+        "date": plan.date,
+        "shift_id": plan.shift_id,
+        "workstation_id": plan.workstation_id,
+        "is_present": plan.is_present,
+        "absence_type": plan.absence_type,
+        "source": ctx.source.as_str(),
+        "reason": ctx.reason,
+    });
+    audit_log::record(
+        state,
+        tenant_id,
+        ctx.actor.clone(),
+        &action,
+        "confirmed_shift_plan",
+        Some(plan.id.to_string()),
+        Some(changes.to_string()),
+    )
+    .await;
 }
 
 /// A closed or deactivated workstation is not staffed — by the solver, and not
@@ -232,6 +265,7 @@ impl ConfirmedShiftPlanService {
             .confirmed_shift_plan_repo
             .create_confirmed_shift_plan(&tenant.0, plan, &ctx)
             .await?;
+        audit_entry(&state, &tenant.0, &ctx, "create", &created).await;
 
         Ok(Json(serde_json::to_value(created).unwrap()))
     }
@@ -348,6 +382,7 @@ impl ConfirmedShiftPlanService {
             .confirmed_shift_plan_repo
             .update_confirmed_shift_plan(&tenant.0, plan_id, shift_id, workstation_id, is_present, absence_type, creation_type, &ctx)
             .await?;
+        audit_entry(&state, &tenant.0, &ctx, "update", &updated).await;
 
         Ok(Json(serde_json::to_value(updated).unwrap()))
     }
@@ -361,10 +396,19 @@ impl ConfirmedShiftPlanService {
         State(state): State<AppState>,
     ) -> Result<Json<Value>, AppError> {
         let ctx = change.ctx(&state, &tenant.0, ChangeSource::Manual).await?;
+        // What it was, for the audit log; gone after the delete.
+        let existing = state
+            .confirmed_shift_plan_repo
+            .get_confirmed_shift_plan_by_id(&tenant.0, plan_id, false)
+            .await
+            .map_err(|_| AppError::Internal)?;
         state
             .confirmed_shift_plan_repo
             .delete_confirmed_shift_plan(&tenant.0, plan_id, &ctx)
             .await?;
+        if let Some(plan) = existing {
+            audit_entry(&state, &tenant.0, &ctx, "delete", &plan).await;
+        }
 
         Ok(Json(serde_json::json!({ "deleted": true })))
     }

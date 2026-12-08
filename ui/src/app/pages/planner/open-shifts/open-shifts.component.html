@@ -84,14 +84,11 @@
   <section class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]" data-testid="open-shift-list">
     <h2 class="border-b border-gray-100 px-5 py-4 text-base font-semibold text-gray-800 dark:border-white/[0.05] dark:text-white/90 sm:px-6">{{ 'openShifts.list.title' | t }}</h2>
     @if (loading) {
-      <p class="px-6 py-10 text-center text-sm text-gray-400">{{ 'common.loading' | t }}</p>
+      <app-skeleton class="px-6 py-4" variant="lines" [rows]="4" />
     } @else if (loadError) {
       <app-load-error [message]="loadError" (retry)="load()" />
     } @else if (offers.length === 0) {
-      <div class="px-6 py-12 text-center" data-testid="open-shift-empty">
-        <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'openShifts.empty.title' | t }}</p>
-        <p class="mx-auto mt-1 max-w-sm text-sm text-gray-500 dark:text-gray-400">{{ (canPlan ? 'openShifts.empty.planner' : 'openShifts.empty.text') | t }}</p>
-      </div>
+      <app-empty-state data-testid="open-shift-empty" icon="calendar" [title]="'openShifts.empty.title' | t" [message]="(canPlan ? 'openShifts.empty.planner' : 'openShifts.empty.text') | t" />
     } @else {
       <ul class="divide-y divide-gray-100 dark:divide-white/[0.05]">
         @for (o of offers; track o.id) {

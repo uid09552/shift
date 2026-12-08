@@ -5,6 +5,8 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 
 import { KalenderComponent } from './kalender.component';
+import { formatDate } from './roster-cell';
+import { UndoService } from '../../../shared/services/undo.service';
 
 /**
  * Real services, fake backend: the page's own requests are answered here, and
@@ -87,7 +89,7 @@ describe('KalenderComponent', () => {
   it('renders the grouped grid inside the same scroll area, with no box of its own', () => {
     open();
     answerRoster([]);
-    fixture.componentInstance.groupMode = 'workstation';
+    fixture.componentInstance.store.groupMode = 'workstation';
     fixture.detectChanges();
     const grouped = query('[data-testid="schedule-scroll"] app-grouped-plan-view') as HTMLElement;
     expect(grouped).not.toBeNull();
@@ -97,7 +99,7 @@ describe('KalenderComponent', () => {
   it('lets the Day view fill the frame in place of the grid', () => {
     open();
     answerRoster([]);
-    fixture.componentInstance.viewMode = 'day';
+    fixture.componentInstance.store.viewMode = 'day';
     fixture.detectChanges();
     const day = query('[data-testid="schedule-card"] > app-day-view') as HTMLElement;
     expect(day.classList).toContain('framed');
@@ -108,24 +110,79 @@ describe('KalenderComponent', () => {
   it("keeps the assignment and shows the server's reason when a delete is refused", () => {
     open();
     answerRoster([]);
-    const component = fixture.componentInstance;
-    const plan = { id: 'p1' } as never;
-    component.planMap.set('e1', new Map([['2026-10-26', plan]]));
-    component.deletingCell = { employeeId: 'e1', dateStr: '2026-10-26', planId: 'p1' };
+    const store = fixture.componentInstance.store;
+    const plan = { id: 'p1', employee_id: 'e1', date: '2026-10-26' } as never;
+    store.planMap.set('e1', new Map([['2026-10-26', plan]]));
 
-    component.confirmDelete();
+    fixture.componentInstance.editor.remove('e1', '2026-10-26');
     pending('/confirmed-shift-plans/p1', 'DELETE').forEach((r) =>
       r.flush({ error: 'October 2026 is locked' }, { status: 403, statusText: 'Forbidden' }),
     );
     fixture.detectChanges();
 
     expect(query('[data-testid="error-notice"]')?.textContent).toContain('October 2026 is locked');
-    expect(component.planMap.get('e1')?.get('2026-10-26')).toBe(plan);
+    expect(store.planMap.get('e1')?.get('2026-10-26')).toBe(plan);
+  });
+
+  describe('undo instead of confirming', () => {
+    const entry = {
+      id: 'p1', employee_id: 'e1', date: '2026-10-26', shift_id: 's1', workstation_id: 'w1',
+      is_present: true, absence_type: null, creation_type: 'manual', created_at: '', updated_at: '',
+    };
+
+    afterEach(() => TestBed.inject(UndoService).clear());
+
+    it('removes an entry at once, and the undo writes it back marked as an undo', async () => {
+      open();
+      answerRoster([]);
+      const store = fixture.componentInstance.store;
+      store.putPlans([entry]);
+      const undo = TestBed.inject(UndoService);
+
+      const removing = fixture.componentInstance.editor.remove('e1', '2026-10-26');
+      const del = http.expectOne((r) => r.method === 'DELETE' && r.url.endsWith('/confirmed-shift-plans/p1'));
+      expect(del.request.headers.has('X-Change-Source')).toBeFalse();
+      del.flush({ deleted: true });
+      expect(await removing).toBeTrue();
+      expect(store.plan('e1', '2026-10-26')).toBeUndefined();
+      expect(undo.canUndo).toBeTrue();
+
+      const undoing = undo.undoLast();
+      const post = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/employees/e1/confirmed-shift-plans'));
+      expect(post.request.headers.get('X-Change-Source')).toBe('undo');
+      expect(post.request.body).toEqual(jasmine.objectContaining({ date: '2026-10-26', shift_id: 's1', workstation_id: 'w1', is_present: true }));
+      post.flush({ ...entry, id: 'p2' });
+      expect(await undoing).toBeTrue();
+      expect(store.plan('e1', '2026-10-26')?.id).toBe('p2');
+    });
+
+    it('changes a shift without asking and undoes it back to the old shift', async () => {
+      open();
+      answerRoster([]);
+      const store = fixture.componentInstance.store;
+      store.putPlans([entry]);
+      const undo = TestBed.inject(UndoService);
+      const day = { date: new Date(2026, 9, 26), label: '', dayNum: 26, isToday: false };
+
+      const setting = fixture.componentInstance.editor.setShift('e1', day, 's2');
+      const put = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/confirmed-shift-plans/p1'));
+      expect(put.request.body).toEqual({ shift_id: 's2' });
+      put.flush({ ...entry, shift_id: 's2' });
+      expect(await setting).toBeTrue();
+
+      const undoing = undo.undoLast();
+      const back = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/confirmed-shift-plans/p1'));
+      expect(back.request.headers.get('X-Change-Source')).toBe('undo');
+      expect(back.request.body).toEqual(jasmine.objectContaining({ shift_id: 's1', workstation_id: 'w1' }));
+      back.flush(entry);
+      expect(await undoing).toBeTrue();
+      expect(store.plan('e1', '2026-10-26')?.shift_id).toBe('s1');
+    });
   });
 
   it('opens the Day view on the day a `?date=` link names', () => {
     open({ date: '2026-11-05' });
-    const component = fixture.componentInstance;
+    const component = fixture.componentInstance.store;
     expect(component.viewMode).toBe('day');
     expect(component.anchorDate.getFullYear()).toBe(2026);
     expect(component.anchorDate.getMonth()).toBe(10);
@@ -134,10 +191,10 @@ describe('KalenderComponent', () => {
 
   it('ignores a `?date=` that is no date and opens the week', () => {
     open({ date: 'junk' });
-    expect(fixture.componentInstance.viewMode).toBe('week');
+    expect(fixture.componentInstance.store.viewMode).toBe('week');
     TestBed.resetTestingModule();
     open({ date: '2026-02-30' });
-    expect(fixture.componentInstance.viewMode).toBe('week');
+    expect(fixture.componentInstance.store.viewMode).toBe('week');
   });
 
   describe('saved views and filters', () => {
@@ -166,11 +223,11 @@ describe('KalenderComponent', () => {
         { id: 'w2', name: 'Ward A', available: true, active_shift_ids: ['s1'], priority: 'low', min_employees: 1, max_employees: null },
       ]));
       fixture.detectChanges();
-      const monday = fixture.componentInstance.formatDate(fixture.componentInstance.days[0].date);
+      const monday = formatDate(fixture.componentInstance.store.days[0].date);
       answerRoster([plan('e1', monday, 'w1'), plan('e2', monday, 'w2')]);
       fixture.detectChanges();
     }
-    const names = () => fixture.componentInstance.employees.map((e) => e.name);
+    const names = () => fixture.componentInstance.store.employees.map((e) => e.name);
 
     it("opens with the user's default view and narrows the grid to it", () => {
       openWithTwo();
@@ -190,11 +247,11 @@ describe('KalenderComponent', () => {
 
     it('filters by capability, together with the header search', () => {
       openWithTwo();
-      fixture.componentInstance.applyViewState({ ...fixture.componentInstance.viewState, capabilities: ['c1'] });
+      fixture.componentInstance.store.applyViewState({ ...fixture.componentInstance.store.viewState, capabilities: ['c1'] });
       expect(names()).toEqual(['Ben Ott']);
-      fixture.componentInstance.filterEmployees('anna');
+      fixture.componentInstance.store.filterEmployees('anna');
       expect(names()).toEqual([]);
-      fixture.componentInstance.applyViewState({ ...fixture.componentInstance.viewState, capabilities: [] });
+      fixture.componentInstance.store.applyViewState({ ...fixture.componentInstance.store.viewState, capabilities: [] });
       expect(names()).toEqual(['Anna Berg']);
     });
 
@@ -209,37 +266,37 @@ describe('KalenderComponent', () => {
         }),
       );
       fixture.detectChanges();
-      expect(fixture.componentInstance.viewMode).toBe('month');
-      expect(fixture.componentInstance.filters.workstations).toEqual([]);
+      expect(fixture.componentInstance.store.viewMode).toBe('month');
+      expect(fixture.componentInstance.store.filters.workstations).toEqual([]);
     });
 
     it("opens the replacement dialog for the command palette's link", () => {
       openWithTwo({ replace: 'e2', on: '2026-11-18' });
-      expect(fixture.componentInstance.replacementRequest).toEqual({ employeeId: 'e2', date: '2026-11-18' });
-      expect(fixture.componentInstance.formatDate(fixture.componentInstance.anchorDate)).toBe('2026-11-18');
+      expect(fixture.componentInstance.store.replacementRequest).toEqual({ employeeId: 'e2', date: '2026-11-18' });
+      expect(formatDate(fixture.componentInstance.store.anchorDate)).toBe('2026-11-18');
     });
   });
 
   describe('duties', () => {
     it('marks on-call and standby duties in the cell and records a call-in', () => {
       open();
-      const monday = fixture.componentInstance.formatDate(fixture.componentInstance.days[0].date);
-      fixture.componentInstance.shifts = [
+      const monday = formatDate(fixture.componentInstance.store.days[0].date);
+      fixture.componentInstance.store.shifts = [
         { id: 'oc', name: 'Night on call', short_name: 'OC', color: '#6366F1', order: 1, duty_type: 'on_call', weekday_times: [] },
       ] as never;
       answerRoster([{ id: 'p1', employee_id: 'e1', date: monday, shift_id: 'oc', workstation_id: null, is_present: true, absence_type: null, creation_type: 'manual' }]);
       fixture.detectChanges();
       expect(query('[data-testid="duty-badge-on_call"]')?.textContent).toContain('On call');
 
-      fixture.componentInstance.openCallIn('e1', monday);
+      fixture.componentInstance.editor.openCallIn('e1', monday);
       http.expectOne((r) => r.url.endsWith('/call-ins') && r.method === 'GET').flush([]);
-      fixture.componentInstance.callIn!.minutes = 45;
-      fixture.componentInstance.saveCallIn();
+      fixture.componentInstance.editor.callIn!.minutes = 45;
+      fixture.componentInstance.editor.saveCallIn();
       const put = http.expectOne((r) => r.url.endsWith('/call-ins') && r.method === 'PUT');
       expect(put.request.body).toEqual({ employee_id: 'e1', date: monday, minutes: 45, note: null });
       put.flush({ ...put.request.body, recorded_by: 'p' });
-      expect(fixture.componentInstance.callIn).toBeNull();
-      expect(fixture.componentInstance.notice).toContain('45 min');
+      expect(fixture.componentInstance.editor.callIn).toBeNull();
+      expect(fixture.componentInstance.store.notice).toContain('45 min');
     });
   });
 });

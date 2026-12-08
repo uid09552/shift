@@ -67,20 +67,9 @@
       </div>
     </div>
   } @else if (loading) {
-    <div class="flex items-center justify-center py-20 text-gray-400 dark:text-gray-500">
-      <svg class="mr-2 h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
-        <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
-      </svg>
-      {{ 'common.loading' | t }}
-    </div>
+    <app-skeleton class="p-5" variant="lines" [rows]="8" />
   } @else if (rows.length === 0) {
-    <div class="flex flex-col items-center justify-center py-20 text-gray-400 dark:text-gray-500">
-      <svg class="mb-4 h-12 w-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline>
-      </svg>
-      <p class="text-sm">{{ 'dayView.empty' | t }}</p>
-    </div>
+    <app-empty-state icon="calendar" [title]="'dayView.empty' | t" />
   } @else {
     <!-- The chart's own scrollbar would sit under a long list of people, so the
          horizontal scroll is driven from here instead; the two mirror each

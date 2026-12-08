@@ -1,4 +1,4 @@
-/* Kalender component styles */
+/* The Schedule page's frame and its scroll area; the grid styles are the grid's. */
 
 /* The page frame: exactly the window below the app header, less the shell's
    padding (p-4 md:p-6), so the page itself never scrolls and the grid takes
@@ -38,199 +38,30 @@
   }
 }
 
-.kalender-table {
-  border-collapse: separate;
-  border-spacing: 0;
-  table-layout: fixed;
-}
-
-.kalender-table th,
-.kalender-table td {
-  vertical-align: middle;
-}
-
-/* Employee name column */
-.employee-col {
-  width: 200px;
-  min-width: 120px;
-  max-width: 400px;
-}
-
-/* Column resize handle */
-.col-resize-handle {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  cursor: col-resize;
-  background: transparent;
-  transition: background-color 0.15s;
-  z-index: 11;
-}
-
-.col-resize-handle:hover,
-.col-resize-handle:active {
-  background-color: #3b82f6;
-}
-
-.dark .col-resize-handle:hover,
-.dark .col-resize-handle:active {
-  background-color: #6366f1;
-}
-
-/* Day columns - wider for shift chips */
-.day-col {
-  width: auto;
-  min-width: 90px;
-}
-
-/* Monthly view: narrower day columns so a full month fits with less scrolling.
-   table-layout:fixed sizes columns from the header row, so width must be pinned
-   (not just min-width) or chip content overflows into neighboring cells.
-   Note: no overflow:hidden here — the shift/edit dropdown and delete-confirm
-   popovers are absolutely positioned children that must overflow this cell. */
-.day-col-compact {
-  width: 46px;
-  min-width: 46px;
-  max-width: 46px;
-}
-
-/* Shift chip styling */
-.shift-chip {
-  min-width: 56px;
-  max-width: 100%;
-  overflow: hidden;
-  cursor: default;
-}
-
-.day-col-compact .shift-chip,
-.day-col-compact .empty-cell,
-.day-col-compact .absence-cell {
-  min-width: 0;
-}
-
-/* Sticky left column shadow on scroll */
-.kalender-table td.employee-col.sticky,
-.kalender-table th.employee-col.sticky {
-  position: sticky;
-  left: 0;
-  z-index: 10;
-}
-
-/* The corner sticks both ways and must stay above the sticky names scrolling
-   under it. */
-.kalender-table thead th.employee-col.sticky {
-  z-index: 20;
-}
-
-/* Empty cell styling */
-.empty-cell {
-  min-width: 56px;
-}
-
-/* Smooth hover transitions */
-.shift-chip:hover {
-  transform: translateY(-1px);
-}
-
-/* Cell container for positioning dropdowns */
-.cell-container {
-  position: relative;
-}
-
-/* Action buttons on shift chips */
-.cell-actions {
-  z-index: 20;
-}
-
-.cell-actions button {
-  font-size: 0;
-  line-height: 0;
-}
-
-/* Shift dropdown */
-.shift-dropdown {
-  max-height: 240px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #d1d5db transparent;
-}
-
-.shift-dropdown::-webkit-scrollbar {
-  width: 4px;
-}
-
-.shift-dropdown::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.shift-dropdown::-webkit-scrollbar-thumb {
-  background-color: #d1d5db;
-  border-radius: 2px;
-}
-
-.dark .shift-dropdown {
-  scrollbar-color: #374151 transparent;
-}
-
-.dark .shift-dropdown::-webkit-scrollbar-thumb {
-  background-color: #374151;
-}
-
-/* Delete confirmation */
-.delete-confirm {
-  z-index: 20;
-}
-
 /* Scrollbar styling for the overflow containers, the grid's both ways */
-.overflow-x-auto,
 .schedule-scroll {
   scrollbar-width: thin;
   scrollbar-color: #d1d5db transparent;
 }
 
-.overflow-x-auto::-webkit-scrollbar,
 .schedule-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-.overflow-x-auto::-webkit-scrollbar-track,
 .schedule-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.overflow-x-auto::-webkit-scrollbar-thumb,
 .schedule-scroll::-webkit-scrollbar-thumb {
   background-color: #d1d5db;
   border-radius: 3px;
 }
 
-:host-context(.dark) .overflow-x-auto,
 :host-context(.dark) .schedule-scroll {
   scrollbar-color: #374151 transparent;
 }
 
-:host-context(.dark) .overflow-x-auto::-webkit-scrollbar-thumb,
 :host-context(.dark) .schedule-scroll::-webkit-scrollbar-thumb {
   background-color: #374151;
-}
-
-/* Grid lines between rows. With border-collapse: separate a <tr> border does not
-   render, so the cells carry them. */
-.kalender-table thead th {
-  border-bottom: 1px solid #e4e7ec;
-}
-
-.kalender-table tbody tr:not(:last-child) td {
-  border-bottom: 1px solid #f2f4f7;
-}
-
-:host-context(.dark) .kalender-table thead th {
-  border-bottom-color: rgb(255 255 255 / 0.08);
-}
-
-:host-context(.dark) .kalender-table tbody tr:not(:last-child) td {
-  border-bottom-color: rgb(255 255 255 / 0.06);
 }

@@ -1,0 +1,212 @@
+@if (store.loading) {
+  <app-skeleton
+    class="p-5"
+    variant="grid"
+    [rows]="6"
+    [cols]="store.days.length || 7"
+    [label]="(store.wishesOnly ? 'schedule.loadingWishes' : 'schedule.loadingPlans') | t"
+  />
+} @else if (store.error) {
+  <app-load-error class="py-10" [message]="store.error | t" (retry)="store.loadAll()" />
+} @else if (store.periodLoadError) {
+  <app-load-error
+    class="py-10"
+    [message]="(store.wishesOnly ? 'schedule.wishesLoadFailed' : 'schedule.plansLoadFailed') | t"
+    (retry)="store.loadPeriod()"
+  />
+} @else if (store.employees.length === 0) {
+  <app-empty-state
+    icon="people"
+    [title]="'schedule.noEmployees' | t"
+    [message]="store.canPlan ? ('schedule.emptyNoEmployeesHint' | t) : ''"
+    [actionLabel]="store.canPlan ? ('schedule.addEmployee' | t) : ''"
+    actionLink="/user-profiles/new"
+  />
+} @else {
+  @if (store.groupMode === 'employee') {
+    <table class="kalender-table w-full min-w-[900px] border-collapse dark:bg-gray-900" data-testid="schedule-grid">
+      <caption class="sr-only">{{ 'schedule.gridCaption' | t: { period: store.periodLabel } }}</caption>
+      <!-- Header row: empty corner + day columns -->
+      <thead>
+        <tr
+          class="border-b border-gray-100 dark:border-white/[0.05]"
+        >
+          <th
+            scope="col"
+            class="employee-col relative sticky left-0 top-0 z-20 border-r border-gray-100 bg-white px-5 py-4 text-left font-mono text-[11px] font-medium uppercase text-gray-500 dark:border-white/[0.06] dark:bg-gray-900 dark:text-gray-400"
+            [style.width.px]="employeeColWidth"
+            [style.minWidth.px]="employeeColWidth"
+            [style.maxWidth.px]="employeeColWidth"
+          >
+            <div class="flex items-center justify-between">
+              <span class="flex items-center gap-2">
+                {{ 'common.employee' | t }}
+                <span class="rounded bg-gray-100 px-1.5 py-0.5 tabular-nums tracking-normal text-gray-600 dark:bg-white/[0.06] dark:text-gray-300">{{ store.employees.length }}</span>
+              </span>
+              <div
+                class="col-resize-handle"
+                (mousedown)="onResizeStart($event)"
+                (click)="$event.stopPropagation()"
+              ></div>
+            </div>
+          </th>
+          @for (day of store.days; track day.date.getTime()) {
+            <th
+              scope="col"
+              class="day-col sticky top-0 z-10 border-r border-gray-100 text-center text-xs font-semibold uppercase last:border-r-0 dark:border-white/[0.06]"
+              [class.day-col-compact]="store.viewMode === 'month'"
+              [class.px-2]="store.viewMode === 'week'"
+              [class.py-4]="store.viewMode === 'week'"
+              [class.py-3]="store.viewMode === 'month'"
+              [class.px-0.5]="store.viewMode === 'month'"
+              [ngClass]="
+                day.isToday
+                  ? 'bg-brand-50 dark:bg-[#2a2614]'
+                  : (store.holidayName(day) ? 'bg-amber-50' : 'bg-white') +
+                    (isWeekend(day) ? ' dark:bg-[#1a2232]' : ' dark:bg-gray-900')
+              "
+              [title]="store.holidayName(day) ?? ''"
+            >
+              <button
+                type="button"
+                (click)="store.openDay(day.date)"
+                [title]="'schedule.openDay' | t"
+                class="w-full rounded-md py-0.5 uppercase transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:hover:bg-white/[0.06]"
+              >
+              <div
+                class="font-mono text-[11px] font-medium"
+                [class.text-brand-600]="day.isToday"
+                [class.dark:text-amber-300]="day.isToday"
+                [class.text-gray-500]="!day.isToday"
+                [class.dark:text-gray-400]="!day.isToday"
+              >
+                {{ day.label }}
+              </div>
+              <div
+                class="font-semibold tabular-nums tracking-tight"
+                [ngClass]="store.viewMode === 'week' ? 'mt-1 text-[28px] leading-none' : 'mt-0.5 text-sm'"
+                [class.text-brand-600]="day.isToday"
+                [class.dark:text-amber-200]="day.isToday"
+                [class.text-gray-800]="!day.isToday"
+                [class.dark:text-white]="!day.isToday"
+              >
+                {{ day.dayNum }}
+              </div>
+              @if (day.isToday && store.viewMode === 'week') {
+                <div class="mt-1.5 font-mono text-[9px] font-medium text-brand-600 dark:text-amber-300/80">
+                  {{ 'common.today' | t }}
+                </div>
+              }
+              @if (store.holidayName(day); as holiday) {
+                <div class="mt-0.5 truncate text-[10px] font-medium normal-case text-amber-700 dark:text-amber-400">
+                  {{ store.viewMode === 'week' ? holiday : '★' }}
+                </div>
+              }
+              </button>
+            </th>
+          }
+          @if (store.viewMode === 'week' && !store.wishesOnly) {
+            <th class="sticky top-0 z-10 w-20 bg-white px-3 py-4 text-center font-mono text-[11px] font-medium uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
+              {{ 'common.hours' | t }}
+            </th>
+          }
+        </tr>
+      </thead>
+
+      <!-- Body: one row per employee -->
+      <tbody>
+        @for (
+          employee of store.employees;
+          track employee.id;
+          let last = $last
+        ) {
+          <tr
+            class="group border-b border-gray-100 transition-colors hover:bg-gray-50/50 dark:border-white/[0.06] dark:hover:bg-white/[0.015]"
+            [class.border-b-0]="last"
+          >
+            <!-- Employee name (sticky left): the row's header -->
+            <th
+              scope="row"
+              class="employee-col sticky left-0 z-10 border-r border-gray-100 bg-white px-5 text-left font-normal dark:border-white/[0.06] dark:bg-gray-900"
+              [class.py-2.5]="store.viewMode === 'month'"
+              [class.py-3.5]="store.viewMode === 'week'"
+              [style.width.px]="employeeColWidth"
+              [style.minWidth.px]="employeeColWidth"
+              [style.maxWidth.px]="employeeColWidth"
+            >
+              <div
+                class="flex items-center gap-2.5"
+              >
+                <div
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gray-100 font-mono text-[11px] font-medium text-gray-600 ring-1 ring-inset ring-gray-200 dark:bg-white/[0.05] dark:text-gray-300 dark:ring-white/[0.08]"
+                >
+                  {{ initials(employee.name) }}
+                </div>
+                <div class="min-w-0">
+                  <!-- Double-click (or Enter) opens their calendar, as before; a single click stays free for selecting. -->
+                  <button
+                    type="button"
+                    class="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-gray-800 transition-colors hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white dark:hover:text-brand-400"
+                    (keydown.enter)="$event.preventDefault(); store.goToEmployeeCalendar(employee.id)"
+                    (dblclick)="store.goToEmployeeCalendar(employee.id)"
+                    [title]="'schedule.openEmployeeCalendar' | t"
+                  >
+                    {{ employee.name }}
+                  </button>
+                  @if (store.viewMode === 'week' && employeeRole(employee)) {
+                    <span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">{{ employeeRole(employee) }}</span>
+                  }
+                </div>
+              </div>
+            </th>
+
+            <!-- Day cells -->
+            @for (day of store.days; track day.date.getTime()) {
+              @let cell = store.getCell(employee.id, day);
+              @let dateStr = iso(day.date);
+              <td
+                class="day-col cell-container relative border-r border-gray-100 last:border-r-0 dark:border-white/[0.06]"
+                [class.day-col-compact]="store.viewMode === 'month'"
+                [class.px-2]="store.viewMode === 'week'"
+                [class.py-2]="store.viewMode === 'week'"
+                [class.py-1.5]="store.viewMode === 'month'"
+                [class.px-0.5]="store.viewMode === 'month'"
+                [ngClass]="
+                  day.isToday
+                    ? 'bg-brand-50/40 dark:bg-amber-300/[0.04]'
+                    : store.holidayName(day)
+                      ? 'bg-amber-50/60 dark:bg-amber-500/5'
+                      : isWeekend(day) ? 'dark:bg-white/[0.03]' : ''
+                "
+                [class.cursor-pointer]="!!swap.source"
+                [attr.data-testid]="'schedule-cell-' + employee.id + '-' + dateStr"
+                [class.ring-2]="swap.isSource(employee.id, dateStr)"
+                [class.ring-inset]="swap.isSource(employee.id, dateStr)"
+                [class.ring-brand-500]="swap.isSource(employee.id, dateStr)"
+                (click)="swap.source && swap.onTarget(employee.id, day)"
+                (contextmenu)="editor.onCellContextMenu($event, employee.id, day)"
+              >
+                <app-schedule-cell [employeeId]="employee.id" [day]="day" [cell]="cell" [dateStr]="dateStr" />
+              </td>
+            }
+            @if (store.viewMode === 'week' && !store.wishesOnly) {
+              <td class="w-20 px-3 text-center font-mono text-[13px] tabular-nums text-gray-700 dark:text-gray-200" [attr.data-testid]="'schedule-hours-' + employee.id">
+                @let hours = store.periodHours(employee.id);
+                {{ hours ? hours + 'h' : '—' }}
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <app-grouped-plan-view
+      [mode]="store.groupMode === 'workstation' ? 'workstation' : 'shift'"
+      [days]="store.days"
+      [workstationRows]="store.workstationRows"
+      [shiftRows]="store.shiftRows"
+      [labelColWidth]="employeeColWidth"
+      (cellSelect)="store.detail = $event"
+    />
+  }
+}
