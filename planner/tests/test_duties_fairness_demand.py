@@ -190,3 +190,14 @@ def test_an_overnight_shift_covers_the_next_mornings_hours():
     result = solve(data)
     assert not (result.message or "").count("Demand not covered"), result.message
     assert [str(e.date) for p in result.employee_plans for e in p.daily_plan if e.status == "assigned"][0] == "2026-09-06"
+
+
+def test_a_contract_under_one_hour_a_week_does_not_cap_the_duty_balance():
+    # Ben's 0.5 h contract scales his count by 8000, past the 4000 the shared
+    # bounds assumed: every night he took beyond the second was forbidden.
+    data = _two_people_day_and_night({"nights": 0}, {"nights": 0})
+    data["employees"][0] = {**data["employees"][0], "available_shifts": ["day"]}
+    data["employees"][1] = {**data["employees"][1], "available_shifts": ["night"], "weekly_working_hours": 0.5}
+    result = solve(data)
+    assert result.status in ("optimal", "feasible"), result.message
+    assert len(_worked(result, "ben", "night")) == 4, result.message

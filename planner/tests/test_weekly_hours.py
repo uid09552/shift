@@ -54,3 +54,18 @@ def test_zero_weekly_hours_is_no_target():
 
     assert _hours(result, "bob") == 80
     assert _hours(result, "alice") == 32
+
+
+def test_the_hour_balance_is_per_contract_hour():
+    # Half time and full time share 14 shifts. Balancing raw hours would give
+    # both 56 h and hold the half-time employee at 140 % of her contract; per
+    # contract hour the full-time employee takes about twice as much.
+    anna = {**_emp("anna"), "weekly_working_hours": 40}
+    ben = {**_emp("ben"), "weekly_working_hours": 20}
+    data = _data([anna, ben])
+    data["constraints"]["equality_weight"] = 50000
+    data["constraints"]["monthly_hours_target_weight"] = 0
+    result = solve(data)
+
+    assert _hours(result, "anna") + _hours(result, "ben") == 112
+    assert _hours(result, "anna") >= 64 and _hours(result, "ben") <= 48

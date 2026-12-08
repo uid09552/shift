@@ -163,7 +163,7 @@ The solver maximises a weighted sum:
 |---|---|
 | Staffing shortfall | Penalises falling below `min_employees` |
 | Coverage | Rewards assignments, weighted by workstation priority |
-| Equal treatment | Minimises the spread of working hours across employees (`equality_weight`) |
+| Equal treatment | Minimises the spread of working hours across employees, per contract hour — a half-time employee is level at half the hours; anyone who can reach less than half their target stays out (`equality_weight`) |
 | Contract hours target | Symmetric penalty on deviation from each employee's contracted hours, `weekly_working_hours × days / 7` |
 | Weekly hour band | Soft `weekly_min_hours` / `weekly_max_hours` per calendar week (history included; the minimum prorated for a week the period end cuts off) |
 | Preferences | Penalises overriding a soft `preferred_off` entry, and each day worked on one of an employee's `preferred_days_off` weekdays (`preference_weight`) |

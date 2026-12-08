@@ -1426,39 +1426,75 @@ class ShiftPlanner:
                 self.model.Add(total_h == sum(hour_terms))
                 self.emp_hour_totals[e_idx] = total_h
 
+    def _contract_factor(self, e_idx: int) -> int:
+        """Scale that turns an employee's hours into hours per contract:
+        100 for a 40 h contract, 200 for 20 h. Without contract hours the
+        40 h standard stands in."""
+        hours = self.employees[e_idx].get("weekly_working_hours") or 0
+        return max(1, round(4000 / hours)) if hours > 0 else 100
+
     def _balance_workload(self) -> None:
-        """2) Equal treatment: minimise spread of working hours across
-        employees, with shift-count balance as a secondary criterion."""
+        """2) Equal treatment: minimise spread of working hours — and then of
+        shift counts — across employees, each measured against their contract
+        (a half-time employee is level with a full-time one at half the
+        hours), so the balance does not fight the contract-hours target.
+
+        Whoever can reach less than half their target (away most of the
+        period) stays out: they would hold the minimum down for everyone
+        and the spread could never close."""
         if len(self.emp_hour_totals) < 2 or self.equality_w <= 0:
             return
+        capacity: dict = {}
+        for (e_idx, d_idx, s_idx), shift_vars in self.vars_by_emp_day_shift.items():
+            if shift_vars:
+                best = capacity.setdefault((e_idx, d_idx), 0)
+                capacity[e_idx, d_idx] = max(best, self.dur_tenths[(s_idx, d_idx)])
+        reach: dict = {}
+        for (e_idx, _d), tenths in capacity.items():
+            reach[e_idx] = reach.get(e_idx, 0) + tenths
+        included = [
+            e_idx for e_idx in self.emp_hour_totals
+            if reach.get(e_idx, 0) * 2 >= self.target_tenths_map.get(e_idx, 0)
+        ]
+        if len(included) < 2:
+            return
+        factors = {e_idx: self._contract_factor(e_idx) for e_idx in included}
+        top = max(factors.values())
         max_tenths = self.num_days * 24 * 10
-        max_hours = self.model.NewIntVar(0, max_tenths, "max_hours")
-        min_hours = self.model.NewIntVar(0, max_tenths, "min_hours")
-        self.model.AddMaxEquality(max_hours, list(self.emp_hour_totals.values()))
-        self.model.AddMinEquality(min_hours, list(self.emp_hour_totals.values()))
-        self.obj_terms.append(-self.equality_w * max_hours)
-        self.obj_terms.append(self.equality_w * min_hours)
+        scaled_hours = []
+        for e_idx in included:
+            scaled = self.model.NewIntVar(0, max_tenths * factors[e_idx], f"emp_hours_scaled_{e_idx}")
+            self.model.Add(scaled == factors[e_idx] * self.emp_hour_totals[e_idx])
+            scaled_hours.append(scaled)
+        max_hours = self.model.NewIntVar(0, max_tenths * top, "max_hours")
+        min_hours = self.model.NewIntVar(0, max_tenths * top, "min_hours")
+        self.model.AddMaxEquality(max_hours, scaled_hours)
+        self.model.AddMinEquality(min_hours, scaled_hours)
+        # The scaled unit is 1/100 of a tenth-hour at a 40 h contract.
+        weight = max(1, self.equality_w // 100)
+        self.obj_terms.append(-weight * max_hours)
+        self.obj_terms.append(weight * min_hours)
 
         # Also balance shift counts as secondary
         emp_shift_totals = []
-        for e_idx in range(self.num_emp):
+        for e_idx in included:
             terms = [
                 var
                 for d_idx in range(self.num_days)
                 for var in self.vars_by_emp_day.get((e_idx, d_idx), [])
             ]
             if terms:
-                total = self.model.NewIntVar(0, self.num_days, f"emp_total_{e_idx}")
-                self.model.Add(total == sum(terms))
+                total = self.model.NewIntVar(0, self.num_days * factors[e_idx], f"emp_total_{e_idx}")
+                self.model.Add(total == factors[e_idx] * sum(terms))
                 emp_shift_totals.append(total)
 
         if len(emp_shift_totals) >= 2:
-            max_load = self.model.NewIntVar(0, self.num_days, "max_load")
-            min_load = self.model.NewIntVar(0, self.num_days, "min_load")
+            max_load = self.model.NewIntVar(0, self.num_days * top, "max_load")
+            min_load = self.model.NewIntVar(0, self.num_days * top, "min_load")
             self.model.AddMaxEquality(max_load, emp_shift_totals)
             self.model.AddMinEquality(min_load, emp_shift_totals)
-            self.obj_terms.append(-100 * max_load)
-            self.obj_terms.append(100 * min_load)
+            self.obj_terms.append(-max_load)
+            self.obj_terms.append(min_load)
 
     def _penalize_monthly_hours_deviation(self) -> None:
         """3) Contract hours target: penalise deviation from each employee's
@@ -1870,9 +1906,14 @@ class ShiftPlanner:
                 scaled_totals.append(total)
             if not any_terms or len(scaled_totals) < 2:
                 continue
+            # Every total is scaled by its own factor (4000 / contract hours,
+            # which passes 4000 for a contract under one hour a week): the
+            # shared bounds must hold the largest.
+            top = max(max(1, round(4000 / (e.get("weekly_working_hours") or 0)))
+                      for e in self.employees if (e.get("weekly_working_hours") or 0) > 0)
             upper = max(1, (self.num_days + max(
                 int((e.get("fairness_balance") or {}).get(name) or 0) for e in self.employees
-            )) * 4000)
+            )) * top)
             high = self.model.NewIntVar(0, upper, f"fair_{name}_max")
             low = self.model.NewIntVar(0, upper, f"fair_{name}_min")
             self.model.AddMaxEquality(high, scaled_totals)
