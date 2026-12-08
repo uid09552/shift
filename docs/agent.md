@@ -184,7 +184,7 @@ Two MCP calls gather the inputs, both as the signed-in user:
 | Checked | Severity |
 |---|---|
 | One shift per employee per day; shift runs that weekday; employee may work it and is not absent; workstation runs that shift and is open; required qualifications held (with the same `skill_group` downgrade rule) | error |
-| Recovery days after a shift, minimum rest between consecutive days, maximum consecutive days, maximum working days per seven-day block | error |
+| Recovery days after a shift, minimum rest between consecutive days, maximum consecutive days, maximum working days per calendar week | error |
 | Shift and workstation `max_employees` | error |
 | Shift and workstation `min_employees`, `preferred_off`, monthly-hours deviation, skill downgrades | warning — the solver may pay these penalties, so they are not breaches |
 

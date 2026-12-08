@@ -47,9 +47,9 @@ problem, not a solver one.
 |---|---|---|
 | Staffing shortfall | Settled in phase 1; kept in phase 2 only in case phase 1 ran out of time | — (weighted by priority) |
 | Coverage | Rewards assignments, weighted by workstation priority | `priority_weights` |
-| Equal treatment | Minimises the spread of working hours across employees | `equality_weight` |
+| Equal treatment | Minimises the spread of working hours per contract hour across employees (those away most of the period stay out) | `equality_weight` |
 | Contract hours target | Symmetric penalty on deviation from contracted hours (weekly × days ÷ 7) | `monthly_hours_target_weight` |
-| Weekly hour band | Soft floor/ceiling over rolling 7-day blocks | `weekly_min_hours`, `weekly_max_hours`, `weekly_hours_target_weight` |
+| Weekly hour band | Soft floor/ceiling per calendar week, Monday to Sunday | `weekly_min_hours`, `weekly_max_hours`, `weekly_hours_target_weight` |
 | Preferences | Penalises overriding a soft `preferred_off` entry | `preference_weight` |
 | Wishes | Rewards granting a [shift wish](/concepts/shift-wish.md) | `wish_weight` |
 | Skill downgrade | Penalises staffing a post with an over-qualified person, by level gap within a `skill_group` | `skill_downgrade_weight` |

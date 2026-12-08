@@ -258,3 +258,31 @@ def test_the_agent_carries_an_identical_copy():
     here = Path(__file__).resolve().parents[1] / "shift_planner" / "skill_mix.py"
     copy = Path(__file__).resolve().parents[2] / "agent" / "shift_agent" / "agent" / "skill_mix.py"
     assert copy.read_text() == here.read_text(), "agent/shift_agent/agent/skill_mix.py differs from planner/shift_planner/skill_mix.py"
+
+
+
+def _lapsing_senior(eid="s1", last="2026-09-08"):
+    """A nurse whose level 3 lapses after `last`; level 1 stays, so they can
+    still work the ward — only no longer as its senior."""
+    return {**_emp(eid, skills=("nurse_1", "nurse_3")), "skill_expiry": {"nurse_3": last}}
+
+
+def test_a_lapsed_capability_stops_counting_toward_a_hard_minimum():
+    # From Wednesday nobody is senior: the hard rule keeps those slots empty
+    # rather than counting s1's lapsed level.
+    people = [_emp("j1"), _emp("j2"), _lapsing_senior()]
+    result = solve(_input([_shift("day")], [_ws()], people, mix=[SENIOR_PER_SHIFT], max_working_days_per_week=7))
+    assert result.status in ("optimal", "feasible"), result.message
+    assert "s1" in _on(result, "2026-09-07")
+    for day in DAYS[2:]:
+        assert _on(result, day) == [], f"{day}: {_on(result, day)}"
+
+
+def test_a_soft_minimum_met_only_by_a_lapsed_capability_is_named():
+    soft = {**SENIOR_PER_SHIFT, "mode": "soft"}
+    result = solve(_input([_shift("day")], [_ws()], [_emp("j1"), _lapsing_senior()], mix=[soft], max_working_days_per_week=7))
+    assert result.status in ("optimal", "feasible"), result.message
+    assert _on(result, "2026-09-09") == ["j1", "s1"]
+    assert "Skill-mix or pairing rule(s) not met" in result.message
+    assert "2026-09-09" in result.message
+    assert "2026-09-08" not in result.message.split("not met", 1)[1]

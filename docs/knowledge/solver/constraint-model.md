@@ -31,6 +31,8 @@ satisfied simultaneously the solver returns `infeasible` and produces nothing.
 5. **Forced recovery days after a shift** — `free_days_after_shift`, generalised
    from the night-shift rule to any shift type.
 6. **Maximum working days per week** — `max_working_days_per_week`; `0` disables.
+   Counted per calendar week (Monday to Sunday), with days worked before the
+   period in its first week (history).
 7. **Minimum rest between shifts on consecutive days** — `min_rest_hours`; `0`
    disables. This is what rules out a late shift followed by an early one.
 8. **Maximum consecutive working days** — `max_consecutive_days`; `0` disables.

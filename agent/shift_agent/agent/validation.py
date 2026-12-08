@@ -727,6 +727,7 @@ class _Validator:
         for breach in skill_mix.check(
             self.mix_rules, self.pair_rules, rows, skills, skill_mix.catalog_of(self.rules),
             self._emp_name, self._shift_name, lambda w: self._ws_name(w) if w else "",
+            skills_on=lambda e, day: skills_on(self.employees[e], _parse_date(day)) if e in self.employees else set(),
         ):
             pairing = breach.kind in skill_mix.PAIR_KINDS
             rule = ("pairing" if pairing else "skill_mix") + ("" if breach.hard else "_soft")
@@ -848,27 +849,28 @@ class _Validator:
                     )
 
     def _check_weekly_days(self) -> None:
-        """Hard: maximum working days per week.
+        """Hard: maximum working days per calendar week, Monday to Sunday.
 
-        The solver buckets weeks from the start of the planning period in
-        blocks of seven days, not by calendar week, and this mirrors that so
-        the two agree on where a week ends.
+        As in the solver: the days of a week the period starts in that were
+        worked before it (history) count toward that week.
         """
         limit = self.cfg["max_working_days_per_week"] or 0
         if limit <= 0:
             return
+        mondays = sorted({d - timedelta(days=d.weekday()) for d in self.days})
         for employee_id, worked in self.days_by_employee.items():
-            for offset in range(0, len(self.days), 7):
-                block = self.days[offset : offset + 7]
-                days_worked = sum(1 for day in block if day in worked)
+            before = self.history_days.get(employee_id, set())
+            for monday in mondays:
+                week = [monday + timedelta(days=i) for i in range(7)]
+                days_worked = sum(1 for day in week if day in worked or day in before)
                 if days_worked > limit:
                     self.findings.add(
                         "max_weekly_days", SEVERITY_ERROR,
                         "More working days in a week than allowed",
-                        f"At most {limit} working days per seven-day block, counted from "
-                        "the start of the planning period.",
-                        f"{self._emp_name(employee_id)} — {days_worked} days in "
-                        f"{block[0].isoformat()}…{block[-1].isoformat()}",
+                        f"At most {limit} working days per calendar week (Monday to "
+                        "Sunday), counting days worked before the period.",
+                        f"{self._emp_name(employee_id)} — {days_worked} days in the week of "
+                        f"{monday.isoformat()}",
                     )
 
     def _check_min_rest(self) -> None:
