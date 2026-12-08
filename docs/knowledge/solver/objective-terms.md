@@ -32,8 +32,12 @@ The solver works in two phases.
    in the table is traded off against every other — but none of them against
    coverage.
 
-Phase 1 may use up to half of `solver_time_limit_seconds`; it usually needs a
-second or two. In `hard` [minimum-staffing mode](/architecture/soft-minimum-hard-maximum.md)
+Phase 1 is a chain of solves, one per tier — fixed assignments, coverage, soft
+personal limits and ward rules, changes against a published roster, surplus over
+demand curves — each bounded by what the one before reached. (One weighted sum
+would need weights that multiply past 64 bits on a large month.) It may use up
+to half of `solver_time_limit_seconds`, shared among the tiers that apply; it
+usually needs a second or two. In `hard` [minimum-staffing mode](/architecture/soft-minimum-hard-maximum.md)
 there is no shortfall to minimise; unless there are fixed assignments to keep,
 only phase 2 runs.
 

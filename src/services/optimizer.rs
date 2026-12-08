@@ -367,6 +367,7 @@ impl OptimizerService {
                         .contains(&shift_id)
                         .then(|| call_ins.get(&(p.employee_id, p.date)).copied())
                         .flatten(),
+                    workstation_id: p.workstation_id.map(|w| w.to_string()),
                 })
             })
             .collect();

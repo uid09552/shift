@@ -118,7 +118,10 @@ Violating any of these makes a solution invalid.
     the 14 days before the start (the longest any of those rules reaches back).
     A blocked slot gets no variable, like an absence, so a lock or fixed
     assignment on it is named in `message` instead of failing the run. Rule 6
-    counts the days of the period's first calendar week already worked.
+    counts the days of the period's first calendar week already worked. A
+    history row may name its `workstation_id`: an overnight shift from the last
+    day then still counts toward that workstation's demand curve in the first
+    hours of the period (without it the row cannot be placed).
 12. **Personal limits** — per employee, set on their profile (table
     `employee_personal_limits`). `no_night_shifts` removes every night-shift
     variable for them: always hard. `max_nights_per_month` and

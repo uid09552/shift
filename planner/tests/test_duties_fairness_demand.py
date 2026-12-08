@@ -1,6 +1,8 @@
 """Duty types (on-call, on-site standby), the long-term duty balance and
 workstation demand curves (headcount by hour)."""
 
+from datetime import date
+
 from shift_planner import legal
 from shift_planner.optimizer import solve
 
@@ -201,3 +203,37 @@ def test_a_contract_under_one_hour_a_week_does_not_cap_the_duty_balance():
     result = solve(data)
     assert result.status in ("optimal", "feasible"), result.message
     assert len(_worked(result, "ben", "night")) == 4, result.message
+
+
+def test_a_holiday_counts_as_a_weekend_day_in_the_balance():
+    # Wed 2026-09-09 is a holiday and joins a weekend, as in the KPIs, the
+    # personal limits and the backend's fairness figures: whoever already
+    # worked many weekend days gets it off.
+    for balance_anna, balance_ben, off in (({"weekend_days": 3}, {"weekend_days": 0}, "anna"),
+                                           ({"weekend_days": 0}, {"weekend_days": 3}, "ben")):
+        data = _two_people_day_and_night(balance_anna, balance_ben)
+        data["holidays"] = ["2026-09-09"]
+        data["shifts"] = data["shifts"][:1]
+        data["workstations"][0]["operating_shifts"] = ["day"]
+        data["constraints"]["equality_weight"] = 0
+        result = solve(data)
+        assert date(2026, 9, 9) not in _worked(result, off, "day"), (off, result.message)
+
+
+def test_an_overnight_shift_from_history_covers_the_first_hours():
+    # Xaver started a night on Sunday 09-06 at the ward: it still covers
+    # Monday 00:00–06:00, which the period alone could not.
+    night = {**_shift("night", start="22:00", end="06:00", min_employees=0, weekdays=["6", "0"]), "is_night_shift": True}
+    ws = {**_ws("w1", shifts=("night",)), "demand": [{"weekday": "0", "hours": [1] * 6 + [0] * 18}]}
+    data = {
+        "planning_period": {"start_date": "2026-09-07", "end_date": "2026-09-07"},
+        "shifts": [night],
+        "workstations": [ws],
+        "employees": [_emp("a", shifts=("night",))],
+        "history": [{"employee_id": "xaver", "date": "2026-09-06", "shift_id": "night", "workstation_id": "w1"}],
+        "constraints": {"solver_time_limit_seconds": 10, "solver_num_workers": 4, "night_shift_recovery_days": 0},
+    }
+    assert "Demand not covered" not in (solve(data).message or "")
+
+    data["history"][0]["workstation_id"] = None  # nowhere to place it: reported
+    assert "Demand not covered" in (solve(data).message or "")
