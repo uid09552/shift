@@ -27,6 +27,7 @@ import {
   previousState,
   subjectName,
 } from './audit-diff';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
 
 type Preset = 'all' | 'today' | 'week' | 'month' | 'custom';
 
@@ -65,7 +66,7 @@ interface Row {
 @Component({
   selector: 'app-audit-log',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, PageBreadcrumbComponent, LoadErrorComponent, TranslatePipe],
+  imports: [SkeletonComponent, CommonModule, FormsModule, RouterModule, PageBreadcrumbComponent, LoadErrorComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-page-breadcrumb pageTitle="nav.auditLog" />
@@ -161,7 +162,7 @@ interface Row {
       @if (error) {
         <app-load-error [message]="'auditLog.loadFailed' | t" (retry)="load()" />
       } @else if (!loaded) {
-        <p class="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500">{{ 'common.loading' | t }}</p>
+        <app-skeleton class="px-5 py-4" variant="table" [rows]="8" [cols]="4" />
       } @else if (total === 0) {
         <p class="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500" data-testid="audit-empty">
           {{ (hasFilters ? 'auditLog.noMatch' : 'auditLog.empty') | t }}

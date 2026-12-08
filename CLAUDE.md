@@ -137,9 +137,11 @@ backend/
 │       ├── pages/
 │       │   ├── dashboard/   # Main dashboard
 │       │   ├── planner/     # Scheduling components
-│       │   │   ├── kalender/        # Weekly schedule view
+│       │   │   ├── kalender/        # Schedule page: shell + toolbar · grid · cell · dialogs;
+│       │   │   │                    # state in schedule.store.ts, edits in schedule-editor/-swap/-writes
 │       │   │   ├── day-view/        # Hourly Gantt of one day — the Schedule page's Day view
 │       │   │   ├── scheduler/       # Optimizer, in tabs: Calculate · Proposal · Check & fix · Compare · Runs
+│       │   │   │                    # (one component per tab; shared state in scheduler.store.ts)
 │       │   │   ├── leave/           # Leave requests; planners: queue · year overview · blackouts & limits
 │       │   │   ├── open-shifts/     # Open shifts: volunteer / offer, assign, gaps
 │       │   │   ├── scenarios/       # What-if scenarios (planners), compared on the scheduler's Compare tab
@@ -245,6 +247,9 @@ backend/
   changed employee-day becomes a **change notice** (`roster_change_notices`) in
   the same transaction. The reason is the `X-Change-Reason` header
   (URL-encoded); without one the answer is 428 `reason_required`
+- `X-Change-Source` (`replacement` | `undo`) marks a write's change notices; any
+  other source is set by the server. Every confirmed-entry write is audited
+  (`roster_entry.create` / `update` / `delete`, or `roster_entry.undo`)
 - Deleting a shift, employee or workstation is refused (409) while a published
   or locked month's roster uses it; draft entries go with it (a workstation's
   are detached) via `rostertracking::release_roster_entries`, in the delete's
@@ -436,6 +441,16 @@ backend/
 - Admins see a banner on the overview while it is incomplete, can hide it, and
   reopen the guide (`/setup`) from the user menu. `POST /setup/sample-data`
   (admin) fills an **empty** organization only; 409 otherwise
+
+### Undo, loading and empty states
+- Single edits apply at once, no confirm dialog: the page hands the inverse to
+  `shared/services/undo.service.ts`, `app-undo-toast` (in the layout) offers
+  "… · Undo" for 6 s, and Ctrl+Z / ⌘Z walks back the last 10. An undo is a normal
+  write with `X-Change-Source: undo` (reason prompt, change notice and audit as
+  any write). Only destructive bulk actions confirm (clear a period, Take as Plan)
+- Lists, calendars and reports show `app-skeleton` while loading,
+  `app-empty-state` (with the next step as its action) when empty and
+  `app-load-error` (Retry) when the load failed — `shared/components/ui/`
 
 ### Command palette and accessibility
 - Ctrl+K / ⌘K on every page (`shared/components/command-palette/`): people,

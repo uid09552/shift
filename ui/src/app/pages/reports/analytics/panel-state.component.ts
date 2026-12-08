@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 
 import { LoadErrorComponent } from '../../../shared/components/ui/load-error/load-error.component';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 
 /**
  * What a tab shows before its data: loading, a load error with Retry, or —
@@ -11,18 +13,18 @@ import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
  */
 @Component({
   selector: 'app-panel-state',
-  imports: [LoadErrorComponent, TranslatePipe],
+  imports: [EmptyStateComponent, SkeletonComponent, LoadErrorComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   host: { class: 'block' },
   template: `
     @if (error) {
       <div class="table-card"><app-load-error [message]="failedText | t" (retry)="retry.emit()" /></div>
     } @else if (loading) {
-      <div class="table-card px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400" role="status" data-testid="analytics-loading">
-        {{ 'analytics.loading' | t }}
+      <div class="table-card p-5" data-testid="analytics-loading">
+        <app-skeleton variant="chart" [label]="'analytics.loading' | t" />
       </div>
     } @else if (empty) {
-      <div class="table-card table-empty" data-testid="analytics-empty">{{ emptyText | t }}</div>
+      <div class="table-card" data-testid="analytics-empty"><app-empty-state icon="chart" [title]="emptyText | t" /></div>
     } @else {
       <ng-content />
     }

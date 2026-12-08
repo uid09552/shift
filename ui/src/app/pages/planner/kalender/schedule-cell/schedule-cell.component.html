@@ -1,0 +1,155 @@
+@if (store.wishesOnly) {
+  <!-- Wishes-only view: the requested shift, read-only -->
+  @let wishCell = store.getWishCell(employeeId(), day());
+  @if (wishCell.wish) {
+    <div
+      class="wish-chip flex w-full flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-center"
+      [style.backgroundColor]="getShiftBg(wishCell.shift)"
+      [style.border]="'1px dashed ' + getShiftColor(wishCell.shift)"
+      [title]="'schedule.wishTooltip' | t: { shift: wishCell.shift?.name ?? ('schedule.unknownShift' | t) }"
+    >
+      <span
+        class="text-xs font-bold leading-tight"
+        [style.color]="getShiftColor(wishCell.shift)"
+      >
+        {{ getShiftShortName(wishCell.shift) }}
+      </span>
+    </div>
+  } @else {
+    <div class="flex h-full items-center justify-center py-1">
+      <span class="text-xs text-gray-300 dark:text-gray-700">·</span>
+    </div>
+  }
+} @else if (cell().plan && cell().isPresent) {
+  <!-- Cell with an assigned shift -->
+  @if (store.viewMode === 'week') {
+    <div
+      class="shift-card group/chip relative flex w-full flex-col gap-1 rounded-[5px] py-2 pl-2.5 pr-2 text-left transition-colors"
+      [style.backgroundColor]="getShiftTint(cell().shift)"
+      [style.boxShadow]="'inset 3px 0 0 ' + getShiftColor(cell().shift)"
+      [title]="cell().workstation ? getWorkstationName(cell().workstation) : ''"
+    >
+      <span class="flex min-w-0 items-center gap-1.5 text-xs font-semibold leading-none text-gray-800 dark:text-white/90">
+        @switch (shiftKind(cell().shift, day())) {
+          @case ('night') {
+            <svg class="h-3.5 w-3.5 shrink-0" [style.color]="getShiftColor(cell().shift)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          }
+          @case ('evening') {
+            <svg class="h-3.5 w-3.5 shrink-0" [style.color]="getShiftColor(cell().shift)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10V2"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m16 6-4 4-4-4"/><path d="M16 18a4 4 0 0 0-8 0"/></svg>
+          }
+          @default {
+            <svg class="h-3.5 w-3.5 shrink-0" [style.color]="getShiftColor(cell().shift)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          }
+        }
+        <span class="truncate">{{ cell().shift?.name ?? getShiftShortName(cell().shift) }}</span>
+        @if (dutyKey(cell().shift); as duty) {
+          <span class="shrink-0 rounded bg-white/70 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-gray-700 ring-1 ring-inset ring-gray-300 dark:bg-white/10 dark:text-gray-200 dark:ring-white/20"
+            [attr.data-testid]="'duty-badge-' + duty">{{ 'schedule.duty.' + duty | t }}</span>
+        }
+      </span>
+      <span class="truncate font-mono text-[10.5px] leading-none text-gray-600 tabular-nums dark:text-gray-300">
+        {{ shiftTime(cell().shift, day()) || (cell().workstation ? getWorkstationName(cell().workstation) : '') }}
+      </span>
+    </div>
+  } @else {
+    <div
+      class="shift-chip group/chip relative flex w-full flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-center transition-shadow"
+      [style.backgroundColor]="getShiftBg(cell().shift)"
+      [style.borderLeft]="'3px solid ' + getShiftColor(cell().shift)"
+      [title]="cell().workstation ? getWorkstationName(cell().workstation) : null"
+    >
+      <!-- The code, not the colour, says which shift: dark text on the tint. -->
+      <span class="text-xs font-bold leading-tight text-gray-800 dark:text-white/90" aria-hidden="true">
+        {{ getShiftShortName(cell().shift) }}
+      </span>
+      @if (dutyKey(cell().shift); as duty) {
+        <span class="text-[8px] font-semibold uppercase leading-none text-gray-600 dark:text-gray-300" aria-hidden="true">{{ 'schedule.dutyShort.' + duty | t }}</span>
+      }
+      <span class="sr-only">{{ cell().shift?.name ?? getShiftShortName(cell().shift) }}{{ dutyKey(cell().shift) ? ', ' + ('schedule.duty.' + dutyKey(cell().shift) | t) : '' }}</span>
+    </div>
+  }
+
+
+  <!-- Processing spinner -->
+  @if (store.isProcessing(employeeId(), dateStr())) {
+    <div class="absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/60 dark:bg-gray-900/60">
+      <svg class="h-4 w-4 animate-spin text-brand-500" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+        <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
+      </svg>
+    </div>
+  }
+} @else if (cell().absenceType) {
+  <div class="group/chip relative">
+    @if (store.viewMode === 'week' && absenceCategory(cell().absenceType) === 'free') {
+      <!-- A planned day off reads as quiet text, not a card. -->
+      <div class="absence-cell flex w-full items-center justify-center py-2 text-xs text-gray-400 dark:text-gray-500">
+        {{ absenceLabelKey(cell().absenceType) | t }}
+      </div>
+    } @else if (store.viewMode === 'week') {
+      <div
+        class="absence-cell flex w-full flex-col gap-1 overflow-hidden rounded-[5px] py-2 pl-2.5 pr-2 text-left"
+        [ngClass]="
+          absenceCategory(cell().absenceType) === 'sick'
+            ? 'bg-red-50 shadow-[inset_3px_0_0_var(--color-red-400)] dark:bg-red-500/[0.12]'
+            : 'bg-rose-50 shadow-[inset_3px_0_0_var(--color-rose-300)] dark:bg-rose-400/[0.10]'
+        "
+      >
+        <span
+          class="flex min-w-0 items-center gap-1.5 text-xs font-semibold leading-none"
+          [ngClass]="absenceCategory(cell().absenceType) === 'sick' ? 'text-red-700 dark:text-red-300' : 'text-rose-700 dark:text-rose-200'"
+        >
+          <svg class="h-3.5 w-3.5 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+          <span class="truncate">{{ absenceLabelKey(cell().absenceType) | t }}</span>
+        </span>
+      </div>
+    } @else {
+    <div
+      class="absence-cell flex w-full items-center justify-center overflow-hidden rounded-lg px-1 py-1"
+      [class.bg-red-50]="absenceCategory(cell().absenceType) === 'sick'"
+      [class.dark:bg-red-500/10]="absenceCategory(cell().absenceType) === 'sick'"
+      [class.bg-amber-50]="absenceCategory(cell().absenceType) === 'planned'"
+      [class.dark:bg-amber-500/10]="absenceCategory(cell().absenceType) === 'planned'"
+      [class.bg-slate-50]="absenceCategory(cell().absenceType) === 'free'"
+      [class.dark:bg-slate-800]="absenceCategory(cell().absenceType) === 'free'"
+      [title]="absenceLabelKey(cell().absenceType) | t"
+    >
+      <span
+        class="w-full truncate text-center text-xs font-medium"
+        [class.text-red-600]="absenceCategory(cell().absenceType) === 'sick'"
+        [class.dark:text-red-400]="absenceCategory(cell().absenceType) === 'sick'"
+        [class.text-amber-600]="absenceCategory(cell().absenceType) === 'planned'"
+        [class.dark:text-amber-400]="absenceCategory(cell().absenceType) === 'planned'"
+        [class.text-slate-500]="absenceCategory(cell().absenceType) === 'free'"
+        [class.dark:text-slate-400]="absenceCategory(cell().absenceType) === 'free'"
+      >
+        {{ absenceLabelKey(cell().absenceType) | t }}
+      </span>
+    </div>
+    }
+
+
+    <!-- Processing spinner -->
+    @if (store.isProcessing(employeeId(), dateStr())) {
+      <div class="absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/60 dark:bg-gray-900/60">
+        <svg class="h-4 w-4 animate-spin text-brand-500" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+          <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
+        </svg>
+      </div>
+    }
+  </div>
+} @else {
+  <div
+    class="empty-cell group/empty flex h-full cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-white/[0.05]"
+    (click)="!swap.source && editor.openCellMenu($event, employeeId(), day())"
+  >
+    <span
+      class="text-xs text-gray-300 group-hover/empty:hidden dark:text-gray-600"
+      aria-hidden="true"
+    >—</span>
+    <span
+      class="hidden text-sm text-gray-400 group-hover/empty:inline dark:text-gray-400"
+    >+</span>
+  </div>
+}

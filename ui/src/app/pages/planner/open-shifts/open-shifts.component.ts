@@ -14,6 +14,8 @@ import { OpenShift, OpenShiftGap, OpenShiftService } from '../../../shared/servi
 import { Shift, ShiftService } from '../../../shared/services/shift.service';
 import { UserService } from '../../../shared/services/user.service';
 import { Workstation, WorkstationService } from '../../../shared/services/workstation.service';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 
 function iso(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -28,7 +30,7 @@ function iso(date: Date): string {
 @Component({
   selector: 'app-open-shifts',
   standalone: true,
-  imports: [CommonModule, FormsModule, PageBreadcrumbComponent, TranslatePipe, ErrorNoticeComponent, LoadErrorComponent],
+  imports: [EmptyStateComponent, SkeletonComponent, CommonModule, FormsModule, PageBreadcrumbComponent, TranslatePipe, ErrorNoticeComponent, LoadErrorComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './open-shifts.component.html',
 })

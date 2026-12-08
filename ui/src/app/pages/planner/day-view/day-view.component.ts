@@ -14,6 +14,8 @@ import {
 import { GlobalSearchService } from '../../../shared/services/global-search.service';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 
 /**
  * One coloured bar on an employee's 24-hour track.
@@ -115,7 +117,7 @@ const LABEL_WIDTH = 220;
 @Component({
   selector: 'app-day-view',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [EmptyStateComponent, SkeletonComponent, CommonModule, FormsModule, TranslatePipe],
   templateUrl: './day-view.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './day-view.component.css',

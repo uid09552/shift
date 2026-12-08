@@ -1,0 +1,110 @@
+/* The Schedule grid. Global (no encapsulation) under .kalender-table, so the
+   cell component inside it shares these rules. */
+
+.kalender-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.kalender-table th,
+.kalender-table td {
+  vertical-align: middle;
+}
+
+/* Employee name column */
+.kalender-table .employee-col {
+  width: 200px;
+  min-width: 120px;
+  max-width: 400px;
+}
+
+/* Column resize handle */
+.kalender-table .col-resize-handle {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background-color 0.15s;
+  z-index: 11;
+}
+
+.kalender-table .col-resize-handle:hover,
+.kalender-table .col-resize-handle:active {
+  background-color: var(--color-brand-500);
+}
+
+/* Day columns - wider for shift chips */
+.kalender-table .day-col {
+  width: auto;
+  min-width: 90px;
+}
+
+/* Monthly view: narrower day columns so a full month fits with less scrolling.
+   table-layout:fixed sizes columns from the header row, so width must be pinned
+   (not just min-width) or chip content overflows into neighboring cells. No
+   overflow:hidden: the processing spinner is positioned against the cell. */
+.kalender-table .day-col-compact {
+  width: 46px;
+  min-width: 46px;
+  max-width: 46px;
+}
+
+.kalender-table .shift-chip {
+  min-width: 56px;
+  max-width: 100%;
+  overflow: hidden;
+  cursor: default;
+}
+
+.kalender-table .day-col-compact .shift-chip,
+.kalender-table .day-col-compact .empty-cell,
+.kalender-table .day-col-compact .absence-cell {
+  min-width: 0;
+}
+
+.kalender-table td.employee-col.sticky,
+.kalender-table th.employee-col.sticky {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+}
+
+/* The corner sticks both ways and must stay above the sticky names scrolling
+   under it. */
+.kalender-table thead th.employee-col.sticky {
+  z-index: 20;
+}
+
+.kalender-table .empty-cell {
+  min-width: 56px;
+}
+
+.kalender-table .shift-chip:hover {
+  transform: translateY(-1px);
+}
+
+.kalender-table .cell-container {
+  position: relative;
+}
+
+/* Grid lines between rows. With border-collapse: separate a <tr> border does not
+   render, so the cells carry them. */
+.kalender-table thead th {
+  border-bottom: 1px solid var(--color-gray-200);
+}
+
+.kalender-table tbody tr:not(:last-child) td {
+  border-bottom: 1px solid var(--color-gray-100);
+}
+
+.dark .kalender-table thead th {
+  border-bottom-color: rgb(255 255 255 / 0.08);
+}
+
+.dark .kalender-table tbody tr:not(:last-child) td {
+  border-bottom-color: rgb(255 255 255 / 0.06);
+}

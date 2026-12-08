@@ -106,3 +106,164 @@ export function formatTimeRange(wt: WeekdayTime | null): string {
   const end = trimSeconds(wt.end_time);
   return end <= start ? `${start} – ${end} +1` : `${start} – ${end}`;
 }
+
+// ── Building the lenses ─────────────────────────────────────────────
+
+/** What the lenses are built from: the visible people's plans over the visible days. */
+export interface GroupInput {
+  days: DayInfo[];
+  employees: readonly { id: string; name: string }[];
+  plans: ReadonlyMap<string, ReadonlyMap<string, ConfirmedShiftPlan>>;
+  shifts: readonly Shift[];
+  workstations: readonly Workstation[];
+  /** The workstation filter: only these stations get a row (empty = all). */
+  pickedWorkstations: readonly string[];
+  /** Deactivated, or inside a closure period, on that day. */
+  isClosed: (workstation: Workstation | null, day: DayInfo) => boolean;
+  /** `YYYY-MM-DD` of a day. */
+  dateKey: (date: Date) => string;
+}
+
+/**
+ * The workstation and shift rows, derived from the confirmed plans. Cheap
+ * enough to run on every change (visible employees × days), and done once per
+ * change rather than in a template getter.
+ */
+export function buildGroupRows(input: GroupInput): { workstationRows: WorkstationRow[]; shiftRows: ShiftRow[] } {
+  const byDate = collectAssignments(input);
+  return { workstationRows: buildWorkstationRows(input, byDate), shiftRows: buildShiftRows(input, byDate) };
+}
+
+/** Every present, shift-bearing plan of the visible employees, by date. */
+function collectAssignments(input: GroupInput): Map<string, AssignedPerson[]> {
+  const byDate = new Map<string, AssignedPerson[]>();
+  for (const day of input.days) byDate.set(input.dateKey(day.date), []);
+  for (const employee of input.employees) {
+    const plans = input.plans.get(employee.id);
+    if (!plans) continue;
+    for (const day of input.days) {
+      const dateStr = input.dateKey(day.date);
+      const plan = plans.get(dateStr);
+      if (!plan || !plan.is_present || !plan.shift_id) continue;
+      byDate.get(dateStr)!.push({
+        employeeId: employee.id,
+        employeeName: employee.name,
+        plan,
+        shift: input.shifts.find((s) => s.id === plan.shift_id) ?? null,
+        workstation: plan.workstation_id ? input.workstations.find((w) => w.id === plan.workstation_id) ?? null : null,
+      });
+    }
+  }
+  return byDate;
+}
+
+/** Buckets the people of one cell by shift, in the shifts' configured order. */
+function bucketByShift(input: GroupInput, people: AssignedPerson[], required: number): ShiftBucket[] {
+  const order = (shift: Shift | null): number => {
+    const index = shift ? input.shifts.findIndex((s) => s.id === shift.id) : -1;
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  const buckets = new Map<string, ShiftBucket>();
+  for (const person of people) {
+    const key = person.shift?.id ?? 'none';
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { shift: person.shift, people: [], required };
+      buckets.set(key, bucket);
+    }
+    bucket.people.push(person);
+  }
+  return [...buckets.values()].sort((a, b) => order(a.shift) - order(b.shift));
+}
+
+function groupedCell(input: GroupInput, day: DayInfo, buckets: ShiftBucket[], closed = false): GroupedCell {
+  return {
+    dateStr: input.dateKey(day.date),
+    day,
+    buckets,
+    total: buckets.reduce((sum, b) => sum + b.people.length, 0),
+    understaffed: buckets.some((b) => b.required > 0 && b.people.length < b.required),
+    closed,
+  };
+}
+
+/** A station's minimum on one day: none while it is closed. */
+function stationMinimum(input: GroupInput, workstation: Workstation | null, day: DayInfo): number {
+  return input.isClosed(workstation, day) ? 0 : (workstation?.min_employees ?? 0);
+}
+
+/**
+ * One row per workstation — including stations nobody is assigned to, since an
+ * empty row is exactly what a planner is looking for. Plans without a
+ * workstation collect in a trailing row, and only when there are any.
+ */
+function buildWorkstationRows(input: GroupInput, byDate: Map<string, AssignedPerson[]>): WorkstationRow[] {
+  const picked = input.pickedWorkstations;
+  const stations: (Workstation | null)[] = input.workstations.filter((w) => !picked.length || picked.includes(w.id));
+  if ([...byDate.values()].some((people) => people.some((p) => !p.workstation))) stations.push(null);
+
+  return stations.map((workstation) => {
+    const cells = input.days.map((day) => {
+      const people = (byDate.get(input.dateKey(day.date)) ?? []).filter(
+        (p) => (p.workstation?.id ?? null) === (workstation?.id ?? null),
+      );
+      return groupedCell(
+        input,
+        day,
+        bucketByShift(input, people, stationMinimum(input, workstation, day)),
+        input.isClosed(workstation, day),
+      );
+    });
+    return { key: workstation?.id ?? 'none', workstation, cells, total: cells.reduce((sum, c) => sum + c.total, 0) };
+  });
+}
+
+/**
+ * Shifts as the primary object, each with the workstations it is staffed at and
+ * the people on them. A station appears under a shift when it is configured to
+ * run that shift or when somebody is actually assigned there, so a station that
+ * should be covered but is not still shows up.
+ */
+function buildShiftRows(input: GroupInput, byDate: Map<string, AssignedPerson[]>): ShiftRow[] {
+  return input.shifts.map((shift) => {
+    const peopleOn = (day: DayInfo): AssignedPerson[] =>
+      (byDate.get(input.dateKey(day.date)) ?? []).filter((p) => p.shift?.id === shift.id);
+
+    const cells = input.days.map((day) =>
+      groupedCell(input, day, [
+        { shift, people: peopleOn(day), required: weekdayTimeFor(shift, day.date)?.min_employees ?? 0 },
+      ]),
+    );
+
+    const stations: (Workstation | null)[] = input.workstations.filter(
+      (w) =>
+        (w.available && w.active_shift_ids?.includes(shift.id)) ||
+        input.days.some((day) => peopleOn(day).some((p) => p.workstation?.id === w.id)),
+    );
+    if (input.days.some((day) => peopleOn(day).some((p) => !p.workstation))) stations.push(null);
+
+    return {
+      key: shift.id,
+      shift,
+      cells,
+      total: cells.reduce((sum, c) => sum + c.total, 0),
+      stations: stations.map((workstation) => {
+        const stationCells = input.days.map((day) => {
+          const people = peopleOn(day).filter((p) => (p.workstation?.id ?? null) === (workstation?.id ?? null));
+          return groupedCell(
+            input,
+            day,
+            [{ shift, people, required: stationMinimum(input, workstation, day) }],
+            input.isClosed(workstation, day),
+          );
+        });
+        return {
+          key: workstation?.id ?? 'none',
+          workstation,
+          cells: stationCells,
+          total: stationCells.reduce((sum, c) => sum + c.total, 0),
+        };
+      }),
+    };
+  });
+}

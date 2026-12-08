@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import { Capability, CapabilityService } from '../../../shared/services/capability.service';
 import { ConfirmDialogService } from '../../../shared/components/ui/confirm-dialog/confirm-dialog.service';
@@ -31,18 +31,25 @@ describe('CapabilitiesComponent', () => {
     service = jasmine.createSpyObj('CapabilityService', ['getCapabilities', 'deleteCapability', 'downloadTemplate', 'importFromFile', 'previewImport']);
   });
 
-  it('shows a load error, not "No capabilities found", when the list fails', () => {
+  it('shows a load error, not the empty state, when the list fails', () => {
     service.getCapabilities.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
     create();
     expect(query('[data-testid="load-error"]')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('No capabilities found');
+    expect(query('[data-testid="empty-state"]')).toBeNull();
   });
 
-  it('shows "No capabilities found" for a list that loaded empty', () => {
+  it('points an empty list to its next step: create the first capability', () => {
     service.getCapabilities.and.returnValue(of([]));
     create();
     expect(query('[data-testid="load-error"]')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('No capabilities found');
+    expect(query('[data-testid="empty-state-title"]')?.textContent).toContain('No capabilities yet');
+    expect(query('[data-testid="empty-state-action"]')?.textContent).toContain('Add Capability');
+  });
+
+  it('shows a table skeleton while the list loads', () => {
+    service.getCapabilities.and.returnValue(NEVER);
+    create();
+    expect(query('[data-testid="skeleton"]')?.getAttribute('data-variant')).toBe('table');
   });
 
   it('reports a failed template download', () => {

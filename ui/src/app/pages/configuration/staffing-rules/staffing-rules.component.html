@@ -5,7 +5,7 @@
   <app-error-notice [message]="error" (dismiss)="error = null" />
 
   @if (loading) {
-    <p class="py-10 text-center text-sm text-gray-400">{{ 'common.loading' | t }}</p>
+    <app-skeleton variant="cards" [rows]="2" />
   } @else if (loadError) {
     <div class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
       <app-load-error [message]="loadError" (retry)="load()" />

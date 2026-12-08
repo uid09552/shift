@@ -8,8 +8,8 @@
 //! - locked: only `shift-admin`, and only with a reason
 //!
 //! The reason travels as the `X-Change-Reason` header (URL-encoded), the source
-//! of a change as `X-Change-Source` (only `replacement` is honoured; every
-//! endpoint knows its own source otherwise). A missing reason is answered with
+//! of a change as `X-Change-Source` (only `replacement` and `undo` are honoured;
+//! every endpoint knows its own source otherwise). A missing reason is answered with
 //! 428 `reason_required`, so a client can ask for one and retry the request.
 //!
 //! The decision is taken inside the writing transaction, against month rows
@@ -124,13 +124,13 @@ pub struct RosterChange {
     pub is_admin: bool,
     pub actor: Option<String>,
     pub reason: Option<String>,
-    /// `Some(Replacement)` when the client says so; otherwise the endpoint decides.
+    /// `Some(Replacement)` / `Some(Undo)` when the client says so; otherwise the endpoint decides.
     pub source: Option<ChangeSource>,
 }
 
 impl RosterChange {
     /// The full context, with the tenant's freeze window and today's date.
-    /// `source` is what the endpoint does, unless the client named a replacement.
+    /// `source` is what the endpoint does, unless the client named a replacement or an undo.
     pub async fn ctx(&self, state: &AppState, tenant_id: &str, source: ChangeSource) -> Result<RosterChangeCtx, AppError> {
         let settings = state.planner_settings_repo.get_or_create_planner_settings(tenant_id).await?;
         Ok(RosterChangeCtx {
@@ -163,15 +163,23 @@ impl FromRequestParts<AppState> for RosterChange {
                 .map(|v| v.trim().to_string())
                 .filter(|v| !v.is_empty())
         };
-        let source = header(SOURCE_HEADER)
-            .filter(|s| s == "replacement")
-            .map(|_| ChangeSource::Replacement);
+        let source = header(SOURCE_HEADER).and_then(|s| source_from_header(&s));
         Ok(Self {
             is_admin: roles.is_admin(),
             actor,
             reason: header(REASON_HEADER),
             source,
         })
+    }
+}
+
+/// The sources a client may name in `X-Change-Source`; anything else is a
+/// plain manual edit. The other sources are set by the server itself.
+pub fn source_from_header(value: &str) -> Option<ChangeSource> {
+    match value {
+        "replacement" => Some(ChangeSource::Replacement),
+        "undo" => Some(ChangeSource::Undo),
+        _ => None,
     }
 }
 
@@ -223,6 +231,15 @@ mod tests {
             (d(2026, 10, 1), MonthStatus::Published),
             // November: no row — draft
         ]
+    }
+
+    #[test]
+    fn a_client_may_mark_a_write_as_a_replacement_or_an_undo_only() {
+        assert_eq!(source_from_header("undo"), Some(ChangeSource::Undo));
+        assert_eq!(source_from_header("replacement"), Some(ChangeSource::Replacement));
+        assert_eq!(source_from_header("take_as_plan"), None, "server-side sources cannot be claimed");
+        assert_eq!(source_from_header("Undo"), None);
+        assert_eq!(ChangeSource::from_db(ChangeSource::Undo.as_str()), ChangeSource::Undo);
     }
 
     #[test]

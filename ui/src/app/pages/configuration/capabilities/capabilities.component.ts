@@ -7,6 +7,8 @@ import { SavedNoticeComponent } from '../../../shared/components/form/form-page/
 import { ButtonComponent } from '../../../shared/components/ui/button/button.component';
 import { IconButtonComponent } from '../../../shared/components/ui/icon-button/icon-button.component';
 import { LoadErrorComponent } from '../../../shared/components/ui/load-error/load-error.component';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 import { ImportDialogComponent } from '../../../shared/components/import-dialog/import-dialog.component';
 import { ImportConfirmation } from '../../../shared/components/import-dialog/import.models';
 import { ErrorNoticeComponent } from '../../../shared/components/ui/error-notice/error-notice.component';
@@ -20,6 +22,8 @@ import { TranslationService } from '../../../shared/i18n/translation.service';
   selector: 'app-capabilities',
   standalone: true,
   imports: [
+    SkeletonComponent,
+    EmptyStateComponent,
     CommonModule,
     PageBreadcrumbComponent,
     SavedNoticeComponent,
@@ -114,9 +118,7 @@ import { TranslationService } from '../../../shared/i18n/translation.service';
           <tbody class="table-striped">
             @if (loading) {
               <tr>
-                <td colspan="4" class="table-empty">
-                  {{ 'capabilities.loading' | t }}
-                </td>
+                <td colspan="4" class="p-0"><app-skeleton variant="table" [rows]="5" [cols]="4" [label]="\'capabilities.loading\' | t" /></td>
               </tr>
             } @else if (loadError) {
               <tr>
@@ -126,12 +128,14 @@ import { TranslationService } from '../../../shared/i18n/translation.service';
               </tr>
             } @else if (capabilities.length === 0) {
               <tr>
-                <td colspan="4" class="table-empty">
-                  <svg class="mx-auto mb-3 h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"></path>
-                    <path d="M8 12h8"></path>
-                  </svg>
-                  <p class="text-sm">{{ 'capabilities.empty' | t }}</p>
+                <td colspan="4" class="p-0">
+                  <app-empty-state
+                    icon="inbox"
+                    [title]="'capabilities.emptyTitle' | t"
+                    [message]="'capabilities.emptyHint' | t"
+                    [actionLabel]="'capabilities.add' | t"
+                    (action)="openAddForm()"
+                  />
                 </td>
               </tr>
             } @else {

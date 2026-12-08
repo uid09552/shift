@@ -29,7 +29,7 @@ export interface RosterEntryView {
   absence_type: string | null;
 }
 
-export type ChangeSource = 'manual' | 'take_as_plan' | 'absence' | 'swap' | 'replacement';
+export type ChangeSource = 'manual' | 'take_as_plan' | 'absence' | 'swap' | 'replacement' | 'undo';
 
 export interface RosterChangeNotice {
   id: string;

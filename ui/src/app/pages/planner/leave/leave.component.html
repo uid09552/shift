@@ -24,7 +24,7 @@
   <app-error-notice [message]="error" (dismiss)="error = null" />
 
   @if (loading) {
-    <p class="py-10 text-center text-sm text-gray-400">{{ 'common.loading' | t }}</p>
+    <app-skeleton variant="cards" [rows]="3" />
   } @else if (loadError) {
     <div class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
       <app-load-error [message]="loadError" (retry)="load()" />
@@ -140,10 +140,7 @@
         {{ (canPlan ? 'leave.history.title' : 'leave.mine.title') | t }}
       </h2>
       @if ((canPlan ? history : mine).length === 0) {
-        <div class="px-6 py-10 text-center" data-testid="leave-empty">
-          <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'leave.empty.title' | t }}</p>
-          <p class="mx-auto mt-1 max-w-sm text-sm text-gray-500 dark:text-gray-400">{{ 'leave.empty.text' | t }}</p>
-        </div>
+        <app-empty-state data-testid="leave-empty" icon="calendar" [title]="'leave.empty.title' | t" [message]="'leave.empty.text' | t" />
       } @else {
         <ul class="divide-y divide-gray-100 dark:divide-white/[0.05]">
           @for (r of (canPlan ? history : mine); track r.id) {
@@ -192,7 +189,7 @@
         </label>
       </div>
       @if (overviewLoading) {
-        <p class="px-6 py-10 text-center text-sm text-gray-400">{{ 'common.loading' | t }}</p>
+        <app-skeleton class="px-6 py-4" variant="table" [rows]="5" [cols]="6" />
       } @else if (overviewRows.length === 0) {
         <p class="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400">{{ 'leave.overview.empty' | t }}</p>
       } @else {

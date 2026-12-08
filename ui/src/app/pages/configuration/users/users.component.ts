@@ -15,6 +15,8 @@ import { ButtonComponent } from '../../../shared/components/ui/button/button.com
 import { IconButtonComponent } from '../../../shared/components/ui/icon-button/icon-button.component';
 import { ConfirmDialogService } from '../../../shared/components/ui/confirm-dialog/confirm-dialog.service';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { ROLE_OPTIONS } from './user-roles';
 
@@ -22,6 +24,8 @@ import { ROLE_OPTIONS } from './user-roles';
   selector: 'app-users',
   standalone: true,
   imports: [
+    SkeletonComponent,
+    EmptyStateComponent,
     CommonModule,
     PageBreadcrumbComponent,
     SavedNoticeComponent,
@@ -92,13 +96,19 @@ import { ROLE_OPTIONS } from './user-roles';
             <tbody class="table-striped">
               @if (loading) {
                 <tr>
-                  <td colspan="3" class="table-empty">{{ 'users.loading' | t }}</td>
+                  <td colspan="3" class="p-0"><app-skeleton variant="table" [rows]="5" [cols]="3" [label]="\'users.loading\' | t" /></td>
                 </tr>
               } @else if (users.length === 0) {
                 <tr>
-                  <td colspan="3" class="table-empty" data-testid="users-empty">
-                    {{ 'users.empty' | t }}
-                  </td>
+                  <td colspan="3" class="p-0" data-testid="users-empty">
+                  <app-empty-state
+                    icon="people"
+                    [title]="'users.emptyTitle' | t"
+                    [message]="'users.emptyHint' | t"
+                    [actionLabel]="'users.add' | t"
+                    (action)="openAddForm()"
+                  />
+                </td>
                 </tr>
               } @else {
                 @for (user of users; track user.id) {

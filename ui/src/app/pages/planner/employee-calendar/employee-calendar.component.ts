@@ -51,6 +51,7 @@ import { clearSelection, readSelection, writeSelection } from './remembered-sele
 import { LoadErrorComponent } from '../../../shared/components/ui/load-error/load-error.component';
 import { ErrorNoticeComponent } from '../../../shared/components/ui/error-notice/error-notice.component';
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
 
 interface LeaveEntry {
   id: string;
@@ -159,6 +160,7 @@ interface ShiftHoursSummary {
   selector: 'app-employee-calendar',
   standalone: true,
   imports: [
+    SkeletonComponent,
     CommonModule,
     FormsModule,
     PageBreadcrumbComponent,

@@ -21,6 +21,7 @@ import { Component } from '@angular/core';
 import { ForecastComponent } from './pages/reports/forecast/forecast.component';
 import { MyShiftsComponent } from './pages/dashboard/my-shifts/my-shifts.component';
 import { ScenariosComponent } from './pages/planner/scenarios/scenarios.component';
+import { formatDate } from './pages/planner/kalender/roster-cell';
 
 /**
  * Automated accessibility checks (axe-core) on the pages the WCAG pass is
@@ -101,8 +102,7 @@ describe('Accessibility (axe)', () => {
     answer('/shifts', [shift]);
     answer('/workstations', [ward]);
     fixture.detectChanges();
-    const monday = fixture.componentInstance.days[0].date;
-    const date = fixture.componentInstance.formatDate(monday);
+    const date = formatDate(fixture.componentInstance.store.days[0].date);
     answer('/confirmed-shift-plans', {
       data: [{ id: 'p1', employee_id: 'e1', date, shift_id: 's1', workstation_id: 'w1', is_present: true, absence_type: null, creation_type: 'manual' }],
       total: 1,

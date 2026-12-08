@@ -1,0 +1,312 @@
+<section role="tabpanel" id="optimizer-panel-check" aria-labelledby="optimizer-check" data-testid="optimizer-check">
+  @if (!store.selectedResult) {
+    <app-empty-state
+      [title]="'scheduler.check.noProposal' | t"
+      [actionLabel]="'scheduler.calculateNewPlan' | t"
+      (action)="store.setTab('calculate')"
+    />
+  } @else {
+    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-white/[0.05] sm:px-6">
+      <div>
+        <h4 class="text-sm font-semibold text-gray-800 dark:text-white/90">{{ 'scheduler.verifyHeading' | t }}</h4>
+        <p class="mt-0.5 max-w-3xl text-xs text-gray-500 dark:text-gray-400">{{ 'scheduler.check.intro' | t }}</p>
+      </div>
+      <div class="flex items-center gap-3">
+    @if (check.validationReport) {
+      <span
+        class="inline-flex items-center rounded-sm px-3 py-1 text-xs font-semibold"
+        [class.bg-green-100]="check.validationReport.verdict === 'valid'"
+        [class.text-green-800]="check.validationReport.verdict === 'valid'"
+        [class.dark:bg-green-900/30]="check.validationReport.verdict === 'valid'"
+        [class.dark:text-green-400]="check.validationReport.verdict === 'valid'"
+        [class.bg-amber-100]="check.validationReport.verdict === 'issues'"
+        [class.text-amber-800]="check.validationReport.verdict === 'issues'"
+        [class.dark:bg-amber-900/30]="check.validationReport.verdict === 'issues'"
+        [class.dark:text-amber-400]="check.validationReport.verdict === 'issues'"
+        [class.bg-red-100]="check.validationReport.verdict === 'invalid'"
+        [class.text-red-800]="check.validationReport.verdict === 'invalid'"
+        [class.dark:bg-red-900/30]="check.validationReport.verdict === 'invalid'"
+        [class.dark:text-red-400]="check.validationReport.verdict === 'invalid'"
+      >{{ check.verdictKey | t }}</span>
+    }
+        <button
+          type="button"
+          (click)="verifyPlan()"
+          [disabled]="check.validating || check.fixing"
+          data-testid="scheduler-verify"
+          class="flex items-center gap-2 rounded-lg border border-violet-300 bg-violet-50 px-4 py-2 text-sm font-medium text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-violet-700 dark:bg-violet-500/10 dark:text-violet-400 dark:hover:bg-violet-500/20"
+        >
+          @if (check.validating) {
+            <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+      <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
+    </svg>
+            <span>{{ 'scheduler.verifying' | t }}</span>
+          } @else {
+            <span>{{ (check.validationReport ? 'scheduler.check.again' : 'scheduler.check.run') | t }}</span>
+          }
+        </button>
+      </div>
+    </div>
+
+    <div class="px-5 py-5 sm:px-6">
+      @if (!check.validationReport && !check.validating && !check.validationError) {
+        <p class="py-8 text-center text-sm text-gray-400 dark:text-gray-500">{{ 'scheduler.check.notRun' | t }}</p>
+      }
+  @if (check.validating) {
+    <div class="flex items-center justify-center gap-2 py-16 text-gray-400 dark:text-gray-500">
+      <svg class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+        <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
+      </svg>
+      <span class="text-sm">{{ 'scheduler.verifyRunning' | t }}</span>
+    </div>
+  } @else if (check.validationError) {
+    <div class="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 dark:bg-red-500/10">
+      <svg class="h-5 w-5 shrink-0 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+      <span class="text-sm text-red-600 dark:text-red-400">{{ check.validationError }}</span>
+    </div>
+  } @else if (check.validationReport) {
+    <!-- Counts -->
+    <div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
+        <div class="text-lg font-semibold text-red-600 dark:text-red-400">{{ check.validationReport.error_count }}</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">{{ 'scheduler.verifyErrors' | t }}</div>
+      </div>
+      <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
+        <div class="text-lg font-semibold text-amber-600 dark:text-amber-400">{{ check.validationReport.warning_count }}</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">{{ 'scheduler.verifyWarnings' | t }}</div>
+      </div>
+      <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
+        <div class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ check.validationReport.stats.assignments }}</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">{{ 'scheduler.verifyAssignments' | t }}</div>
+      </div>
+      <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
+        <div class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ check.validationReport.stats.wishes_fulfilled }}/{{ check.validationReport.stats.wishes_total }}</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">{{ 'scheduler.verifyWishes' | t }}</div>
+      </div>
+    </div>
+
+    <!-- The assistant's review -->
+    @if (check.validationSummaryHtml) {
+      <div class="mb-5 rounded-lg border border-violet-200 bg-violet-50/60 px-4 py-3 dark:border-violet-800 dark:bg-violet-500/10">
+        <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300">{{ 'scheduler.verifyReview' | t }}</div>
+        <div class="validation-review text-sm text-gray-700 dark:text-gray-300" [innerHTML]="check.validationSummaryHtml"></div>
+      </div>
+    }
+
+    <!-- Labor law: its own section, ahead of the ward's rules -->
+    @if (check.validationReport.legal && check.validationReport.legal.profile !== 'none') {
+      <div
+        class="mb-5 rounded-lg border px-4 py-3"
+        [class]="check.validationReport.legal.compliant
+          ? 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-500/10'
+          : 'border-red-200 bg-red-50/60 dark:border-red-800 dark:bg-red-500/10'"
+        data-testid="plan-check-legal"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wide"
+            [class]="check.validationReport.legal.compliant ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'"
+          >{{ 'scheduler.legal.title' | t }}</span>
+          <span class="text-xs text-gray-500 dark:text-gray-400">
+            {{ 'scheduler.legal.profile' | t: { weeks: check.validationReport.legal.averaging_weeks ?? 24 } }}
+          </span>
+        </div>
+        @if (check.validationReport.legal.compliant) {
+          <p class="mt-1 text-sm text-green-700 dark:text-green-400">{{ 'scheduler.legal.compliant' | t }}</p>
+        } @else {
+          <div class="mt-2 space-y-3">
+            @for (finding of check.validationReport.legal.findings; track finding.rule) {
+              <div class="rounded-md border border-red-200 bg-white px-3 py-2 dark:border-red-900 dark:bg-gray-900">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-sm font-semibold text-gray-800 dark:text-white/90">{{ finding.title }}</span>
+                  <span class="flex items-center gap-2">
+                    @if (finding.statute) {
+                      <span class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-600 dark:bg-white/[0.08] dark:text-gray-300">{{ finding.statute }}</span>
+                    }
+                    <span class="rounded-sm bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">{{ finding.count }}×</span>
+                  </span>
+                </div>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ finding.detail }}</p>
+                <ul class="mt-2 space-y-1">
+                  @for (example of finding.examples; track example) {
+                    <li class="text-xs text-gray-600 dark:text-gray-300">· {{ example }}</li>
+                  }
+                  @if (finding.more) {
+                    <li class="text-xs italic text-gray-400 dark:text-gray-500">{{ 'scheduler.verifyMore' | t: { count: finding.more } }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        }
+        <p class="mt-2 text-[11px] text-gray-400 dark:text-gray-500">{{ 'scheduler.legal.disclaimer' | t }}</p>
+      </div>
+    }
+
+    <!-- Findings -->
+    @if (check.validationReport.findings.length === 0) {
+      <div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-500/10 dark:text-green-400">
+        {{ 'scheduler.verifyNoFindings' | t }}
+      </div>
+    } @else {
+      <div class="space-y-3">
+        @for (finding of check.validationReport.findings; track finding.rule) {
+          <div
+            class="rounded-lg border-l-4 border border-gray-200 px-4 py-3 dark:border-gray-700"
+            [class.border-l-red-500]="finding.severity === 'error'"
+            [class.border-l-amber-500]="finding.severity === 'warning'"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-semibold text-gray-800 dark:text-white/90">{{ finding.title }}</span>
+              <span
+                class="rounded-sm px-2 py-0.5 text-xs font-medium"
+                [class.bg-red-100]="finding.severity === 'error'"
+                [class.text-red-700]="finding.severity === 'error'"
+                [class.dark:bg-red-900/30]="finding.severity === 'error'"
+                [class.dark:text-red-400]="finding.severity === 'error'"
+                [class.bg-amber-100]="finding.severity === 'warning'"
+                [class.text-amber-700]="finding.severity === 'warning'"
+                [class.dark:bg-amber-900/30]="finding.severity === 'warning'"
+                [class.dark:text-amber-400]="finding.severity === 'warning'"
+              >{{ finding.count }}×</span>
+            </div>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ finding.detail }}</p>
+            <ul class="mt-2 space-y-1">
+              @for (example of finding.examples; track example) {
+                <li class="text-xs text-gray-600 dark:text-gray-300">· {{ example }}</li>
+              }
+              @if (finding.more) {
+                <li class="text-xs italic text-gray-400 dark:text-gray-500">{{ 'scheduler.verifyMore' | t: { count: finding.more } }}</li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- What the fix did, once it has run -->
+    @if (check.fixReport) {
+      <div class="mt-5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-800 dark:bg-emerald-500/10">
+        <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+          {{ 'scheduler.fixResult' | t }}
+        </div>
+        <p class="text-sm text-gray-700 dark:text-gray-300">{{ check.fixReport.headline }}</p>
+        @if (check.fixReport.understood) {
+          <p class="mt-1 text-xs italic text-gray-500 dark:text-gray-400">
+            {{ 'scheduler.fixUnderstood' | t: { text: check.fixReport.understood } }}
+          </p>
+        }
+        @if (check.fixSummaryHtml) {
+          <div class="validation-review mt-2 text-sm text-gray-700 dark:text-gray-300" [innerHTML]="check.fixSummaryHtml"></div>
+        }
+        @if (check.fixReport.rejected.length) {
+          <ul class="mt-2 space-y-1">
+            @for (item of check.fixReport.rejected; track item) {
+              <li class="text-xs text-red-600 dark:text-red-400">✗ {{ item }}</li>
+            }
+          </ul>
+        }
+        @if (check.fixReport.optimizer_note) {
+          <p class="mt-2 text-xs text-amber-700 dark:text-amber-400">{{ check.fixReport.optimizer_note }}</p>
+        }
+        @if (check.fixReport.changes.length) {
+          <button
+            (click)="check.showFixChanges = !check.showFixChanges"
+            class="mt-2 text-xs font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+          >
+            {{ (check.showFixChanges ? 'scheduler.fixHideChanges' : 'scheduler.fixShowChanges') | t: { count: check.fixReport.changes.length } }}
+          </button>
+          @if (check.showFixChanges) {
+            <ul class="mt-2 max-h-60 space-y-1 overflow-y-auto">
+              @for (change of check.fixReport.changes; track change.employee_id + change.date + change.rule) {
+                <li class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-300">
+                  <span
+                    class="mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium uppercase"
+                    [class.bg-red-100]="change.action === 'cleared'"
+                    [class.text-red-700]="change.action === 'cleared'"
+                    [class.dark:bg-red-900/30]="change.action === 'cleared'"
+                    [class.dark:text-red-400]="change.action === 'cleared'"
+                    [class.bg-blue-100]="change.action === 'moved'"
+                    [class.text-blue-700]="change.action === 'moved'"
+                    [class.dark:bg-blue-900/30]="change.action === 'moved'"
+                    [class.dark:text-blue-400]="change.action === 'moved'"
+                    [class.bg-emerald-100]="change.action === 'added'"
+                    [class.text-emerald-700]="change.action === 'added'"
+                    [class.dark:bg-emerald-900/30]="change.action === 'added'"
+                    [class.dark:text-emerald-400]="change.action === 'added'"
+                  >{{ changeActionKey(change) | t }}</span>
+                  <span>{{ change.text }}</span>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </div>
+    }
+
+    <!-- Ask for a fix: what only the planner knows, plus how hard to try -->
+    <div class="mt-5 rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-700">
+      <label for="fix-instruction" class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        {{ 'scheduler.fixInstructionLabel' | t }}
+      </label>
+      <textarea
+        id="fix-instruction"
+        rows="2"
+        [(ngModel)]="check.fixInstruction"
+        [disabled]="check.fixing"
+        [placeholder]="'scheduler.fixInstructionPlaceholder' | t"
+        class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 transition focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+      ></textarea>
+      <div class="mt-2 flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+          <input type="radio" name="fix-strategy" value="repair" [(ngModel)]="check.fixStrategy" [disabled]="check.fixing" class="text-brand-500" />
+          {{ 'scheduler.fixStrategyRepair' | t }}
+        </label>
+        <label class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+          <input type="radio" name="fix-strategy" value="resolve" [(ngModel)]="check.fixStrategy" [disabled]="check.fixing" class="text-brand-500" />
+          {{ 'scheduler.fixStrategyResolve' | t }}
+        </label>
+      </div>
+      <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">
+        {{ (check.fixStrategy === 'resolve' ? 'scheduler.fixStrategyResolveHint' : 'scheduler.fixStrategyRepairHint') | t }}
+      </p>
+      @if (check.fixError) {
+        <p class="mt-2 text-xs text-red-600 dark:text-red-400">{{ check.fixError }}</p>
+      }
+    </div>
+  }
+    </div>
+
+    @if (check.validationReport) {
+      <div class="flex flex-wrap items-center justify-end gap-3 border-t border-gray-100 px-5 py-4 dark:border-white/[0.05] sm:px-6">
+        @if (check.validationReport) {
+          <button
+            (click)="fixPlan()"
+            [disabled]="check.fixing || check.validating"
+            class="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
+            [title]="'scheduler.fixPlanTitle' | t"
+            data-testid="scheduler-fix-plan"
+          >
+            @if (check.fixing) {
+              <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+                <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" class="opacity-75"></path>
+              </svg>
+              <span>{{ 'scheduler.fixRunning' | t }}</span>
+            } @else {
+              <span>{{ 'scheduler.fixPlan' | t }}</span>
+            }
+          </button>
+        }
+        @if (check.validationReport && check.validationReport.verdict !== 'invalid') {
+          <button (click)="store.takeAsPlan()" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700">
+            {{ 'scheduler.takeAsPlan' | t }}
+          </button>
+        }
+      </div>
+    }
+  }
+</section>

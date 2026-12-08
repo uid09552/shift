@@ -21,6 +21,7 @@ import {
   StaffingRulesService,
 } from '../../../shared/services/staffing-rules.service';
 import { Workstation, WorkstationService } from '../../../shared/services/workstation.service';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
 
 type Who = 'capability' | 'group';
 
@@ -32,7 +33,7 @@ type Who = 'capability' | 'group';
 @Component({
   selector: 'app-staffing-rules',
   standalone: true,
-  imports: [CommonModule, FormsModule, PageBreadcrumbComponent, TranslatePipe, ErrorNoticeComponent, LoadErrorComponent],
+  imports: [SkeletonComponent, CommonModule, FormsModule, PageBreadcrumbComponent, TranslatePipe, ErrorNoticeComponent, LoadErrorComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './staffing-rules.component.html',
 })

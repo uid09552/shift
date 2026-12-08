@@ -1568,6 +1568,9 @@ pub enum ChangeSource {
     Absence,
     Swap,
     Replacement,
+    /// Takes back an edit just made (the UI's Undo): a correction, said so in
+    /// the change notice and the audit log.
+    Undo,
 }
 
 impl ChangeSource {
@@ -1578,6 +1581,7 @@ impl ChangeSource {
             ChangeSource::Absence => "absence",
             ChangeSource::Swap => "swap",
             ChangeSource::Replacement => "replacement",
+            ChangeSource::Undo => "undo",
         }
     }
 
@@ -1587,6 +1591,7 @@ impl ChangeSource {
             "absence" => ChangeSource::Absence,
             "swap" => ChangeSource::Swap,
             "replacement" => ChangeSource::Replacement,
+            "undo" => ChangeSource::Undo,
             _ => ChangeSource::Manual,
         }
     }
