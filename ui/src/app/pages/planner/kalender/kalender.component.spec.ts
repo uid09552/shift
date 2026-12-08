@@ -2,9 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 
 import { KalenderComponent } from './kalender.component';
+import { ScheduleKeyboard } from './schedule-keyboard.service';
 import { formatDate } from './roster-cell';
 import { UndoService } from '../../../shared/services/undo.service';
 
@@ -297,6 +298,130 @@ describe('KalenderComponent', () => {
       put.flush({ ...put.request.body, recorded_by: 'p' });
       expect(fixture.componentInstance.editor.callIn).toBeNull();
       expect(fixture.componentInstance.store.notice).toContain('45 min');
+    });
+  });
+
+  describe('keyboard editing', () => {
+    const SHIFTS = [
+      { id: 's1', name: 'Early', short_name: 'F', color: '#10B981', order: 1, weekday_times: [] },
+      { id: 's2', name: 'Late', short_name: 'S', color: '#F59E0B', order: 2, weekday_times: [] },
+    ];
+    const cellOf = (day: number) =>
+      query(`[data-testid="schedule-cell-e1-${formatDate(fixture.componentInstance.store.days[day].date)}"]`) as HTMLElement;
+    const press = (el: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
+      el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+    const writes = (method: string) =>
+      http.match((r) => r.method === method && r.url.includes('confirmed-shift-plans'));
+
+    function openEditable(plans: unknown[] = []) {
+      open();
+      const store = fixture.componentInstance.store;
+      store.shifts = SHIFTS as never;
+      store.canPlan = true;
+      answerRoster(plans);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => TestBed.inject(UndoService).clear());
+
+    it('has one cell in the tab order and moves the cursor with the arrow keys', () => {
+      openEditable();
+      expect(cellOf(0).getAttribute('tabindex')).toBe('0');
+      expect(cellOf(1).getAttribute('tabindex')).toBe('-1');
+      expect(query('table')?.getAttribute('role')).toBe('grid');
+
+      press(cellOf(0), 'ArrowRight');
+      fixture.detectChanges();
+      expect(cellOf(1).getAttribute('tabindex')).toBe('0');
+      expect(cellOf(0).getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('selects a range with Shift and the arrow keys', () => {
+      openEditable();
+      press(cellOf(0), 'ArrowRight', { shiftKey: true });
+      press(cellOf(1), 'ArrowRight', { shiftKey: true });
+      fixture.detectChanges();
+      expect(cellOf(0).classList).toContain('cell-in-range');
+      expect(cellOf(2).classList).toContain('cell-in-range');
+      expect(cellOf(3).classList).not.toContain('cell-in-range');
+    });
+
+    it('assigns the shift whose code is typed', async () => {
+      openEditable();
+      const day = formatDate(fixture.componentInstance.store.days[0].date);
+      press(cellOf(0), 'f');
+      const [post] = writes('POST');
+      expect(post.request.body).toEqual(jasmine.objectContaining({ shift_id: 's1', date: day, is_present: true }));
+      post.flush({ id: 'p1', employee_id: 'e1', date: day, shift_id: 's1', workstation_id: null, is_present: true, absence_type: null, creation_type: 'manual', created_at: '', updated_at: '' });
+      await fixture.whenStable();
+      expect(fixture.componentInstance.store.plan('e1', day)?.shift_id).toBe('s1');
+    });
+
+    it('assigns a typed code to every cell of the range, as one undoable edit', async () => {
+      openEditable();
+      press(cellOf(0), 'ArrowRight', { shiftKey: true });
+      press(cellOf(1), 's');
+      const posts = writes('POST');
+      expect(posts.length).toBe(2);
+      posts.forEach((r, i) => r.flush({
+        id: `p${i}`, employee_id: 'e1', date: r.request.body.date, shift_id: 's2', workstation_id: null,
+        is_present: true, absence_type: null, creation_type: 'manual', created_at: '', updated_at: '',
+      }));
+      await fixture.whenStable();
+      const toast = await firstValueFrom(TestBed.inject(UndoService).toast$);
+      expect(toast?.label).toContain('2 entries changed');
+    });
+
+    it('sets a day off with the minus key and clears with Delete', async () => {
+      const day = () => formatDate(fixture.componentInstance.store.days[0].date);
+      openEditable();
+      press(cellOf(0), '-');
+      const [post] = writes('POST');
+      expect(post.request.body).toEqual(jasmine.objectContaining({ shift_id: null, is_present: false, absence_type: 'free', date: day() }));
+      post.flush({ id: 'p9', employee_id: 'e1', date: day(), shift_id: null, workstation_id: null, is_present: false, absence_type: 'free', creation_type: 'manual', created_at: '', updated_at: '' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      press(cellOf(0), 'Delete');
+      writes('DELETE').forEach((r) => r.flush(null));
+      await fixture.whenStable();
+      expect(fixture.componentInstance.store.plan('e1', day())).toBeUndefined();
+    });
+
+    it('copies a cell and pastes it on another day', async () => {
+      const store = () => fixture.componentInstance.store;
+      openEditable();
+      const monday = formatDate(store().days[0].date);
+      const tuesday = formatDate(store().days[1].date);
+      store().putPlans([{ id: 'p1', employee_id: 'e1', date: monday, shift_id: 's1', workstation_id: 'w1', is_present: true, absence_type: null, creation_type: 'manual', created_at: '', updated_at: '' }]);
+      fixture.detectChanges();
+
+      press(cellOf(0), 'c', { ctrlKey: true });
+      press(cellOf(0), 'ArrowRight');
+      press(cellOf(1), 'v', { ctrlKey: true });
+      const [post] = writes('POST');
+      expect(post.request.body).toEqual(jasmine.objectContaining({ shift_id: 's1', workstation_id: 'w1', date: tuesday }));
+      post.flush({ id: 'p2', employee_id: 'e1', date: tuesday, shift_id: 's1', workstation_id: 'w1', is_present: true, absence_type: null, creation_type: 'manual', created_at: '', updated_at: '' });
+      await fixture.whenStable();
+    });
+
+    it('opens the shortcut list with ? and names a shift code in it', () => {
+      openEditable();
+      press(cellOf(0), '?');
+      fixture.detectChanges();
+      expect(fixture.debugElement.injector.get(ScheduleKeyboard).helpOpen).toBeTrue();
+      expect(query('[data-testid="schedule-keys-dialog"]')?.textContent).toContain('Early');
+    });
+
+    it('lets a viewer move and copy, but not change the roster', () => {
+      open();
+      fixture.componentInstance.store.shifts = SHIFTS as never;
+      fixture.componentInstance.store.canPlan = false;
+      answerRoster([]);
+      fixture.detectChanges();
+      press(cellOf(0), 'f');
+      press(cellOf(0), '-');
+      expect(writes('POST').length).toBe(0);
     });
   });
 });

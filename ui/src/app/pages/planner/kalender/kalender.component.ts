@@ -6,6 +6,7 @@ import { DayViewComponent } from '../day-view/day-view.component';
 import { ScheduleDialogsComponent } from './schedule-dialogs/schedule-dialogs.component';
 import { ScheduleEditor } from './schedule-editor.service';
 import { ScheduleGridComponent } from './schedule-grid/schedule-grid.component';
+import { ScheduleKeyboard } from './schedule-keyboard.service';
 import { ScheduleSwap } from './schedule-swap.service';
 import { ScheduleToolbarComponent } from './schedule-toolbar/schedule-toolbar.component';
 import { ScheduleWrites } from './schedule-writes.service';
@@ -31,7 +32,7 @@ export type { ScheduleView } from './schedule-view-state';
     ScheduleDialogsComponent,
     TranslatePipe,
   ],
-  providers: [ScheduleStore, ScheduleWrites, ScheduleSwap, ScheduleEditor],
+  providers: [ScheduleStore, ScheduleWrites, ScheduleSwap, ScheduleEditor, ScheduleKeyboard],
   templateUrl: './kalender.component.html',
   styleUrl: './kalender.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,

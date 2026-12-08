@@ -122,12 +122,20 @@
                     @for (group of cell.groups; track group.shiftId) {
                       <div
                         class="flex items-center justify-between gap-1 rounded px-2 py-1"
+                        [class.outline]="group.changed"
+                        [class.outline-2]="group.changed"
+                        [class.outline-offset-1]="group.changed"
+                        [class.outline-brand-500]="group.changed"
                         [style.backgroundColor]="group.shiftColor + '20'"
                         [style.borderLeft]="'3px solid ' + group.shiftColor"
+                        [attr.data-changed]="group.changed ? 'true' : null"
                       >
                         <span class="text-xs font-bold" [style.color]="group.shiftColor">
                           {{ group.shiftShortName || group.shiftName }}
                         </span>
+                        @if (group.changed) {
+                          <span class="sr-only">{{ 'scheduler.changes.changedSr' | t }}</span>
+                        }
                         @if (cellDisplayMode === 'name') {
                           <span class="max-w-[90px] truncate text-xs text-gray-600 dark:text-gray-300" [title]="group.employeeNames.at(0) ?? ''">
                             {{ group.employeeNames.at(0) ?? '—' }}
@@ -138,6 +146,11 @@
                           </span>
                         }
                       </div>
+                      @if (group.changed) {
+                        <span class="px-2 text-[11px] leading-tight text-gray-600 dark:text-gray-300" data-testid="change-previous">
+                          <span class="line-through">{{ group.previous || ('scheduler.changes.nothing' | t) }}</span>
+                        </span>
+                      }
                     }
                   </button>
                 }

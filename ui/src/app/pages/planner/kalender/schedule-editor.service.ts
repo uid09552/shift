@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { map } from 'rxjs';
-import { ConfirmedShiftPlanService } from '../../../shared/services/confirmed-shift-plan.service';
+import { Observable, forkJoin, map, of } from 'rxjs';
+import { ConfirmedShiftPlan, ConfirmedShiftPlanService } from '../../../shared/services/confirmed-shift-plan.service';
 import { CallInService } from '../../../shared/services/call-in.service';
 import { ContextMenuItem, ContextMenuService } from '../../../shared/components/ui/context-menu/context-menu.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
@@ -9,7 +9,7 @@ import { ReplacementDone } from './replacement-dialog.component';
 import { formatDate, normalizeDate } from './roster-cell';
 import { ScheduleStore } from './schedule.store';
 import { ScheduleSwap } from './schedule-swap.service';
-import { ScheduleWrites } from './schedule-writes.service';
+import { CellRef, ScheduleWrites } from './schedule-writes.service';
 
 /** The on-call day whose call-in is being recorded. */
 export interface CallInDraft {
@@ -19,6 +19,17 @@ export interface CallInDraft {
   minutes: number;
   note: string;
 }
+
+/** What an edit over several cells puts there. */
+export interface CellEdit {
+  cell: CellRef;
+  target: CellTarget;
+}
+
+export type CellTarget =
+  | { kind: 'shift'; shiftId: string; workstationId?: string | null }
+  | { kind: 'off' }
+  | { kind: 'clear' };
 
 /**
  * What a cell of the Schedule grid offers: its context menu and the edits
@@ -156,6 +167,58 @@ export class ScheduleEditor {
           })
       ).pipe(map((p) => [p])),
     );
+  }
+
+  /**
+   * One edit over many cells (the keyboard: type a code over a range, Delete,
+   * paste), undone as one. A cell holding an absence other than a plain day off
+   * is left as it is — sick leave is not overwritten by a keystroke. Returns
+   * how many cells it wrote (0 = nothing to do or the write failed).
+   */
+  async setMany(items: CellEdit[], label?: string): Promise<number> {
+    const writable = items.filter(({ cell }) => {
+      const plan = this.store.plan(cell.employeeId, cell.dateStr);
+      return !plan || plan.is_present || !plan.absence_type || plan.absence_type === 'free';
+    });
+    if (!writable.length) return 0;
+    const write = ({ cell, target }: CellEdit): Observable<ConfirmedShiftPlan[]> => {
+      const plan = this.store.plan(cell.employeeId, cell.dateStr);
+      switch (target.kind) {
+        case 'clear':
+          return plan ? this.plans.deleteConfirmedShiftPlan(plan.id).pipe(map(() => [])) : of([]);
+        case 'off': {
+          const fields = { shift_id: null, workstation_id: null, is_present: false, absence_type: 'free' };
+          return (plan
+            ? this.plans.updateConfirmedShiftPlan(plan.id, fields)
+            : this.plans.createConfirmedShiftPlan(cell.employeeId, { ...fields, date: cell.dateStr, creation_type: 'manual' })
+          ).pipe(map((p) => [p]));
+        }
+        case 'shift': {
+          if (plan?.is_present && plan.shift_id === target.shiftId && target.workstationId === undefined) return of([plan]);
+          const workstation = target.workstationId === undefined ? {} : { workstation_id: target.workstationId };
+          return (plan
+            ? this.plans.updateConfirmedShiftPlan(plan.id, { shift_id: target.shiftId, is_present: true, ...workstation })
+            : this.plans.createConfirmedShiftPlan(cell.employeeId, {
+                shift_id: target.shiftId,
+                workstation_id: target.workstationId ?? null,
+                date: cell.dateStr,
+                is_present: true,
+                creation_type: 'manual',
+              })
+          ).pipe(map((p) => [p]));
+        }
+      }
+    };
+    const first = writable[0].cell.employeeId;
+    const text =
+      label ??
+      (writable.length === 1
+        ? this.label(writable[0].target.kind === 'clear' ? 'undo.schedule.removed' : 'undo.schedule.shiftSet', first)
+        : this.t.t('undo.schedule.many', { count: writable.length, employee: this.store.employeeName(first) }));
+    const ok = await this.writes.apply(text, writable.map((w) => w.cell), () =>
+      forkJoin(writable.map(write)).pipe(map((groups) => groups.flat())),
+    );
+    return ok ? writable.length : 0;
   }
 
   setWorkstation(employeeId: string, day: DayInfo, workstationId: string | null): Promise<boolean> {

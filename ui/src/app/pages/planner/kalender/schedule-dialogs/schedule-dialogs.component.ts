@@ -8,6 +8,7 @@ import { DayInfo, ShiftBucket, formatTimeRange, weekdayTimeFor } from '../plan-g
 import { ReplacementDialogComponent } from '../replacement-dialog.component';
 import { shiftBg, shiftColor } from '../roster-cell';
 import { ScheduleEditor } from '../schedule-editor.service';
+import { ScheduleKeyboard } from '../schedule-keyboard.service';
 import { ScheduleSwap } from '../schedule-swap.service';
 import { ScheduleStore } from '../schedule.store';
 import { SwapRequestsDialogComponent } from '../swap-requests-dialog.component';
@@ -23,6 +24,20 @@ export class ScheduleDialogsComponent {
   readonly store = inject(ScheduleStore);
   readonly editor = inject(ScheduleEditor);
   readonly swap = inject(ScheduleSwap);
+  readonly kb = inject(ScheduleKeyboard);
+
+  /** The shortcuts the overlay lists. */
+  readonly keyRows = [
+    { keys: '← ↑ → ↓', label: 'schedule.keys.move' },
+    { keys: 'Shift + ← ↑ → ↓', label: 'schedule.keys.range' },
+    { keys: 'Ctrl + ← ↑ → ↓', label: 'schedule.keys.edge' },
+    { keys: 'F, S, N …', label: 'schedule.keys.type' },
+    { keys: '-', label: 'schedule.keys.dayOff' },
+    { keys: 'Del · Backspace', label: 'schedule.keys.clear' },
+    { keys: 'Ctrl/⌘ + C · V', label: 'schedule.keys.copyPaste' },
+    { keys: 'Ctrl/⌘ + Z', label: 'schedule.keys.undo' },
+    { keys: '?', label: 'schedule.keys.openHelp' },
+  ];
   readonly swapNotifications = inject(SwapNotificationService);
 
   getShiftColor(shift: Shift | null): string {

@@ -24,7 +24,7 @@
   />
 } @else {
   @if (store.groupMode === 'employee') {
-    <table class="kalender-table w-full min-w-[900px] border-collapse dark:bg-gray-900" data-testid="schedule-grid">
+    <table class="kalender-table w-full min-w-[900px] border-collapse dark:bg-gray-900" role="grid" aria-describedby="schedule-keys-hint" data-testid="schedule-grid">
       <caption class="sr-only">{{ 'schedule.gridCaption' | t: { period: store.periodLabel } }}</caption>
       <!-- Header row: empty corner + day columns -->
       <thead>
@@ -118,7 +118,8 @@
         @for (
           employee of store.employees;
           track employee.id;
-          let last = $last
+          let last = $last;
+          let r = $index
         ) {
           <tr
             class="group border-b border-gray-100 transition-colors hover:bg-gray-50/50 dark:border-white/[0.06] dark:hover:bg-white/[0.015]"
@@ -161,7 +162,7 @@
             </th>
 
             <!-- Day cells -->
-            @for (day of store.days; track day.date.getTime()) {
+            @for (day of store.days; track day.date.getTime(); let c = $index) {
               @let cell = store.getCell(employee.id, day);
               @let dateStr = iso(day.date);
               <td
@@ -179,6 +180,12 @@
                       : isWeekend(day) ? 'dark:bg-white/[0.03]' : ''
                 "
                 [class.cursor-pointer]="!!swap.source"
+                [class.cell-in-range]="kb.inRange(r, c)"
+                [attr.tabindex]="kb.isTabStop(r, c) ? 0 : -1"
+                [attr.aria-selected]="kb.isCursor(r, c) || kb.inRange(r, c)"
+                (focus)="kb.onFocus(r, c)"
+                (mousedown)="kb.onMouseDown($event, r, c)"
+                (keydown)="kb.onKeydown($event, r, c)"
                 [attr.data-testid]="'schedule-cell-' + employee.id + '-' + dateStr"
                 [class.ring-2]="swap.isSource(employee.id, dateStr)"
                 [class.ring-inset]="swap.isSource(employee.id, dateStr)"
@@ -199,6 +206,13 @@
         }
       </tbody>
     </table>
+    <div class="sr-only" role="status" aria-live="polite" data-testid="schedule-keys-live">{{ kb.announcement }}</div>
+    <p id="schedule-keys-hint" class="px-5 py-3 text-xs text-gray-600 dark:text-gray-400">
+      {{ 'schedule.keys.hint' | t }}
+      <button type="button" class="font-medium text-brand-500 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-400" (click)="kb.helpOpen = true" data-testid="schedule-keys-open">
+        {{ 'schedule.keys.open' | t }}
+      </button>
+    </p>
   } @else {
     <app-grouped-plan-view
       [mode]="store.groupMode === 'workstation' ? 'workstation' : 'shift'"

@@ -21,6 +21,10 @@ export interface CalendarTableGroup {
   employeeNames: string[];
   /** Structured employee identity per assignment, parallel to employeeNames. Used for editing. */
   assignments?: CalendarTableAssignment[];
+  /** The proposal changes this day against the published roster. */
+  changed?: boolean;
+  /** What the published roster has there (shown struck through); null = nothing. */
+  previous?: string | null;
 }
 
 export interface CalendarTableCellData {
