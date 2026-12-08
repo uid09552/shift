@@ -119,3 +119,12 @@ def test_a_trainee_is_not_offered_a_shift_their_mentor_is_not_on():
     answer = find_replacements(rules, [_row("anna", day)], "anna", DAY)
     reason = next(u["reason"] for u in answer["unavailable"] if u["employee_id"] == "tim")
     assert reason == "their mentor Mia is not on that shift"
+
+
+def test_a_lapsed_capability_no_longer_meets_the_rule():
+    # Ben's senior level lapsed on the 10th: on the 16th he no longer counts.
+    people = [_emp("anna"), {**_emp("ben", skills=["senior"]), "skill_expiry": {"senior": "2026-09-10"}}]
+    plan = _result({"anna": [("2026-09-16", "early")], "ben": [("2026-09-16", "early")]})
+    report = validate(_with_rules(people, mix=[SENIOR]), plan)
+    finding = _finding(report, "skill_mix")
+    assert finding and "2026-09-16" in finding["examples"][0], report["findings"]

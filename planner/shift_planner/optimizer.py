@@ -755,6 +755,16 @@ class ShiftPlanner:
         self.rule_breaches.append((var, upper))
         return var
 
+    def _skills_on(self, e_idx: int, d_idx: int) -> set:
+        """What an employee holds on a period day: their skills without those
+        whose skill_expiry has passed by then."""
+        eid = self.employees[e_idx]["id"]
+        day = self.days[d_idx]
+        expiry = self.emp_skill_expiry[eid]
+        if not any(day > last for last in expiry.values()):
+            return self.emp_skills[eid]
+        return {s for s in self.emp_skills[eid] if not (s in expiry and day > expiry[s])}
+
     def _add_skill_mix_rules(self) -> None:
         """Skill mix per slot (skill_mix.py): a staffed slot needs at least
         `count` people who count toward an at_least rule, and may hold at most
@@ -770,8 +780,7 @@ class ShiftPlanner:
                 key = (d_idx, s_idx, w_idx) if rule.workstation_id else (d_idx, s_idx)
                 everyone, matching = slots.setdefault(key, ([], []))
                 everyone.append(var)
-                eid = self.employees[e_idx]["id"]
-                if skill_mix.counts_toward(rule, self.emp_skills[eid], self.mix_catalog):
+                if skill_mix.counts_toward(rule, self._skills_on(e_idx, d_idx), self.mix_catalog):
                     matching.append(var)
             for key, (everyone, matching) in slots.items():
                 name = f"mix_{r_idx}_" + "_".join(map(str, key))
@@ -1054,19 +1063,29 @@ class ShiftPlanner:
                 for rv in self.vars_by_emp_day.get((e_idx, rd), []):
                     self.model.AddImplication(works_shift, rv.Not())
 
+    def _calendar_weeks(self) -> list[tuple[int, list[int]]]:
+        """Monday–Sunday weeks the period touches: (index of the Monday,
+        negative when it lies before the period, [period day indices])."""
+        weeks: dict = {}
+        for d_idx, day in enumerate(self.days):
+            weeks.setdefault(d_idx - day.weekday(), []).append(d_idx)
+        return sorted(weeks.items())
+
     def _limit_weekly_days(self) -> None:
-        """5) Maximum working days per week (configurable, 0 = disabled)."""
+        """5) Maximum working days per calendar week, Monday to Sunday
+        (configurable, 0 = disabled). Days already worked in the week before
+        the period starts (history) count, so a period starting on a Thursday
+        does not reopen the week."""
         if self.max_weekly <= 0:
             return
         for e_idx in range(self.num_emp):
-            for week_start in range(0, self.num_days, 7):
-                terms = [
-                    var
-                    for d_idx in range(week_start, min(week_start + 7, self.num_days))
-                    for var in self.vars_by_emp_day.get((e_idx, d_idx), [])
-                ]
-                if terms:
-                    self.model.Add(sum(terms) <= self.max_weekly)
+            worked_before = self.history_worked.get(e_idx, set())
+            for monday, week_days in self._calendar_weeks():
+                already = sum(1 for d in range(monday, 0) if -d in worked_before)
+                terms = [var for d_idx in week_days for var in self.vars_by_emp_day.get((e_idx, d_idx), [])]
+                workable = sum(1 for d_idx in week_days if self.vars_by_emp_day.get((e_idx, d_idx)))
+                if terms and already + workable > self.max_weekly:
+                    self.model.Add(sum(terms) <= max(0, self.max_weekly - already))
 
     def _limit_min_rest(self) -> None:
         """6) Minimum rest between shifts on consecutive days (configurable).
@@ -1458,33 +1477,38 @@ class ShiftPlanner:
             self.obj_terms.append(-self.monthly_weight * under_dev)
 
     def _penalize_weekly_hours_band(self) -> None:
-        """3b) Weekly hour band: soft min/max hours per calendar week (blocks
-        of 7 days from the planning period's start), distinct from the monthly
-        target above and from the hard max_working_days_per_week day-count
-        cap."""
+        """3b) Weekly hour band: soft min/max hours per calendar week (Monday
+        to Sunday, history included), distinct from the monthly target above
+        and from the hard max_working_days_per_week day-count cap. A week the
+        period cuts off at its end has its minimum prorated to the days it
+        holds; its maximum stays, since those hours are all there is."""
         if self.weekly_hours_w <= 0 or not (self.weekly_min_hours_cfg or self.weekly_max_hours_cfg):
             return
         weekly_min_tenths = int((self.weekly_min_hours_cfg or 0) * 10)
         weekly_max_tenths = int((self.weekly_max_hours_cfg or 24 * 7) * 10)
         for e_idx in range(self.num_emp):
-            for week_start in range(0, self.num_days, 7):
-                week_end = min(week_start + 7, self.num_days)
+            before = self.history_tenths.get(e_idx, {})
+            for monday, week_days in self._calendar_weeks():
                 week_terms = [
                     self.dur_tenths[(s_idx, d_idx)] * var
-                    for d_idx in range(week_start, week_end)
+                    for d_idx in week_days
                     for s_idx in range(self.num_shifts)
                     for var in self.vars_by_emp_day_shift.get((e_idx, d_idx, s_idx), [])
                 ]
                 if not week_terms:
                     continue
-                week_total = self.model.NewIntVar(0, 7 * 24 * 10, f"week_hours_{e_idx}_{week_start}")
-                self.model.Add(week_total == sum(week_terms))
-                if self.weekly_min_hours_cfg:
-                    under = self.model.NewIntVar(0, 7 * 24 * 10, f"week_under_{e_idx}_{week_start}")
-                    self.model.Add(under >= weekly_min_tenths - week_total)
+                worked_before = sum(before.get(-d, 0) for d in range(monday, 0))
+                known_days = len(week_days) + max(0, -monday)  # the period's days + the history ones
+                min_tenths = weekly_min_tenths * known_days // 7
+                tag = f"{e_idx}_{monday}"
+                week_total = self.model.NewIntVar(0, 7 * 24 * 10, f"week_hours_{tag}")
+                self.model.Add(week_total == worked_before + sum(week_terms))
+                if self.weekly_min_hours_cfg and min_tenths > 0:
+                    under = self.model.NewIntVar(0, 7 * 24 * 10, f"week_under_{tag}")
+                    self.model.Add(under >= min_tenths - week_total)
                     self.obj_terms.append(-self.weekly_hours_w * under)
                 if self.weekly_max_hours_cfg:
-                    over = self.model.NewIntVar(0, 7 * 24 * 10, f"week_over_{e_idx}_{week_start}")
+                    over = self.model.NewIntVar(0, 7 * 24 * 10, f"week_over_{tag}")
                     self.model.Add(over >= week_total - weekly_max_tenths)
                     self.obj_terms.append(-self.weekly_hours_w * over)
 
@@ -1994,11 +2018,13 @@ class ShiftPlanner:
             for (e_idx, d_idx), (s_idx, w_idx) in assigned.items()
         ]
         names = {e["id"]: e.get("name") or e["id"] for e in self.employees}
+        emp_index = {e["id"]: i for i, e in enumerate(self.employees)}
         shift_names = {s["id"]: s.get("name") or s["id"] for s in self.shifts}
         ws_names = {w["id"]: w.get("name") or w["id"] for w in self.workstations}
         breaches = skill_mix.check(
             self.mix_rules, self.pair_rules, rows, self.emp_skills, self.mix_catalog,
             lambda e: names.get(e, e), lambda s: shift_names.get(s, s), lambda w: ws_names.get(w, w),
+            skills_on=lambda e, day: self._skills_on(emp_index[e], self.day_index[parse_date(day)]),
         )
         return [b.text for b in breaches]
 

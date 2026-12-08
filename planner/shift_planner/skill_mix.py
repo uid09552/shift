@@ -173,10 +173,18 @@ def check(
     employee_name: Callable[[str], str] = str,
     shift_name: Callable[[str], str] = str,
     ws_name: Callable[[str], str] = str,
+    skills_on: Callable[[str, str], set[str]] | None = None,
 ) -> list[Breach]:
     """Every breach of the rules in a plan, given as
-    ``(employee_id, day, shift_id, workstation_id)`` rows (``day`` ISO text)."""
+    ``(employee_id, day, shift_id, workstation_id)`` rows (``day`` ISO text).
+
+    ``skills_on(employee_id, day)``, when given, is what someone holds on that
+    day — without a capability that has lapsed by then — and replaces
+    ``skills_by_employee`` for the skill mix."""
     rows = list(rows)
+    if skills_on is None:
+        def skills_on(employee_id: str, _day: str) -> set[str]:
+            return skills_by_employee.get(employee_id, set())
     breaches: list[Breach] = []
 
     for rule in mix:
@@ -188,7 +196,7 @@ def check(
             slots[key].append(employee_id)
         for key in sorted(slots):
             people = slots[key]
-            matching = sum(1 for e in people if counts_toward(rule, skills_by_employee.get(e, set()), catalog))
+            matching = sum(1 for e in people if counts_toward(rule, skills_on(e, key[0]), catalog))
             broken = matching < rule.count if rule.kind == AT_LEAST else matching > rule.count
             if not broken:
                 continue

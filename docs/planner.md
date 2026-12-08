@@ -93,7 +93,8 @@ Violating any of these makes a solution invalid.
 4. **Maximum employees per (day, shift)** across all workstations.
 5. **Forced recovery days after a shift** — `free_days_after_shift`, generalised
    from the night-shift rule to any shift type.
-6. **Maximum working days per week** (`max_working_days_per_week`, `0` disables).
+6. **Maximum working days per week** (`max_working_days_per_week`, `0` disables),
+   per calendar week, Monday to Sunday.
 7. **Minimum rest between shifts on consecutive days** (`min_rest_hours`, `0`
    disables) — this is what rules out a late shift followed by an early one.
 8. **Maximum consecutive working days** (`max_consecutive_days`, `0` disables).
@@ -117,7 +118,7 @@ Violating any of these makes a solution invalid.
     the 14 days before the start (the longest any of those rules reaches back).
     A blocked slot gets no variable, like an absence, so a lock or fixed
     assignment on it is named in `message` instead of failing the run. Rule 6
-    counts seven-day blocks from the period start and does not look back.
+    counts the days of the period's first calendar week already worked.
 12. **Personal limits** — per employee, set on their profile (table
     `employee_personal_limits`). `no_night_shifts` removes every night-shift
     variable for them: always hard. `max_nights_per_month` and
@@ -164,7 +165,7 @@ The solver maximises a weighted sum:
 | Coverage | Rewards assignments, weighted by workstation priority |
 | Equal treatment | Minimises the spread of working hours across employees (`equality_weight`) |
 | Contract hours target | Symmetric penalty on deviation from each employee's contracted hours, `weekly_working_hours × days / 7` |
-| Weekly hour band | Soft `weekly_min_hours` / `weekly_max_hours` over 7-day blocks |
+| Weekly hour band | Soft `weekly_min_hours` / `weekly_max_hours` per calendar week (history included; the minimum prorated for a week the period end cuts off) |
 | Preferences | Penalises overriding a soft `preferred_off` entry, and each day worked on one of an employee's `preferred_days_off` weekdays (`preference_weight`) |
 | Skill downgrade | Penalises staffing a post with an over-qualified person, by level gap within a `skill_group` |
 | Fatigue | Ergonomic cost per shift, amplified for night shifts; minimises the **worst-off** employee's fatigue rather than the average |
