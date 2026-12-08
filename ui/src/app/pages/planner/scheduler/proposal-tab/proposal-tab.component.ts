@@ -33,6 +33,7 @@ import {
   shiftColor,
 } from '../proposal-grid';
 import { isoDate } from '../plan-inputs';
+import { RosterCell } from '../plan-changes';
 import { SCHEDULER_UNDO_SCOPE, SchedulerStore } from '../scheduler.store';
 
 interface DayInfo {
@@ -93,6 +94,8 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
   private searchSub: Subscription | null = null;
   private grids: ProposalGrids | null = null;
   private gridsVersion = -1;
+  private gridsChangesVersion = -1;
+  private gridsShowChanges = true;
 
   ngOnInit(): void {
     this.computeDays();
@@ -107,15 +110,70 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
 
   /** Both grids of the proposal on screen, rebuilt when it changes. */
   private get allGrids(): ProposalGrids {
-    if (!this.grids || this.gridsVersion !== this.store.resultVersion) {
+    if (this.gridsVersion !== this.store.resultVersion || !this.grids) {
+      this.changes.update(this.store.selectedResult);
+    }
+    if (
+      !this.grids ||
+      this.gridsVersion !== this.store.resultVersion ||
+      this.gridsChangesVersion !== this.changes.version ||
+      this.gridsShowChanges !== this.changes.show
+    ) {
       this.grids = buildProposalGrids(this.store.selectedResult);
+      if (this.changes.show) this.markChanges(this.grids);
       this.gridsVersion = this.store.resultVersion;
+      this.gridsChangesVersion = this.changes.version;
+      this.gridsShowChanges = this.changes.show;
     }
     return this.grids;
   }
 
+  get changes() {
+    return this.store.proposalChanges;
+  }
+
+  /** Marks what the proposal changes in the published roster on the employee grid: the new entry, with the old one ghosted. */
+  private markChanges(grids: ProposalGrids): void {
+    const t = (key: string) => this.translations.t(key);
+    const label = (cell: RosterCell | null): string | null => {
+      if (!cell) return null;
+      if (cell.shiftId) {
+        const shift = this.store.shifts.find((s) => s.id === cell.shiftId);
+        return shift ? `${shift.short_name || shift.name}` : cell.shiftId;
+      }
+      return cell.absence === 'free' || !cell.absence ? t('scheduler.changes.free') : cell.absence;
+    };
+    for (const change of this.changes.changes) {
+      let days = grids.employee.cellMap.get(change.employeeId);
+      if (!days) {
+        days = new Map();
+        grids.employee.cellMap.set(change.employeeId, days);
+      }
+      const previous = label(change.before);
+      const existing = days.get(change.date);
+      const group = existing?.groups[0];
+      if (group) {
+        group.changed = true;
+        group.previous = previous;
+      } else {
+        days.set(change.date, {
+          groups: [{
+            shiftId: 'removed',
+            shiftName: t('scheduler.changes.removed'),
+            shiftColor: '#9CA3AF',
+            employeeNames: [],
+            changed: true,
+            previous,
+          }],
+        });
+      }
+    }
+  }
+
   get grid(): ProposalGrid {
-    return filterGrid(this.allGrids[this.viewMode], this.searchTerm);
+    const grid = filterGrid(this.allGrids[this.viewMode], this.searchTerm);
+    if (this.viewMode !== 'employee' || !this.changes.onlyAffected || !this.changes.affectsPublished) return grid;
+    return { ...grid, rows: grid.rows.filter((row) => this.changes.isAffected(row.id)) };
   }
 
   get currentRows(): CalendarTableRow[] {

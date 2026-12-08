@@ -187,3 +187,34 @@
   (rosterChanged)="store.loadPlans()"
   (changed)="swapNotifications.refresh()"
 />
+
+<!-- Keyboard shortcuts of the grid -->
+<app-modal
+  [isOpen]="kb.helpOpen"
+  ariaLabelledby="schedule-keys-title"
+  className="max-w-[560px] m-4"
+  (close)="kb.helpOpen = false"
+>
+  @if (kb.helpOpen) {
+    <div class="p-5 sm:p-6" data-testid="schedule-keys-dialog">
+      <h4 id="schedule-keys-title" class="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">{{ 'schedule.keys.title' | t }}</h4>
+      <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
+        @for (row of keyRows; track row.keys) {
+          <dt class="font-mono text-gray-800 dark:text-gray-200">{{ row.keys }}</dt>
+          <dd class="text-gray-700 dark:text-gray-300">{{ row.label | t }}</dd>
+        }
+      </dl>
+      @if (store.shifts.length) {
+        <h5 class="mt-5 text-sm font-semibold text-gray-800 dark:text-white/90">{{ 'schedule.keys.codes' | t }}</h5>
+        <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">
+          @for (shift of store.shifts; track shift.id; let last = $last) {
+            <span class="font-mono">{{ shift.short_name }}</span> {{ shift.name }}{{ last ? '' : ' · ' }}
+          }
+        </p>
+      }
+      @if (!store.canPlan) {
+        <p class="mt-4 text-xs text-gray-600 dark:text-gray-400">{{ 'schedule.keys.readOnly' | t }}</p>
+      }
+    </div>
+  }
+</app-modal>

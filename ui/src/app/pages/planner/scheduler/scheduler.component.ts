@@ -6,6 +6,7 @@ import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { SchedulerStore } from './scheduler.store';
 import { PlanCheckState } from './plan-check.state';
+import { ProposalChangesState } from './proposal-changes.state';
 import { CalculateTabComponent } from './calculate-tab/calculate-tab.component';
 import { ProposalTabComponent } from './proposal-tab/proposal-tab.component';
 import { CheckTabComponent } from './check-tab/check-tab.component';
@@ -31,7 +32,7 @@ import { RunsTabComponent } from './runs-tab/runs-tab.component';
     CompareTabComponent,
     RunsTabComponent,
   ],
-  providers: [SchedulerStore, PlanCheckState],
+  providers: [SchedulerStore, PlanCheckState, ProposalChangesState],
   templateUrl: './scheduler.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })

@@ -10,6 +10,7 @@ import { DayInfo } from '../plan-groups';
 import { employeeRole, formatDate, initials, isWeekend } from '../roster-cell';
 import { ScheduleCellComponent } from '../schedule-cell/schedule-cell.component';
 import { ScheduleEditor } from '../schedule-editor.service';
+import { ScheduleKeyboard } from '../schedule-keyboard.service';
 import { ScheduleSwap } from '../schedule-swap.service';
 import { ScheduleStore } from '../schedule.store';
 
@@ -38,6 +39,7 @@ export class ScheduleGridComponent {
   readonly store = inject(ScheduleStore);
   readonly editor = inject(ScheduleEditor);
   readonly swap = inject(ScheduleSwap);
+  readonly kb = inject(ScheduleKeyboard);
 
   /** The name column's width, dragged with its handle. */
   employeeColWidth = 200;

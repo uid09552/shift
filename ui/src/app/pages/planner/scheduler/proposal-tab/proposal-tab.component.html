@@ -111,6 +111,41 @@
     </div>
   }
 
+  <!-- What this plan would change in published months: who is disturbed -->
+  @if (store.selectedResult && changes.affectsPublished) {
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-band px-5 py-3 text-sm dark:border-white/[0.05] dark:bg-white/[0.03] sm:px-6"
+      role="status"
+      data-testid="proposal-changes-bar"
+    >
+      <span class="text-gray-800 dark:text-gray-200">
+        @if (changes.summary.days === 0) {
+          {{ 'scheduler.changes.none' | t }}
+        } @else {
+          {{ 'scheduler.changes.summary' | t: { people: changes.summary.people, days: changes.summary.days, frozen: changes.summary.frozen } }}
+        }
+      </span>
+      <span class="flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
+          <input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500"
+            [(ngModel)]="changes.show" data-testid="proposal-changes-show" />
+          {{ 'scheduler.changes.show' | t }}
+        </label>
+        <label class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
+          <input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500"
+            [(ngModel)]="changes.onlyAffected" [disabled]="viewMode !== 'employee'" data-testid="proposal-changes-only" />
+          {{ 'scheduler.changes.onlyAffected' | t }}
+        </label>
+      </span>
+    </div>
+    @if (changes.show && changes.summary.days > 0 && viewMode !== 'employee') {
+      <p class="border-b border-gray-100 px-5 py-2 text-xs text-gray-600 dark:border-white/[0.05] dark:text-gray-400 sm:px-6">
+        {{ 'scheduler.changes.employeeViewHint' | t }}
+        <button type="button" class="font-medium text-brand-500 hover:underline dark:text-brand-400" (click)="setView('employee')">{{ 'scheduler.viewEmployees' | t }}</button>
+      </p>
+    }
+  }
+
   @if (store.selectedResult) {
     <div class="flex items-center justify-start border-b border-gray-100 px-5 py-4 dark:border-white/[0.05] sm:px-6">
       <app-calendar-nav [label]="weekLabel" periodType="week" (prev)="prevWeek()" (next)="nextWeek()" (today)="goToday()" />

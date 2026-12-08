@@ -20,6 +20,7 @@ import { UndoService } from '../../../shared/services/undo.service';
 import { ConfirmDialogService } from '../../../shared/components/ui/confirm-dialog/confirm-dialog.service';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { PlanCheckState } from './plan-check.state';
+import { ProposalChangesState } from './proposal-changes.state';
 import { PlanInputs } from './plan-inputs';
 
 /** The optimizer's sections, in the order a planner works through them. */
@@ -54,6 +55,7 @@ export class SchedulerStore implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly check = inject(PlanCheckState);
+  readonly proposalChanges = inject(ProposalChangesState);
 
   // ── Data ──────────────────────────────────────────────────────────
   latestResult: OptimizedShiftResultResponse | null = null;
@@ -418,7 +420,7 @@ export class SchedulerStore implements OnDestroy {
         if (preview.changes > 0) {
           const ok = await this.confirmDialog.confirm({
             title: this.translations.t('scheduler.takeIntoPublished.title'),
-            message: this.translations.t('scheduler.takeIntoPublished.message', { count: preview.changes }),
+            message: this.takeIntoPublishedMessage(preview.changes),
             confirmLabel: this.translations.t('scheduler.takeIntoPublished.confirm'),
           });
           if (!ok) {
@@ -430,6 +432,16 @@ export class SchedulerStore implements OnDestroy {
       },
       error: (err) => this.takeAsPlanFailed(err),
     });
+  }
+
+  /** The count the server gave, with who is disturbed and how much is frozen when the overlay knows. */
+  private takeIntoPublishedMessage(count: number): string {
+    const message = this.translations.t('scheduler.takeIntoPublished.message', { count });
+    const { people, days, frozen } = this.proposalChanges.summary;
+    if (days !== count || days === 0) return message;
+    const detail = this.translations.t('scheduler.changes.summary', { people, days, frozen });
+    const reason = frozen > 0 ? ' ' + this.translations.t('scheduler.takeIntoPublished.reason') : '';
+    return `${message} ${detail}${reason}`;
   }
 
   private commitTakeAsPlan(resultId: string, filterEmployeeIds?: string[]): void {

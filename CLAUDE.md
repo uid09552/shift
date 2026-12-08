@@ -452,6 +452,24 @@ backend/
   `app-empty-state` (with the next step as its action) when empty and
   `app-load-error` (Retry) when the load failed — `shared/components/ui/`
 
+### Keyboard editing of the Schedule grid
+- `kalender/schedule-keyboard.service.ts` (pure helpers in `schedule-keys.ts`): arrow
+  keys move the cell cursor (Shift extends a range, Ctrl jumps to the edge), a typed
+  shift code (`short_name`) assigns that shift to the cell or range, Del/Backspace
+  clears, `-` sets a plain day off, Ctrl/⌘+C and +V copy a cell, range or week to
+  other people or weeks, `?` lists the shortcuts. The table is a `role="grid"` with
+  one tab stop; a live region reads out what a key did. Planners only edit
+  (viewers move and copy); an absence other than a day off is never overwritten.
+  A range edit is one write batch and one undo entry (`ScheduleEditor.setMany`)
+
+### Changes against the published roster
+- The scheduler's Proposal tab shows, for a period touching a published or locked
+  month, a bar — people affected · employee-days changed · inside the freeze window —
+  and marks each changed employee-day with the old entry struck through (employee
+  view; "only affected people" filters the rows). `scheduler/plan-changes.ts` makes
+  the same comparison as the backend's dry run (`count_period_changes`), so the counts
+  match `changes`; the Take as Plan confirmation repeats them
+
 ### Command palette and accessibility
 - Ctrl+K / ⌘K on every page (`shared/components/command-palette/`): people,
   workstations, shifts, capabilities, pages and role-filtered actions, and dates

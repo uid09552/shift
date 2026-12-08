@@ -208,6 +208,10 @@ class ShiftPlanner:
         self.vars_by_emp_day_shift: dict = {}   # (e, d, s) -> [vars]
         self.vars_by_day_shift: dict = {}       # (d, s)    -> [vars]
         self.vars_by_day_shift_ws: dict = {}    # (d, s, w) -> [vars]
+        # For rules that look at one person, or at the slots a rule names,
+        # instead of scanning every variable once per employee or rule.
+        self.vars_by_emp: dict = {}             # e -> [(d, s, w, var)]
+        self.vars_by_shift_ws: dict = {}        # (s, w) -> [(e, d, var)]
 
         # works[e, d, s] = 1 ⇔ employee works shift s on day d (any
         # workstation). Created lazily and shared between recovery,
@@ -718,6 +722,8 @@ class ShiftPlanner:
                         self.vars_by_emp_day_shift.setdefault((e_idx, d_idx, s_idx), []).append(var)
                         self.vars_by_day_shift.setdefault((d_idx, s_idx), []).append(var)
                         self.vars_by_day_shift_ws.setdefault((d_idx, s_idx, w_idx), []).append(var)
+                        self.vars_by_emp.setdefault(e_idx, []).append((d_idx, s_idx, w_idx, var))
+                        self.vars_by_shift_ws.setdefault((s_idx, w_idx), []).append((e_idx, d_idx, var))
 
         logger.info(
             "Model has %d decision variables "
@@ -772,16 +778,15 @@ class ShiftPlanner:
         workstation, or summed over all of them when the rule names none."""
         for r_idx, rule in enumerate(self.mix_rules):
             slots: dict = {}
-            for (e_idx, d_idx, s_idx, w_idx), var in self.x.items():
-                sid = self.shifts[s_idx]["id"]
-                wid = self.workstations[w_idx]["id"]
-                if not skill_mix.applies(rule, sid, wid):
+            for (s_idx, w_idx), members in self.vars_by_shift_ws.items():
+                if not skill_mix.applies(rule, self.shifts[s_idx]["id"], self.workstations[w_idx]["id"]):
                     continue
-                key = (d_idx, s_idx, w_idx) if rule.workstation_id else (d_idx, s_idx)
-                everyone, matching = slots.setdefault(key, ([], []))
-                everyone.append(var)
-                if skill_mix.counts_toward(rule, self._skills_on(e_idx, d_idx), self.mix_catalog):
-                    matching.append(var)
+                for e_idx, d_idx, var in members:
+                    key = (d_idx, s_idx, w_idx) if rule.workstation_id else (d_idx, s_idx)
+                    everyone, matching = slots.setdefault(key, ([], []))
+                    everyone.append(var)
+                    if skill_mix.counts_toward(rule, self._skills_on(e_idx, d_idx), self.mix_catalog):
+                        matching.append(var)
             for key, (everyone, matching) in slots.items():
                 name = f"mix_{r_idx}_" + "_".join(map(str, key))
                 if rule.kind == skill_mix.AT_MOST:
@@ -806,9 +811,7 @@ class ShiftPlanner:
             if a is None or b is None:
                 continue
             if rule.kind == skill_mix.MENTOR:
-                for (e_idx, d_idx, s_idx, w_idx), var in self.x.items():
-                    if e_idx != a:
-                        continue
+                for d_idx, s_idx, w_idx, var in self.vars_by_emp.get(a, []):
                     mentor = self.x.get((b, d_idx, s_idx, w_idx))
                     slack = self._rule_breach(f"mentor_{r_idx}_{d_idx}_{s_idx}_{w_idx}", 1, rule.hard)
                     self.model.Add(var <= (mentor if mentor is not None else 0) + (slack if slack is not None else 0))
@@ -949,8 +952,11 @@ class ShiftPlanner:
             return history
         if emp["id"] in self.emp_no_nights and self.shift_is_night.get(sid):
             return "they do not work night shifts"
-        s_idx = next((i for i, s in enumerate(self.shifts) if s["id"] == sid), None)
-        barred = self._legal_block(self.employees.index(emp), d_idx, s_idx) if s_idx is not None else None
+        if not hasattr(self, "_shift_pos"):
+            self._shift_pos = {s["id"]: i for i, s in enumerate(self.shifts)}
+            self._emp_pos = {e["id"]: i for i, e in enumerate(self.employees)}
+        s_idx = self._shift_pos.get(sid)
+        barred = self._legal_block(self._emp_pos[emp["id"]], d_idx, s_idx) if s_idx is not None else None
         if barred:
             return f"labor law: {barred}"
         if self.day_wd[d_idx] not in self.shift_weekdays[sid]:
@@ -1206,8 +1212,8 @@ class ShiftPlanner:
             home = self._home_index(emp)
             if max_lent is not None and home is not None:
                 by_month = {}
-                for (e, d_idx, _s, w_idx), var in self.x.items():
-                    if e == e_idx and w_idx != home:
+                for d_idx, _s, w_idx, var in self.vars_by_emp.get(e_idx, []):
+                    if w_idx != home:
                         day = self.days[d_idx]
                         by_month.setdefault((day.year, day.month), []).append(var)
                 for (year, month), terms in by_month.items():
@@ -1286,15 +1292,35 @@ class ShiftPlanner:
 
         for e_idx in range(self.num_emp):
             before = self.history_tenths.get(e_idx, {})
+            prefix: list = []  # prefix[d] = net tenths worked on days 0..d, built when first needed
 
-            def _cap(first: int, last: int, limit: int) -> None:
+            def _prefix_sums(e_idx=e_idx, prefix=prefix) -> list:
+                """Running totals of the person's planned hours: a window is then
+                the difference of two of them, so the windows of a long
+                averaging period stay one small constraint each instead of
+                re-summing every day inside them."""
+                if not prefix:
+                    running = None
+                    for d in range(self.num_days):
+                        top = sum(longest.get((e_idx, d2), 0) for d2 in range(d + 1))
+                        total = self.model.NewIntVar(0, top, f"legal_hours_{e_idx}_{d}")
+                        todays = sum(hour_terms.get((e_idx, d), []))
+                        self.model.Add(total == (running if running is not None else 0) + todays)
+                        prefix.append(total)
+                        running = total
+                return prefix
+
+            def _cap(first: int, last: int, limit: int, e_idx=e_idx, before=before, prefix_sums=_prefix_sums) -> None:
                 """sum over days first..last (period indices; < 0 = history) <= limit."""
                 worked_before = sum(before.get(-d, 0) for d in range(first, min(0, last + 1)))
                 days = range(max(first, 0), min(last, self.num_days - 1) + 1)
                 if worked_before + sum(longest.get((e_idx, d), 0) for d in days) <= limit:
                     return  # cannot be exceeded
-                terms = [t for d in days for t in hour_terms.get((e_idx, d), [])]
-                self.model.Add(sum(terms) <= max(0, limit - worked_before))
+                if not days:
+                    return
+                running = prefix_sums()
+                inside = running[days[-1]] - (running[days[0] - 1] if days[0] > 0 else 0)
+                self.model.Add(inside <= max(0, limit - worked_before))
 
             for last in range(self.num_days):
                 _cap(last - window + 1, last, cap)
@@ -1652,10 +1678,9 @@ class ShiftPlanner:
         no home ward, or a home that is not part of this planning input."""
         if emp.get("is_pool") or not emp.get("home_workstation_id"):
             return None
-        for w_idx, ws in enumerate(self.workstations):
-            if ws["id"] == emp["home_workstation_id"]:
-                return w_idx
-        return None
+        if not hasattr(self, "_ws_pos"):
+            self._ws_pos = {ws["id"]: w_idx for w_idx, ws in enumerate(self.workstations)}
+        return self._ws_pos.get(emp["home_workstation_id"])
 
     def _prefer_home_workstation(self) -> None:
         """3c-ter) Home ward: every day an employee works away from their home
@@ -1918,10 +1943,8 @@ class ShiftPlanner:
                 factor = max(1, round(4000 / hours))  # 40 h -> 100
                 before = int((emp.get("fairness_balance") or {}).get(name) or 0)
                 terms = [
-                    var
-                    for (e2, d_idx, s_idx), shift_vars in self.vars_by_emp_day_shift.items()
-                    if e2 == e_idx and counts(d_idx, s_idx)
-                    for var in shift_vars
+                    var for d_idx, s_idx, _w, var in self.vars_by_emp.get(e_idx, [])
+                    if counts(d_idx, s_idx)
                 ]
                 any_terms = any_terms or bool(terms)
                 total = self.model.NewIntVar(0, (before + self.num_days) * factor, f"fair_{name}_{e_idx}")

@@ -132,4 +132,78 @@ describe('SchedulerComponent', () => {
       expect(await undoing).toBeTrue();
     });
   });
+
+  describe('changes against the published roster', () => {
+    const monday = '2026-11-02';
+    const proposal = () =>
+      ({
+        id: 'r2',
+        task_id: 't2',
+        status: 'optimal',
+        created_at: '2026-11-01T00:00:00Z',
+        result: {
+          status: 'optimal',
+          planning_period: { start_date: monday, end_date: '2026-11-08' },
+          schedule: [],
+          employee_plans: [
+            { employee_id: 'e1', employee_name: 'Anna Berg', daily_plan: [{ date: monday, status: 'assigned', shift_id: 's2', shift_name: 'Late', workstation_id: 'w1', workstation_name: 'ICU' }] },
+            { employee_id: 'e2', employee_name: 'Ben Roth', daily_plan: [{ date: monday, status: 'assigned', shift_id: 's1', shift_name: 'Early', workstation_id: 'w1', workstation_name: 'ICU' }] },
+          ],
+        },
+      }) as never;
+    const rosterEntry = (employee: string, shiftId: string) => ({
+      id: `p-${employee}`, employee_id: employee, shift_id: shiftId, workstation_id: 'w1', date: monday,
+      is_present: true, absence_type: null, creation_type: 'manual', created_at: '', updated_at: '',
+    });
+
+    function open(status: 'published' | 'draft'): void {
+      const store = fixture.componentInstance.store;
+      store.shifts = [
+        { id: 's1', name: 'Early', short_name: 'E' },
+        { id: 's2', name: 'Late', short_name: 'L' },
+      ] as never;
+      store.selectedResult = proposal();
+      store.loading = false; // the page's own data requests are not answered here
+      store.setTab('proposal', false);
+      fixture.detectChanges();
+      http.match((r) => r.url.includes('/roster-months')).forEach((r) =>
+        r.flush([{ month: '2026-11', status, published_at: null, published_by: null, locked_at: null, locked_by: null, reopened: false, publish_by: '2026-10-05', deadline: null }]),
+      );
+      http.match((r) => r.url.includes('/confirmed-shift-plans')).forEach((r) =>
+        r.flush({ data: [rosterEntry('e1', 's1'), rosterEntry('e2', 's1')], total: 2, limit: 500, offset: 0 }),
+      );
+      http.match((r) => r.url.endsWith('/planner-settings')).forEach((r) => r.flush({ freeze_days: 7 }));
+      fixture.detectChanges();
+    }
+
+    it('says who is disturbed, and shows the old shift struck through', () => {
+      open('published');
+      const bar = query('[data-testid="proposal-changes-bar"]');
+      expect(bar?.textContent).toContain('1 people affected');
+      expect(bar?.textContent).toContain('1 employee-days changed');
+
+      const tab = fixture.debugElement.query(By.directive(ProposalTabComponent)).componentInstance as ProposalTabComponent;
+      tab.setView('employee');
+      tab.weekStart = new Date(monday + 'T00:00:00');
+      tab.computeDays();
+      fixture.detectChanges();
+      const previous = fixture.nativeElement.querySelectorAll('[data-testid="change-previous"]');
+      expect(previous.length).toBe(1);
+      expect(previous[0].textContent).toContain('E');
+    });
+
+    it('lists only the people with a changed day when asked', () => {
+      open('published');
+      const tab = fixture.debugElement.query(By.directive(ProposalTabComponent)).componentInstance as ProposalTabComponent;
+      tab.setView('employee');
+      tab.changes.onlyAffected = true;
+      fixture.detectChanges();
+      expect(tab.currentRows.map((r) => r.name)).toEqual(['Anna Berg']);
+    });
+
+    it('shows nothing about changes in a month that is still a draft', () => {
+      open('draft');
+      expect(query('[data-testid="proposal-changes-bar"]')).toBeNull();
+    });
+  });
 });

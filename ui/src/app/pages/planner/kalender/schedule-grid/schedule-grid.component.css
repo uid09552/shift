@@ -108,3 +108,17 @@
 .dark .kalender-table tbody tr:not(:last-child) td {
   border-bottom-color: rgb(255 255 255 / 0.06);
 }
+
+/* Keyboard editing: the cell the cursor is on, and a range of cells. */
+.kalender-table td.cell-container:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: -2px;
+}
+
+.kalender-table td.cell-in-range {
+  background-color: var(--color-brand-50);
+}
+
+.dark .kalender-table td.cell-in-range {
+  background-color: rgb(0 87 210 / 0.18);
+}
