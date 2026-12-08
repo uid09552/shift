@@ -20,7 +20,11 @@ RUN cargo build --release
 # ---- Runtime Stage ----
 FROM debian:trixie-slim
 
-RUN apt-get update \
+# BUILD_DATE changes on every CI build, so the layer below is never served
+# from the layer cache and always picks up the newest Debian security fixes.
+ARG BUILD_DATE=""
+RUN echo "Refreshing Debian packages for ${BUILD_DATE:-local build}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
     ca-certificates \
