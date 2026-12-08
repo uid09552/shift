@@ -293,6 +293,9 @@ class HistoryShift(BaseModel):
     # On-call (duty_type on_call): minutes actually called in, which count as
     # working time for the labor-law hour windows.
     called_in_minutes: Optional[int] = Field(default=None, ge=0, le=1440)
+    # Where it was worked: an overnight shift on the last day still covers the
+    # first hours of the period at that workstation (demand curves).
+    workstation_id: Optional[str] = None
 
 
 class CapabilityInfo(BaseModel):

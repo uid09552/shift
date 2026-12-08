@@ -41,3 +41,12 @@ def test_wishes_met_are_counted():
     assert result.kpis["wishes_total"] == 1
     assert result.kpis["wishes_met"] in (0, 1)
     assert result.kpis["wishes_met_pct"] in (0.0, 100.0)
+
+
+def test_fairness_spread_leaves_out_people_who_could_not_work():
+    # Bob is away the whole period: Alice's shifts are not an imbalance.
+    days = ["2026-09-07", "2026-09-08", "2026-09-09", "2026-09-10", "2026-09-11"]
+    data = _input([_shift("day")], [_ws("w1")], [_emp("alice"), _emp("bob", unavailability=days)])
+    result = solve(data)
+
+    assert result.kpis["fairness_spread"] == {"nights": 0, "weekend_days": 0, "shifts": 0}

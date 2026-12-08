@@ -1771,7 +1771,9 @@ class ShiftPlanner:
         """Whether shift s_idx, started on d_idx, is on duty at the middle of
         `hour` of the day `offset_days` after it (0 = same day, 1 = next)."""
         sid = self.shifts[s_idx]["id"]
-        wt = self.shift_wt.get((sid, self.day_wd[d_idx]))
+        # -1 is the day before the period (an overnight shift from history).
+        wd = self.day_wd[d_idx] if d_idx >= 0 else weekday_num(self.start - timedelta(days=1), self.holidays)
+        wt = self.shift_wt.get((sid, wd))
         if wt is None:
             return False
         start = _parse_time_minutes(wt["start_time"])
@@ -1792,6 +1794,21 @@ class ShiftPlanner:
                 terms.extend(self.vars_by_day_shift_ws.get((d_idx - 1, s_idx, w_idx), []))
         return terms
 
+    def _history_on_duty(self, w_idx: int, hour: int) -> int:
+        """People still on an overnight shift of the day before the period at
+        workstation w_idx in that hour of its first day — fixed, not decided.
+        Only history rows that name their workstation can be placed."""
+        wid = self.workstations[w_idx]["id"]
+        shift_pos = {s["id"]: i for i, s in enumerate(self.shifts)}
+        return sum(
+            1
+            for row in self.history
+            if row.get("workstation_id") == wid
+            and (self.start - parse_date(row["date"])).days == 1
+            and row["shift_id"] in shift_pos
+            and self._covers_hour(shift_pos[row["shift_id"]], -1, hour, 1)
+        )
+
     def _cover_demand_curves(self) -> None:
         """2c) A workstation's demand curve: every hour of a day with a curve
         needs its headcount on duty — soft or hard as min_staffing_mode says,
@@ -1809,6 +1826,8 @@ class ShiftPlanner:
                 for hour, need in enumerate(curve):
                     terms = self._demand_cover_terms(d_idx, w_idx, hour)
                     self.demand_cover.append((d_idx, w_idx, hour, need, terms))
+                    if d_idx == 0:  # still on duty from the night before the period
+                        need -= self._history_on_duty(w_idx, hour)
                     if need <= 0:
                         continue
                     if not terms:
@@ -1823,6 +1842,8 @@ class ShiftPlanner:
         """Person-hours planned above a demand curve cost demand_surplus_weight:
         the solver prefers the shift mix that fits the curve."""
         for d_idx, w_idx, hour, need, terms in getattr(self, "demand_cover", []):
+            if d_idx == 0:
+                need -= self._history_on_duty(w_idx, hour)
             if len(terms) <= need:
                 continue
             surplus = self.model.NewIntVar(0, len(terms) - need, f"demand_surplus_{w_idx}_{d_idx}_{hour}")
@@ -1851,6 +1872,8 @@ class ShiftPlanner:
                     have += on_duty.get((d_idx, s_idx, w_idx), 0)
                 if d_idx > 0 and self._covers_hour(s_idx, d_idx - 1, hour, 1):
                     have += on_duty.get((d_idx - 1, s_idx, w_idx), 0)
+            if d_idx == 0:
+                have += self._history_on_duty(w_idx, hour)
             if have < need:
                 short.setdefault((d_idx, w_idx), []).append((hour, have, need))
         lines = []
@@ -1881,7 +1904,7 @@ class ShiftPlanner:
             return
         categories = {
             "nights": lambda d_idx, s_idx: self.shift_is_night[self.shifts[s_idx]["id"]] and not self._on_call(s_idx),
-            "weekend_days": lambda d_idx, s_idx: self.days[d_idx].weekday() >= 5 and not self._on_call(s_idx),
+            "weekend_days": lambda d_idx, s_idx: weekend_key(self.days[d_idx], self.holidays) is not None and not self._on_call(s_idx),
             "holiday_shifts": lambda d_idx, s_idx: self.days[d_idx] in self.holidays and not self._on_call(s_idx),
             "on_call": lambda d_idx, s_idx: self._on_call(s_idx),
         }
@@ -1945,11 +1968,12 @@ class ShiftPlanner:
         long shift (a 24h on-call, a night) can cost more there than filling
         its slot earns — and the solver leaves the slot empty. Instead:
 
-        1. Minimise broken fixed assignments, then the priority-weighted
-           shortfall against every minimum, then the nights/weekends over a
-           soft personal limit, then the changes against a published roster.
-        2. Pin that result (never more shortfall than phase 1 found) and hint
-           its plan, then optimise balance, wishes, fatigue, continuity, …
+        1. Minimise, one tier after the other and bounding each before the
+           next: broken fixed assignments, the priority-weighted shortfall
+           against every minimum, soft personal limits and ward rules, changes
+           against a published roster, surplus over demand curves.
+        2. Hint that plan, then optimise balance, wishes, fatigue,
+           continuity, … within those bounds.
 
         Hard mode has no shortfall to minimise; without fixed assignments
         either, it goes straight to phase 2.
@@ -1959,51 +1983,60 @@ class ShiftPlanner:
         coverage_proven = True
 
         surplus_vars = getattr(self, "surplus_vars", [])
-        if self.shortfall_vars or self.fixed_terms or self.personal_excess or self.change_terms or self.rule_breaches or surplus_vars:
-            # Fixed assignments first, then coverage, then personal limits,
-            # then stability, then surplus over demand curves: each tier's
-            # weight exceeds the largest total the tiers below it can reach,
-            # so the order is strict.
-            surplus_ub = sum(ub for _v, ub in surplus_vars)
-            change_weight = surplus_ub + 1
-            changes = change_weight * sum(self.change_terms) + sum(v for v, _ub in surplus_vars)
-            excess_weight = change_weight * len(self.change_terms) + surplus_ub + 1
-            # Soft personal limits and soft skill-mix / pairing rules share a
-            # tier: the ward's own soft rules, broken only for coverage.
-            soft_rules = self.personal_excess + self.rule_breaches
-            excess = excess_weight * sum(v for v, _ub in soft_rules) + changes
-            coverage_weight = excess_weight * (sum(ub for _v, ub in soft_rules) + 1)
-            shortfall = sum(w * v for v, w, _ub in self.shortfall_vars)
-            fixed_weight = coverage_weight * (
-                sum(w * ub for _v, w, ub in self.shortfall_vars) + 1
+        # Fixed assignments first, then coverage, then personal limits and
+        # ward rules, then stability, then surplus over demand curves. One
+        # weighted sum cannot hold that order without the weights multiplying
+        # past 64 bits on a large month, so each tier is minimised on its own
+        # and then bounded (`tier <= best`) before the next one is solved.
+        tiers = [
+            (name, expr)
+            for name, terms, expr in (
+                ("fixed assignments", self.fixed_terms,
+                 sum(violation for *_, violation, _label in self.fixed_terms)),
+                ("coverage", self.shortfall_vars, sum(w * v for v, w, _ub in self.shortfall_vars)),
+                ("soft rules", self.personal_excess + self.rule_breaches,
+                 sum(v for v, _ub in self.personal_excess + self.rule_breaches)),
+                ("changes", self.change_terms, sum(self.change_terms)),
+                ("demand surplus", surplus_vars, sum(v for v, _ub in surplus_vars)),
             )
-            broken = sum(violation for *_, violation, _label in self.fixed_terms)
-            weighted = fixed_weight * broken + coverage_weight * shortfall + excess
-            self.model.Minimize(weighted)
+            if terms
+        ]
+        phase_budget = self.time_limit * _COVERAGE_TIME_SHARE
+        if tiers:
+            self.model.Minimize(tiers[0][1])
+        for position, (name, expr) in enumerate(tiers):
+            left = phase_budget - (time.perf_counter() - started)
             solver, status = self._run_solver(
-                self.time_limit * _COVERAGE_TIME_SHARE, "coverage"
+                left / (len(tiers) - position), f"coverage: {name}"
             )
+            if status == cp_model.MODEL_INVALID:
+                return self._infeasible_output(
+                    "The planning model was rejected by the solver as invalid "
+                    f"(tier '{name}'); this is a planner bug, not a problem with the input."
+                )
             if status == cp_model.INFEASIBLE:
-                return self._infeasible_output(self._infeasible_message())
-            if status in _SOLVED:
-                best = round(solver.ObjectiveValue())
-                coverage_proven = status == cp_model.OPTIMAL
-                fallback = {key: solver.Value(var) for key, var in self.x.items()}
-                # Hint every variable, not just x: the phase-1 solution
-                # satisfies the whole model, so the hint is complete and
-                # feasible and phase 2 starts from it. A partial hint leaves
-                # the solver to rebuild the auxiliaries under a now-tight
-                # coverage bound, which on a busy month it may not manage.
-                solution = solver.ResponseProto().solution
-                self.model.Add(weighted <= best)
-                # Replaces the published-roster hint (if any): a hint lists
-                # each variable once.
-                self.model.ClearHints()
-                for index, value in enumerate(solution):
-                    self.model.AddHint(self.model.get_int_var_from_proto_index(index), value)
-            else:
-                # No plan at all yet: let phase 2 search without a bound.
+                if position == 0:
+                    return self._infeasible_output(self._infeasible_message())
+                break  # cannot happen: the previous plan satisfies every bound
+            if status not in _SOLVED:
+                # No plan at all yet: let phase 2 search without a bound; later
+                # tiers keep the bounds already proven.
                 coverage_proven = False
+                break
+            coverage_proven = coverage_proven and status == cp_model.OPTIMAL
+            fallback = {key: solver.Value(var) for key, var in self.x.items()}
+            self.model.Add(expr <= round(solver.ObjectiveValue()))
+            # Hint every variable, not just x: the solution satisfies the
+            # whole model, so the hint is complete and feasible and the next
+            # solve starts from it. A partial hint leaves the solver to
+            # rebuild the auxiliaries under a now-tight bound, which on a
+            # busy month it may not manage. Replaces the published-roster
+            # hint (if any): a hint lists each variable once.
+            self.model.ClearHints()
+            for index, value in enumerate(solver.ResponseProto().solution):
+                self.model.AddHint(self.model.get_int_var_from_proto_index(index), value)
+            if position + 1 < len(tiers):
+                self.model.Minimize(tiers[position + 1][1])
 
         self.model.Maximize(sum(self.obj_terms))
         remaining = self.time_limit - (time.perf_counter() - started)
@@ -2156,20 +2189,22 @@ class ShiftPlanner:
 
     def _fairness_spread(self, assigned: dict) -> dict:
         """Max minus min per employee of nights, weekend days and shifts —
-        over the employees who could work at all (at least one shift)."""
-        nights = [0] * len(self.employees)
-        weekend_days = [0] * len(self.employees)
-        shifts = [0] * len(self.employees)
+        over the employees who could work at all (at least one possible
+        assignment): someone away all period is no one's yardstick."""
+        able = sorted({e_idx for e_idx, _d in self.vars_by_emp_day})
+        nights = {e_idx: 0 for e_idx in able}
+        weekend_days = {e_idx: 0 for e_idx in able}
+        shifts = {e_idx: 0 for e_idx in able}
         for (e_idx, d_idx), (s_idx, _w) in assigned.items():
-            if self._on_call(s_idx):
+            if self._on_call(s_idx) or e_idx not in shifts:
                 continue
             shifts[e_idx] += 1
             if self.shift_is_night[self.shifts[s_idx]["id"]]:
                 nights[e_idx] += 1
             if weekend_key(self.days[d_idx], self.holidays) is not None:
                 weekend_days[e_idx] += 1
-        def spread(values: list[int]) -> int:
-            return (max(values) - min(values)) if values else 0
+        def spread(counts: dict) -> int:
+            return (max(counts.values()) - min(counts.values())) if counts else 0
         return {
             "nights": spread(nights),
             "weekend_days": spread(weekend_days),

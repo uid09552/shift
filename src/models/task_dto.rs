@@ -148,6 +148,10 @@ pub struct HistoryShiftTask {
     /// On an on-call duty: the minutes actually called in (working time).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub called_in_minutes: Option<i32>,
+    /// Where it was worked: an overnight shift on the last day still covers
+    /// the first hours of the period there (demand curves).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workstation_id: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
