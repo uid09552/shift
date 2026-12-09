@@ -776,6 +776,10 @@ tool posts to it and waits, which a queue cannot offer. In
   towards hours targets and the hour balance
 - `demand_surplus_weight`: int (default 50) — cost per person-hour above a demand
   curve (surplus is also minimised in the first phase, after stability)
+- `coverage_time_share`: float (default 0.5) — most of the time limit the coverage
+  tiers may use. A tier that has a plan and has not improved it for a quarter of its
+  budget (at least 2 s) stops and hands the rest on; `kpis.solver_seconds_coverage` /
+  `solver_seconds_objective` show where the time went
 - `solver_time_limit_seconds`: float (default 120.0)
 - `solver_num_workers`: int (default 8)
 

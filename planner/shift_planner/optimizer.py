@@ -136,6 +136,7 @@ _DEFAULT_CONSTRAINTS = {
     "on_call_hours_factor": 0.0,  # share of an on-call span counted as hours
     "fairness_weight": 2000,  # long-term balance of nights/weekends/holidays/on-call
     "demand_surplus_weight": 50,  # per person-hour above a demand curve
+    "coverage_time_share": 0.5,  # most of the time limit the coverage tiers may use
     "solver_time_limit_seconds": 120.0,
     "solver_num_workers": 8,
 }
@@ -143,9 +144,32 @@ _DEFAULT_CONSTRAINTS = {
 
 _SOLVED = (cp_model.OPTIMAL, cp_model.FEASIBLE)
 
-# Share of solver_time_limit_seconds the coverage phase may use. It usually
-# needs a fraction of it: a plan with no shortfall is optimal on sight.
-_COVERAGE_TIME_SHARE = 0.5
+# A coverage tier that has found a plan and not improved it for this share of
+# its budget (at least _STALL_MIN_SECONDS) stops; what it did not use goes to
+# the objective phase, which starts from a complete hint and gains more of it.
+_STALL_SHARE = 0.25
+_STALL_MIN_SECONDS = 2.0
+
+
+class _StallStopper(cp_model.CpSolverSolutionCallback):
+    """Stops a minimisation once it has a plan and the objective has not
+    improved for `stall` seconds."""
+
+    def __init__(self, stall: float):
+        super().__init__()
+        self._stall = stall
+        self._best = None
+        self._last = time.perf_counter()
+        self.stopped = False
+
+    def on_solution_callback(self) -> None:
+        value = self.ObjectiveValue()
+        now = time.perf_counter()
+        if self._best is None or value < self._best:
+            self._best, self._last = value, now
+        elif now - self._last >= self._stall:
+            self.stopped = True
+            self.StopSearch()
 
 
 def _listing(title: str, items: list[str], shown: int = 5) -> str | None:
@@ -299,6 +323,8 @@ class ShiftPlanner:
         if self.legal:
             self.min_rest = max(self.min_rest, self.legal.min_rest_hours)
         self.time_limit = cfg["solver_time_limit_seconds"]
+        self.coverage_share = min(max(cfg["coverage_time_share"], 0.0), 1.0)
+        self.phase_seconds: dict = {}
         self.num_workers = cfg["solver_num_workers"]
         logger.info("Constraint config: %s", cfg)
 
@@ -1054,20 +1080,23 @@ class ShiftPlanner:
         ):
             return
 
-        for (e_idx, d_idx, s_idx) in list(self.vars_by_emp_day_shift):
-            sid = self.shifts[s_idx]["id"]
-            rec_days = self._shift_recovery_days(sid, self.day_wd[d_idx])
-            if rec_days <= 0:
-                continue
-            works_shift = self._works_var(e_idx, d_idx, s_idx)
-            if works_shift is None:
-                continue
-            for offset in range(1, rec_days + 1):
+        # (e, d) -> [(recovery days, work vars)] of the shifts that need rest.
+        resting: dict = {}
+        for (e_idx, d_idx, s_idx), shift_vars in self.vars_by_emp_day_shift.items():
+            rec_days = self._shift_recovery_days(self.shifts[s_idx]["id"], self.day_wd[d_idx])
+            if rec_days > 0 and shift_vars:
+                resting.setdefault((e_idx, d_idx), []).append((rec_days, shift_vars))
+        # One linear row per (employee, day, offset): at most one shift a day
+        # means each side sums to <= 1, so "tired + working the day after <= 1"
+        # is exactly "a shift needing rest rules the next days out".
+        for (e_idx, d_idx), groups in resting.items():
+            for offset in range(1, max(rec for rec, _ in groups) + 1):
                 rd = d_idx + offset
-                if rd >= self.num_days:
+                nxt = self.vars_by_emp_day.get((e_idx, rd), [])
+                if rd >= self.num_days or not nxt:
                     continue
-                for rv in self.vars_by_emp_day.get((e_idx, rd), []):
-                    self.model.AddImplication(works_shift, rv.Not())
+                tired = [v for rec, vs in groups if rec >= offset for v in vs]
+                self.model.Add(sum(tired) + sum(nxt) <= 1)
 
     def _calendar_weeks(self) -> list[tuple[int, list[int]]]:
         """Monday–Sunday weeks the period touches: (index of the Monday,
@@ -1460,8 +1489,8 @@ class ShiftPlanner:
         return max(1, round(4000 / hours)) if hours > 0 else 100
 
     def _balance_workload(self) -> None:
-        """2) Equal treatment: minimise spread of working hours — and then of
-        shift counts — across employees, each measured against their contract
+        """2) Equal treatment: minimise spread of working hours across
+        employees, each measured against their contract
         (a half-time employee is level with a full-time one at half the
         hours), so the balance does not fight the contract-hours target.
 
@@ -1501,27 +1530,6 @@ class ShiftPlanner:
         self.obj_terms.append(-weight * max_hours)
         self.obj_terms.append(weight * min_hours)
 
-        # Also balance shift counts as secondary
-        emp_shift_totals = []
-        for e_idx in included:
-            terms = [
-                var
-                for d_idx in range(self.num_days)
-                for var in self.vars_by_emp_day.get((e_idx, d_idx), [])
-            ]
-            if terms:
-                total = self.model.NewIntVar(0, self.num_days * factors[e_idx], f"emp_total_{e_idx}")
-                self.model.Add(total == factors[e_idx] * sum(terms))
-                emp_shift_totals.append(total)
-
-        if len(emp_shift_totals) >= 2:
-            max_load = self.model.NewIntVar(0, self.num_days * top, "max_load")
-            min_load = self.model.NewIntVar(0, self.num_days * top, "min_load")
-            self.model.AddMaxEquality(max_load, emp_shift_totals)
-            self.model.AddMinEquality(min_load, emp_shift_totals)
-            self.obj_terms.append(-max_load)
-            self.obj_terms.append(min_load)
-
     def _penalize_monthly_hours_deviation(self) -> None:
         """3) Contract hours target: penalise deviation from each employee's
         weekly working hours prorated to the period (× days / 7)."""
@@ -1548,15 +1556,14 @@ class ShiftPlanner:
             return
         weekly_min_tenths = int((self.weekly_min_hours_cfg or 0) * 10)
         weekly_max_tenths = int((self.weekly_max_hours_cfg or 24 * 7) * 10)
+        day_terms: dict = {}
+        for (e_idx, d_idx, s_idx), shift_vars in self.vars_by_emp_day_shift.items():
+            dur = self.dur_tenths[(s_idx, d_idx)]
+            day_terms.setdefault((e_idx, d_idx), []).extend(dur * v for v in shift_vars)
         for e_idx in range(self.num_emp):
             before = self.history_tenths.get(e_idx, {})
             for monday, week_days in self._calendar_weeks():
-                week_terms = [
-                    self.dur_tenths[(s_idx, d_idx)] * var
-                    for d_idx in week_days
-                    for s_idx in range(self.num_shifts)
-                    for var in self.vars_by_emp_day_shift.get((e_idx, d_idx, s_idx), [])
-                ]
+                week_terms = [t for d_idx in week_days for t in day_terms.get((e_idx, d_idx), [])]
                 if not week_terms:
                     continue
                 worked_before = sum(before.get(-d, 0) for d in range(monday, 0))
@@ -1759,12 +1766,10 @@ class ShiftPlanner:
                     works_next = self._works_var(e_idx, d_idx + 1, s_idx)
                     if works_d is None or works_next is None:
                         continue
-                    # continuity_var = 1 ⇔ employee works this shift on both days
+                    # Maximised, so only "1 implies both days" is needed.
                     continuity_var = self.model.NewBoolVar(f"continuity_{e_idx}_{s_idx}_{d_idx}")
-                    self.model.AddBoolAnd([works_d, works_next]).OnlyEnforceIf(continuity_var)
-                    self.model.AddBoolOr([works_d.Not(), works_next.Not()]).OnlyEnforceIf(
-                        continuity_var.Not()
-                    )
+                    self.model.AddImplication(continuity_var, works_d)
+                    self.model.AddImplication(continuity_var, works_next)
                     self.obj_terms.append(self.shift_continuity_w * continuity_var)
 
         # Bonus for week-long streaks (7+ consecutive days on same shift)
@@ -1783,10 +1788,7 @@ class ShiftPlanner:
                         streak_vars.append(works_day)
                     if len(streak_vars) == 7:
                         week_streak = self.model.NewBoolVar(f"week_streak_{e_idx}_{s_idx}_{start_d}")
-                        self.model.AddBoolAnd(streak_vars).OnlyEnforceIf(week_streak)
-                        self.model.AddBoolOr([v.Not() for v in streak_vars]).OnlyEnforceIf(
-                            week_streak.Not()
-                        )
+                        self.model.Add(sum(streak_vars) >= 7 * week_streak)
                         self.obj_terms.append(self.shift_week_bonus * week_streak)
 
 
@@ -1968,12 +1970,17 @@ class ShiftPlanner:
 
     # ---- Solving & output --------------------------------------------------
 
-    def _run_solver(self, time_limit: float, phase: str):
+    def _run_solver(self, time_limit: float, phase: str, stall: float | None = None):
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = max(time_limit, 1.0)
         solver.parameters.num_workers = self.num_workers
         started = time.perf_counter()
-        status = solver.Solve(self.model)
+        if stall is None:
+            status = solver.Solve(self.model)
+        else:
+            status = solver.Solve(self.model, _StallStopper(stall))
+        key = "coverage" if phase.startswith("coverage") else "objective"
+        self.phase_seconds[key] = self.phase_seconds.get(key, 0.0) + time.perf_counter() - started
         logger.info(
             "Solver status (%s): %s  (objective=%.0f, %.1fs)",
             phase,
@@ -2024,13 +2031,15 @@ class ShiftPlanner:
             )
             if terms
         ]
-        phase_budget = self.time_limit * _COVERAGE_TIME_SHARE
+        phase_budget = self.time_limit * self.coverage_share
         if tiers:
             self.model.Minimize(tiers[0][1])
         for position, (name, expr) in enumerate(tiers):
             left = phase_budget - (time.perf_counter() - started)
+            share = left / (len(tiers) - position)
             solver, status = self._run_solver(
-                left / (len(tiers) - position), f"coverage: {name}"
+                share, f"coverage: {name}",
+                stall=max(_STALL_MIN_SECONDS, share * _STALL_SHARE),
             )
             if status == cp_model.MODEL_INVALID:
                 return self._infeasible_output(
@@ -2422,7 +2431,11 @@ class ShiftPlanner:
 
         self._add_hard_constraints()
         self._add_objective()
-        return self._solve()
+        result = self._solve()
+        if result.kpis is not None:
+            for phase, seconds in self.phase_seconds.items():
+                result.kpis[f"solver_seconds_{phase}"] = round(seconds, 2)
+        return result
 
 
 def solve(data: dict) -> SchedulingOutput:
