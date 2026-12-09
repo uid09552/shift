@@ -432,6 +432,10 @@ class ConstraintConfig(BaseModel):
     # Cost per person-hour planned above a workstation's demand curve.
     demand_surplus_weight: int = Field(default=50, ge=0)
 
+    # Most of the time limit the coverage tiers may use; the rest is for the
+    # objective phase. A tier that stops improving hands its time on early.
+    coverage_time_share: float = Field(default=0.5, ge=0.0, le=1.0)
+
     # Solver time limit in seconds
     solver_time_limit_seconds: float = Field(default=120.0, gt=0)
 

@@ -50,3 +50,24 @@ def test_fairness_spread_leaves_out_people_who_could_not_work():
     result = solve(data)
 
     assert result.kpis["fairness_spread"] == {"nights": 0, "weekend_days": 0, "shifts": 0}
+
+
+def test_solver_seconds_are_reported_per_phase():
+    data = _input([_shift("day")], [_ws("w1")], [_emp("alice"), _emp("bob")])
+    kpis = solve(data).kpis
+
+    assert kpis is not None
+    assert kpis["solver_seconds_objective"] >= 0
+    # Whatever the coverage tiers took, the total covers it.
+    assert kpis.get("solver_seconds_coverage", 0) <= kpis["solver_seconds"] + 0.1
+
+
+def test_coverage_time_share_is_configurable():
+    from shift_planner.models import ConstraintConfig
+
+    assert ConstraintConfig().coverage_time_share == 0.5
+    ws = {**_ws("w1"), "min_employees": 2}
+    data = _input([_shift("day")], [ws], [_emp("alice")],
+                  max_working_days_per_week=0, coverage_time_share=0.9)
+    result = solve(data)
+    assert result.status in ("optimal", "feasible")
