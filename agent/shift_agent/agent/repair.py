@@ -1316,6 +1316,87 @@ def fix(
     return report
 
 
+MAX_CELL_FIXES = 3
+
+
+def cell_fixes(
+    rules: dict, result: dict, employee_id: str, day: date,
+    capability_names: dict[str, str] | None = None,
+) -> list[dict]:
+    """What a planner could do about one flagged employee-day, each option
+    already checked against the rules.
+
+    * ``move`` — somebody free that day who may legally take the same shift at
+      the same station, fewest hours first (the repair's own fairness order);
+    * ``relocate`` — the same person on another station or shift;
+    * ``leave_empty`` — take the person off. Never breaks a hard rule; it can
+      leave the slot short, which the option says.
+
+    Each carries ``edits``: employee-days to set (``status`` is ``assigned`` or
+    ``unassigned``), so the page applies it as ordinary edits. Reasons a
+    colleague may *not* take the slot are not returned: a protected group is
+    named by its law only, and the person asking need not see the rest.
+    """
+    repairer = Repairer(rules, result, None, capability_names)
+    plan, ruleset = repairer.plan, repairer.rules
+    cell = plan.get(employee_id, day)
+    if cell is None:
+        return []
+    shift_id, workstation_id = cell
+    name = ruleset.employee_name(employee_id)
+
+    def edit(emp: str, target: Cell | None) -> dict:
+        return {
+            "employee_id": emp, "date": day.isoformat(),
+            "status": "assigned" if target else "unassigned",
+            "shift_id": target[0] if target else None,
+            "workstation_id": target[1] if target else None,
+        }
+
+    fixes: list[dict] = []
+
+    # Everything below asks "may X work this" with the flagged person's cell gone.
+    plan.clear(employee_id, day)
+    candidates: list[tuple[float, str]] = []
+    for other in ruleset.employees:
+        if other == employee_id or plan.get(other, day) is not None:
+            continue
+        if ruleset.blocking_reason(other, day, shift_id, workstation_id, plan) is None:
+            candidates.append((repairer.hours.get(other, 0.0), other))
+    for _, other in sorted(candidates)[:MAX_CELL_FIXES]:
+        fixes.append({
+            "kind": "move",
+            "employee_id": other,
+            "employee_name": ruleset.employee_name(other),
+            "from_employee_name": name,
+            "description": ruleset.describe(cell),
+            "edits": [edit(employee_id, None), edit(other, cell)],
+        })
+
+    elsewhere = repairer._relocate(employee_id, day, shift_id)
+    if elsewhere is not None and elsewhere != cell:
+        fixes.append({
+            "kind": "relocate",
+            "employee_id": employee_id,
+            "employee_name": name,
+            "description": ruleset.describe(elsewhere),
+            "edits": [edit(employee_id, elsewhere)],
+        })
+
+    minimum = (ruleset.workstations.get(workstation_id or "") or {}).get("min_employees")
+    minimum = 1 if minimum is None else minimum
+    staffed_after = plan.per_ws.get((day, shift_id, workstation_id), 0) if workstation_id else 0
+    fixes.append({
+        "kind": "leave_empty",
+        "employee_id": employee_id,
+        "employee_name": name,
+        "description": ruleset.describe(cell),
+        "leaves_short": bool(workstation_id) and staffed_after < minimum,
+        "edits": [edit(employee_id, None)],
+    })
+    return fixes
+
+
 def _verdict(report: dict) -> dict:
     """The parts of a validation report worth keeping as a "before" picture."""
     return {

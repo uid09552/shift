@@ -13,7 +13,9 @@ Two halves, and the split is the point:
      `planner/shift_planner/optimizer.py` is re-derived here from the same
      inputs the solver got, in Python. A model asked to eyeball nine hundred
      assignments for an eleven-hour rest gap will miss some and invent others;
-     counting them costs nothing and is exact. `validate()` never calls an LLM.
+     counting them costs nothing and is exact. `validate(,
+                    cells=self._worked(employee_id, [streak_start + timedelta(days=i) for i in range(length)]),
+                )` never calls an LLM.
 
   2. **The explanation is the model's.** Turning "min_rest ×3, shift_over_max
      ×1" into something a ward manager can act on is language work, and that is
@@ -34,7 +36,7 @@ import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 
 from shift_agent.agent import legal, skill_mix
@@ -51,6 +53,10 @@ CAPABILITY_TOOL = "listCapabilities"
 # pattern and go look, small enough to keep the report — and the prompt built
 # from it — readable.
 MAX_EXAMPLES = 5
+
+# Flagged employee-days a finding lists. A whole plan breaking one rule is still
+# a bounded payload.
+MAX_CELLS = 500
 
 # Defaults mirroring optimizer.py's _DEFAULT_CONSTRAINTS, for the fields the
 # checks below actually use. A tenant that has never opened the planner
@@ -95,11 +101,18 @@ class Finding:
     examples: list[str] = field(default_factory=list)
     # The law a legal finding rests on, e.g. "ArbZG §3"; None for the ward's own rules.
     statute: str | None = None
+    # Every employee-day the rule is broken on (not only the named examples), so
+    # a grid can flag the cell and explain it in place. Rules about a slot or a
+    # whole period have none.
+    cells: list[tuple[str, date]] = field(default_factory=list)
 
-    def add(self, example: str) -> None:
+    def add(self, example: str, cells: Iterable[tuple[str, date]] = ()) -> None:
         self.count += 1
         if len(self.examples) < MAX_EXAMPLES:
             self.examples.append(example)
+        for cell in cells:
+            if cell not in self.cells and len(self.cells) < MAX_CELLS:
+                self.cells.append(cell)
 
     def as_dict(self) -> dict:
         payload = {
@@ -114,6 +127,8 @@ class Finding:
             payload["statute"] = self.statute
         if self.count > len(self.examples):
             payload["more"] = self.count - len(self.examples)
+        if self.cells:
+            payload["cells"] = [{"employee_id": e, "date": d.isoformat()} for e, d in sorted(self.cells, key=lambda c: (c[1], c[0]))]
         return payload
 
 
@@ -125,13 +140,13 @@ class _Findings:
 
     def add(
         self, rule: str, severity: str, title: str, detail: str, example: str,
-        statute: str | None = None,
+        statute: str | None = None, cells: Iterable[tuple[str, date]] = (),
     ) -> None:
         finding = self._by_rule.get(rule)
         if finding is None:
             finding = Finding(rule=rule, severity=severity, title=title, detail=detail, statute=statute)
             self._by_rule[rule] = finding
-        finding.add(example)
+        finding.add(example, cells)
 
     def all(self) -> list[Finding]:
         # Errors first, then by how often each was broken: the report opens on
@@ -563,6 +578,7 @@ class _Validator:
                     "The plan assigns an employee the current configuration does not "
                     "contain — they were removed, or excluded from this planning run.",
                     f"{a.employee_id} · {a.day.isoformat()}",
+                    cells=[(a.employee_id, a.day)],
                 )
             if a.shift_id not in self.shifts:
                 self.findings.add(
@@ -570,6 +586,7 @@ class _Validator:
                     "Assigned to a shift that no longer exists",
                     "The plan uses a shift the current configuration does not contain.",
                     f"{self._emp_name(a.employee_id)} · {a.day.isoformat()} · {a.shift_id}",
+                    cells=[(a.employee_id, a.day)],
                 )
             if a.workstation_id and a.workstation_id not in self.workstations:
                 self.findings.add(
@@ -578,6 +595,7 @@ class _Validator:
                     "The plan uses a workstation that is not planned any more — it was "
                     "deactivated, deleted, or has no active shifts.",
                     f"{self._emp_name(a.employee_id)} · {a.day.isoformat()} · {a.workstation_id}",
+                    cells=[(a.employee_id, a.day)],
                 )
 
     def _check_period(self) -> None:
@@ -589,6 +607,7 @@ class _Validator:
                     f"The plan covers {self.start.isoformat()} to {self.end.isoformat()}; "
                     "these assignments fall outside it.",
                     self._where(a),
+                    cells=[(a.employee_id, a.day)],
                 )
 
     def _check_one_shift_per_day(self) -> None:
@@ -601,6 +620,7 @@ class _Validator:
                     "Two shifts on the same day",
                     "Nobody may work more than one shift a day.",
                     f"{self._emp_name(employee_id)} · {day.isoformat()} · {shifts}",
+                    cells=[(employee_id, day)],
                 )
 
     def _check_eligibility(self) -> None:
@@ -620,6 +640,7 @@ class _Validator:
                     "Shift scheduled on a weekday it does not run",
                     "A shift only exists on the weekdays it has times configured for.",
                     self._where(a),
+                    cells=[(a.employee_id, a.day)],
                 )
 
             if a.shift_id not in set(employee.get("available_shifts") or []):
@@ -628,6 +649,7 @@ class _Validator:
                     "Assigned to a shift the employee does not work",
                     "Employees may only be given shifts on their available-shifts list.",
                     self._where(a),
+                    cells=[(a.employee_id, a.day)],
                 )
 
             if (a.day.isoformat(), a.shift_id) in blocked_on(employee):
@@ -636,6 +658,7 @@ class _Validator:
                     "Assigned to a shift the employee does not work that day",
                     "The employee's recurring availability rules this shift out on this day.",
                     self._where(a),
+                    cells=[(a.employee_id, a.day)],
                 )
 
             if a.day.isoformat() in set(employee.get("unavailability") or []):
@@ -644,6 +667,7 @@ class _Validator:
                     "Assigned on a day the employee is away",
                     "The employee has a hard absence on this date.",
                     self._where(a),
+                    cells=[(a.employee_id, a.day)],
                 )
 
             workstation = self.workstations.get(a.workstation_id or "")
@@ -656,6 +680,7 @@ class _Validator:
                     "Workstation does not run this shift",
                     "A workstation can only be staffed during the shifts it operates.",
                     self._where(a),
+                    cells=[(a.employee_id, a.day)],
                 )
 
             if workstation_closed(workstation, a.day):
@@ -664,6 +689,7 @@ class _Validator:
                     "Workstation is closed on this date",
                     "The workstation is deactivated, or has a closure period covering this day.",
                     self._where(a),
+                    cells=[(a.employee_id, a.day)],
                 )
 
     def _compat_gap(self, employee_id: str, workstation_id: str, day: date | None = None) -> int | None:
@@ -692,6 +718,7 @@ class _Validator:
                     "The employee held what the workstation requires, but it was only "
                     "valid until a date before this one (e.g. a lapsed certificate).",
                     f"{self._where(a)} — {', '.join(self._capability_name(c) for c in expired)} expired",
+                    cells=[(a.employee_id, a.day)],
                 )
             elif gap is None:
                 held = set(self.employees[a.employee_id].get("skills") or [])
@@ -706,6 +733,7 @@ class _Validator:
                     "The workstation requires capabilities the employee does not hold "
                     "and cannot cover from a higher level in the same skill group.",
                     f"{self._where(a)} — missing {', '.join(missing) or 'a required skill'}",
+                    cells=[(a.employee_id, a.day)],
                 )
             elif gap > 0:
                 self.findings.add(
@@ -714,6 +742,7 @@ class _Validator:
                     "Allowed, but the solver penalises it: someone over-qualified is "
                     "tied up where a lower level would do.",
                     self._where(a),
+                    cells=[(a.employee_id, a.day)],
                 )
 
     def _check_skill_mix(self) -> None:
@@ -846,7 +875,8 @@ class _Validator:
                         f"{self._emp_name(a.employee_id)} — {self._shift_name(a.shift_id)} on "
                         f"{a.day.isoformat()}, then {self._shift_name(other.shift_id)} on "
                         f"{following.isoformat()}",
-                    )
+                    cells=[(a.employee_id, a.day), (a.employee_id, following)],
+                )
 
     def _check_weekly_days(self) -> None:
         """Hard: maximum working days per calendar week, Monday to Sunday.
@@ -871,7 +901,8 @@ class _Validator:
                         "Sunday), counting days worked before the period.",
                         f"{self._emp_name(employee_id)} — {days_worked} days in the week of "
                         f"{monday.isoformat()}",
-                    )
+                    cells=self._worked(employee_id, week),
+                )
 
     def _check_min_rest(self) -> None:
         """Hard: minimum rest between a shift and the next day's.
@@ -913,7 +944,8 @@ class _Validator:
                             f"{self._emp_name(employee_id)} — {self._shift_name(first.shift_id)} "
                             f"on {day.isoformat()} to {self._shift_name(second.shift_id)} on "
                             f"{following.isoformat()}: {rest:.1f} h",
-                        )
+                    cells=[(employee_id, day), (employee_id, following)],
+                )
 
     def _check_consecutive_days(self) -> None:
         """Hard: maximum consecutive working days."""
@@ -964,7 +996,8 @@ class _Validator:
                         "Their personal limits rule out night shifts.",
                         f"{self._emp_name(a.employee_id)} — {self._shift_name(a.shift_id)} "
                         f"on {a.day.isoformat()}",
-                    )
+                    cells=[(a.employee_id, a.day)],
+                )
                 nights[(a.employee_id, a.day.year, a.day.month)] += 1
             if _weekend_key(a.day, self.holidays) is not None:
                 saturday = _weekend_key(a.day, self.holidays)
@@ -976,6 +1009,7 @@ class _Validator:
                     "The employee would rather have this weekday off (a preference, "
                     "not a rule).",
                     f"{self._emp_name(a.employee_id)} — {a.day.isoformat()}",
+                    cells=[(a.employee_id, a.day)],
                 )
         for (employee_id, year, month), count in sorted(nights.items()):
             limit = (self.employees.get(employee_id) or {}).get("max_nights_per_month")
@@ -986,6 +1020,7 @@ class _Validator:
                     "Night shifts per calendar month are capped per employee.",
                     f"{self._emp_name(employee_id)} — {count} nights in "
                     f"{year}-{month:02d} (max {limit})",
+                    cells=self._worked(employee_id, [d for d in self.days if d.year == year and d.month == month], night=True),
                 )
         for (employee_id, year, month), saturdays in sorted(weekends.items()):
             limit = (self.employees.get(employee_id) or {}).get("max_weekends_per_month")
@@ -997,6 +1032,7 @@ class _Validator:
                     "capped per employee.",
                     f"{self._emp_name(employee_id)} — {len(saturdays)} weekends in "
                     f"{year}-{month:02d} (max {limit})",
+                    cells=self._worked(employee_id, [d for d in self.days if d.year == year and d.month == month and _weekend_key(d, self.holidays) is not None]),
                 )
 
     def _check_preferences(self) -> None:
@@ -1019,7 +1055,8 @@ class _Validator:
                         "Working on a day they asked to keep free",
                         "A soft preference the solver may override when it has to.",
                         self._where(a),
-                    )
+                    cells=[(a.employee_id, a.day)],
+                )
 
     def _check_fixed_assignments(self) -> None:
         """Fixed assignments (rotation patterns write them) the plan does not
@@ -1057,6 +1094,7 @@ class _Validator:
                     "Fixed assignments — rotations, recurring commitments — come first in "
                     "the solver; one left out clashed with a rule or was edited by hand.",
                     f"{self._emp_name(employee_id)} · {day.isoformat()} — {detail}",
+                    cells=[(employee_id, day)],
                 )
 
     def _check_hours(self) -> None:
@@ -1111,8 +1149,23 @@ class _Validator:
         section reports it and the ward's rest rule stays quiet."""
         return bool(self.legal) and rest < self._person(employee_id, day).min_rest_hours
 
-    def _legal(self, rule: str, title: str, detail: str, example: str, statute: str) -> None:
-        self.legal_findings.add(rule, SEVERITY_ERROR, title, detail, example, statute)
+    def _legal(
+        self, rule: str, title: str, detail: str, example: str, statute: str,
+        cells: Iterable[tuple[str, date]] = (),
+    ) -> None:
+        self.legal_findings.add(rule, SEVERITY_ERROR, title, detail, example, statute, cells)
+
+    def _worked(self, employee_id: str, days: Iterable[date], night: bool = False) -> list[tuple[str, date]]:
+        """The employee-days among `days` the employee is planned on (only
+        night shifts when `night`) — the cells a window or monthly rule points at."""
+        out = []
+        for day in days:
+            rows = self.by_emp_day.get((employee_id, day), [])
+            if night:
+                rows = [r for r in rows if (self.shifts.get(r.shift_id) or {}).get("is_night_shift")]
+            if rows:
+                out.append((employee_id, day))
+        return out
 
     def _check_legal(self) -> None:
         """Hard by law, as the solver holds them: day hours, protected groups'
@@ -1133,6 +1186,7 @@ class _Validator:
                     f"legal_day_hours_{statute}", f"More than {limit:g} hours in a day",
                     f"At most {limit:g} working hours a day (net of breaks).",
                     f"{self._where(a)} — {hours:g} h", statute,
+                    cells=[(a.employee_id, a.day)],
                 )
             if person.group is None:
                 continue
@@ -1142,12 +1196,14 @@ class _Validator:
                     f"legal_protected_night_{person.night_statute}", "Protected-group rule: work between 20:00 and 06:00",
                     "This person may not work between 20:00 and 06:00.",
                     self._where(a), person.night_statute,
+                    cells=[(a.employee_id, a.day)],
                 )
             if legal.is_sunday_or_holiday(a.day, self.holidays):
                 self._legal(
                     f"legal_protected_sunday_{person.sunday_statute}", "Protected-group rule: Sunday or public holiday",
                     "This person may not work on Sundays or public holidays.",
                     self._where(a), person.sunday_statute,
+                    cells=[(a.employee_id, a.day)],
                 )
         self._check_legal_rest()
         self._check_legal_hour_windows()
@@ -1202,6 +1258,7 @@ class _Validator:
                             f"{day.isoformat()} to {self._shift_name(second.shift_id)} on "
                             f"{following.isoformat()}: {rest:.1f} h",
                             person.rest_statute,
+                            cells=[(employee_id, day), (employee_id, following)],
                         )
 
     def _check_legal_hour_windows(self) -> None:
@@ -1235,6 +1292,9 @@ class _Validator:
                     f"{name} — {worst[0]:g} h in the {self.legal.averaging_weeks} week(s) to "
                     f"{worst[1].isoformat()} (max {cap:g} h)",
                     legal.ARBZG_AVERAGE,
+                    cells=self._worked(
+                        employee_id, [worst[1] - timedelta(days=i) for i in range(window)],
+                    ),
                 )
             for day in self.days:
                 person = self._person(employee_id, day)
@@ -1246,6 +1306,7 @@ class _Validator:
                             f"At most {person.max_double_week_hours:g} h in any two weeks.",
                             f"{name} — {worked:g} h in the 14 days to {day.isoformat()}",
                             legal.MUSCHG_HOURS,
+                            cells=self._worked(employee_id, [day - timedelta(days=i) for i in range(14)]),
                         )
                         break
             for monday in sorted({d - timedelta(days=d.weekday()) for d in self.days}):
@@ -1259,6 +1320,7 @@ class _Validator:
                             f"At most {person.max_week_hours:g} h a calendar week.",
                             f"{name} — {worked:g} h in the week of {monday.isoformat()}",
                             legal.JARBSCHG_HOURS,
+                            cells=self._worked(employee_id, [monday + timedelta(days=i) for i in range(7)]),
                         )
                 if person.max_week_days:
                     days = sum(1 for d in hours[employee_id] if monday <= d <= sunday)
@@ -1268,6 +1330,7 @@ class _Validator:
                             f"At most {person.max_week_days} working days a calendar week.",
                             f"{name} — {days} days in the week of {monday.isoformat()}",
                             legal.JARBSCHG_WEEK,
+                            cells=self._worked(employee_id, [monday + timedelta(days=i) for i in range(7)]),
                         )
 
     def legal_report(self) -> dict:
