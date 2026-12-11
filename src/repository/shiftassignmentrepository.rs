@@ -47,7 +47,7 @@ impl EmployeeShiftAssignmentRepository for DieselEmployeeShiftAssignmentReposito
                 })
                 .map_err(|e| match e {
                     DieselError::DatabaseError(DatabaseErrorKind::UniqueViolation, _) => AppError::Duplicate,
-                    _ => AppError::DbError,
+                    e => AppError::from(e),
                 })?;
             Ok(created)
         })

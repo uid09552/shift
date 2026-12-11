@@ -697,7 +697,7 @@ pub async fn handle_result_message(
 
     // job_id may be absent on old/legacy messages — skip silently
     let Some(job_id_str) = raw.get("job_id").and_then(|v| v.as_str()) else {
-        eprintln!("Result message missing job_id — skipping (raw: {})", &raw.to_string()[..200.min(raw.to_string().len())]);
+        eprintln!("Result message missing job_id — skipping (raw: {})", raw.to_string().chars().take(200).collect::<String>());
         return Ok(());
     };
     let job_id: Uuid = job_id_str.parse()?;
