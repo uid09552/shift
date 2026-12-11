@@ -8,6 +8,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use uuid::Uuid;
 use crate::errors::AppError;
+use crate::validation;
 use crate::repository::AppState;
 use crate::repository::domain::{
     effective_weekly_hours, CapabilityRepository, Employee, EmployeeRepository, PlannerSettingsRepository,
@@ -149,15 +150,13 @@ impl EmployeeService {
         let employees = state
             .employee_repo
             .list_employees(&tenant.0, limit, offset)
-            .await
-            .expect("Error loading employees: check if database migration for shifts.order column has been applied");
+            .await?;
 
         // Get total count for pagination metadata
         let total = state
             .employee_repo
             .count_employees(&tenant.0)
-            .await
-            .expect("Error counting employees");
+            .await?;
 
         let default_weekly = default_weekly_hours(&state, &tenant).await?;
         let response = PaginatedResponse {
@@ -184,6 +183,8 @@ impl EmployeeService {
             .get("email")
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Validation("Missing 'email'".into()))?;
+        validation::max_chars("name", name, 255)?;
+        validation::email(email)?;
 
         let weekly_working_hours = weekly_hours_from_body(&body)?.flatten();
 
@@ -223,13 +224,18 @@ impl EmployeeService {
         let name_opt = body.get("name").and_then(|v| v.as_str());
         let email_opt = body.get("email").and_then(|v| v.as_str());
         let weekly_working_hours_opt = weekly_hours_from_body(&body)?;
+        if let Some(name) = name_opt {
+            validation::max_chars("name", name, 255)?;
+        }
+        if let Some(email) = email_opt {
+            validation::email(email)?;
+        }
 
         // Retrieve existing employee
         let existing = state
             .employee_repo
             .get_employee(&tenant.0, employee_id)
-            .await
-            .expect("Error loading employee");
+            .await?;
 
         match existing {
             Some(mut employee) => {
@@ -249,8 +255,7 @@ impl EmployeeService {
                 state
                     .employee_repo
                     .update_employee(&tenant.0, employee.clone())
-                    .await
-                    .expect("Error updating employee");
+                    .await?;
 
                 audit_log::record(&state, &tenant.0, actor.0, "employee.update", "employee", Some(employee_id.to_string()), Some(body.to_string())).await;
 
@@ -270,8 +275,7 @@ impl EmployeeService {
         let employee_opt = state
             .employee_repo
             .get_employee_by_email(&tenant.0, &email)
-            .await
-            .expect("Error loading employee by email");
+            .await?;
         match employee_opt {
             Some(employee) => {
                 let default_weekly = default_weekly_hours(&state, &tenant).await?;
@@ -285,14 +289,13 @@ impl EmployeeService {
         tenant: TenantContext,
         Path(employee_id): Path<Uuid>,
         State(state): State<AppState>,
-    ) -> Json<Value> {
+    ) -> Result<Json<Value>, AppError> {
         let capabilities = state
             .employee_repo
             .get_employee_capabilities(&tenant.0, employee_id)
-            .await
-            .expect("Error loading employee capabilities");
+            .await?;
 
-        Json(serde_json::to_value(capabilities).unwrap())
+        Ok(Json(serde_json::to_value(capabilities).unwrap()))
     }
 
     pub async fn add_employee_capability(
@@ -300,12 +303,18 @@ impl EmployeeService {
         Path(employee_id): Path<Uuid>,
         State(state): State<AppState>,
         Json(body): Json<AddCapabilityRequest>,
-    ) -> Json<Value> {
+    ) -> Result<Json<Value>, AppError> {
+        // Both must be this tenant's: the foreign keys only know the ids.
+        if state.employee_repo.get_employee(&tenant.0, employee_id).await?.is_none() {
+            return Err(AppError::NotFound);
+        }
+        if state.capability_repo.get_capability(&tenant.0, body.capability_id).await?.is_none() {
+            return Err(AppError::Validation("No such capability".into()));
+        }
         state
             .employee_repo
             .add_employee_capability(&tenant.0, employee_id, body.capability_id)
-            .await
-            .expect("Error inserting employee capability");
+            .await?;
         if body.valid_until.is_some() {
             let _ = state
                 .employee_repo
@@ -313,7 +322,7 @@ impl EmployeeService {
                 .await;
         }
 
-        Json(serde_json::json!({ "message": "Capability added successfully" }))
+        Ok(Json(serde_json::json!({ "message": "Capability added successfully" })))
     }
 
     /// PUT /employees/:id/capabilities/:capability_id — `{valid_until}`: the last
@@ -474,6 +483,15 @@ impl EmployeeService {
 
             if name.is_empty() || email.is_empty() {
                 result.push_error(row_num, "Missing required 'name' or 'email'");
+                continue;
+            }
+
+            if validation::max_chars("name", name, 255).is_err() {
+                result.push_error(row_num, "'name' has at most 255 characters");
+                continue;
+            }
+            if validation::email(email).is_err() {
+                result.push_error(row_num, format!("Invalid 'email' value: '{email}'"));
                 continue;
             }
 

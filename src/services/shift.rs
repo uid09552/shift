@@ -9,6 +9,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::errors::AppError;
+use crate::validation;
 use crate::repository::AppState;
 use crate::repository::domain::ShiftRepository;
 use crate::services::audit_log::{self, AuditActor};
@@ -70,16 +71,18 @@ impl ShiftService {
             .get("color")
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Validation("Missing 'color'".into()))?;
+        validation::max_chars("name", name, 100)?;
+        validation::max_chars("short_name", short_name, 10)?;
 
         // Validate hex color format
         if !color.starts_with('#') || color.len() != 7 || !color[1..].chars().all(|c| c.is_ascii_hexdigit()) {
             return Err(AppError::Validation("Invalid 'color' format, must be hex color e.g. #3B82F6".into()));
         }
 
-        let order = body
-            .get("order")
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0) as i32;
+        let order = match body.get("order").and_then(|v| v.as_i64()) {
+            Some(v) => validation::int32("order", v)?,
+            None => 0,
+        };
         let break_minutes = parse_break_minutes(body.get("break_minutes"))?.unwrap_or(0);
         let duty_type = parse_duty_type(body.get("duty_type"))?;
 
@@ -121,7 +124,13 @@ impl ShiftService {
         let name = body.get("name").and_then(|v| v.as_str()).map(|s| s.to_string());
         let short_name = body.get("short_name").and_then(|v| v.as_str()).map(|s| s.to_string());
         let color = body.get("color").and_then(|v| v.as_str()).map(|s| s.to_string());
-        let order = body.get("order").and_then(|v| v.as_i64()).map(|o| o as i32);
+        let order = body.get("order").and_then(|v| v.as_i64()).map(|o| validation::int32("order", o)).transpose()?;
+        if let Some(n) = &name {
+            validation::max_chars("name", n, 100)?;
+        }
+        if let Some(n) = &short_name {
+            validation::max_chars("short_name", n, 10)?;
+        }
         let break_minutes = parse_break_minutes(body.get("break_minutes"))?;
         let duty_type = parse_duty_type(body.get("duty_type"))?;
 
@@ -272,6 +281,11 @@ impl ShiftService {
 
             if name.is_empty() || short_name.is_empty() || color.is_empty() {
                 result.push_error(row_num, "Missing required 'name', 'short_name' or 'color'");
+                continue;
+            }
+
+            if validation::max_chars("name", name, 100).is_err() || validation::max_chars("short_name", short_name, 10).is_err() {
+                result.push_error(row_num, "'name' has at most 100 and 'short_name' at most 10 characters");
                 continue;
             }
 

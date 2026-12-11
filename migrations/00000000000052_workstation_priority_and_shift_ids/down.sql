@@ -1,0 +1,1 @@
+ALTER TABLE workstations DROP CONSTRAINT workstations_priority_check;

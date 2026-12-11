@@ -7,6 +7,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::errors::AppError;
+use crate::validation;
 use crate::repository::AppState;
 use crate::repository::domain::CapabilityRepository;
 use crate::services::audit_log::{self, AuditActor};
@@ -47,11 +48,18 @@ impl CapabilityService {
             .get("name")
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Validation("Missing 'name'".into()))?;
+        validation::max_chars("name", name, 100)?;
         // Ordinal skill level (see Capability) and optional skill_group used by the
         // optimizer's skill-downgrade objective. Defaults keep behaviour unchanged
         // for tenants that don't set these.
-        let level = body.get("level").and_then(|v| v.as_i64()).unwrap_or(1) as i16;
+        let level = match body.get("level").and_then(|v| v.as_i64()) {
+            Some(v) => validation::small_int("level", v, 1, 100)?,
+            None => 1,
+        };
         let skill_group = body.get("skill_group").and_then(|v| v.as_str());
+        if let Some(group) = skill_group {
+            validation::max_chars("skill_group", group, 255)?;
+        }
 
         let capability = state
             .capability_repo
@@ -88,6 +96,7 @@ impl CapabilityService {
             .get("name")
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Validation("Missing 'name'".into()))?;
+        validation::max_chars("name", name, 100)?;
 
         // Fall back to the existing level/skill_group when the request doesn't
         // include them, so a plain rename doesn't silently reset them.
@@ -97,16 +106,18 @@ impl CapabilityService {
             .await
             .map_err(|_| AppError::Internal)?
             .ok_or(AppError::NotFound)?;
-        let level = body
-            .get("level")
-            .and_then(|v| v.as_i64())
-            .map(|v| v as i16)
-            .unwrap_or(existing.level);
+        let level = match body.get("level").and_then(|v| v.as_i64()) {
+            Some(v) => validation::small_int("level", v, 1, 100)?,
+            None => existing.level,
+        };
         let skill_group_owned = body
             .get("skill_group")
             .and_then(|v| v.as_str())
             .map(|s| s.to_string())
             .or(existing.skill_group);
+        if let Some(group) = skill_group_owned.as_deref() {
+            validation::max_chars("skill_group", group, 255)?;
+        }
 
         let capability = state
             .capability_repo
@@ -166,6 +177,10 @@ impl CapabilityService {
                 continue;
             }
 
+            if validation::max_chars("name", name, 100).is_err() {
+                result.push_error(row_num, "'name' has at most 100 characters");
+                continue;
+            }
             match state.capability_repo.create_capability(&tenant.0, name, 1, None).await {
                 Ok(_) => result.created += 1,
                 Err(AppError::Duplicate) => {

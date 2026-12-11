@@ -605,7 +605,9 @@ fn sanitize_query(query: &str) -> String {
         .trim()
         .replace('\n', " ");
     if statement.len() > 1024 {
-        format!("{}…", &statement[..1024])
+        // Cut on a character boundary: a literal in the statement may hold umlauts.
+        let cut = (0..=1024).rev().find(|i| statement.is_char_boundary(*i)).unwrap_or(0);
+        format!("{}…", &statement[..cut])
     } else {
         statement
     }
@@ -645,6 +647,15 @@ fn word_after<'a>(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_long_statement_is_cut_on_a_character_boundary() {
+        // 1023 ASCII bytes, then a two-byte letter straddling the 1024 limit.
+        let statement = format!("{}ä{}", "a".repeat(1023), "b".repeat(10));
+        let cut = super::sanitize_query(&statement);
+        assert!(cut.ends_with('…'));
+        assert!(cut.len() <= 1024 + '…'.len_utf8());
+    }
+
     use super::*;
 
     #[test]

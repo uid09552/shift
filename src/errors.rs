@@ -48,6 +48,9 @@ impl From<diesel::result::Error> for AppError {
     fn from(e: diesel::result::Error) -> Self {
         match e {
             diesel::result::Error::DatabaseError(diesel::result::DatabaseErrorKind::UniqueViolation, _) => AppError::Duplicate,
+            diesel::result::Error::DatabaseError(diesel::result::DatabaseErrorKind::ForeignKeyViolation, _) => {
+                AppError::Validation("A referenced item does not exist".into())
+            }
             diesel::result::Error::NotFound => AppError::NotFound,
             _ => AppError::DbError,
         }

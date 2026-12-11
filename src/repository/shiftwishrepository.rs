@@ -44,7 +44,7 @@ impl ShiftWishRepository for DieselShiftWishRepository {
                 .map(to_domain)
                 .map_err(|e| match e {
                     DieselError::DatabaseError(DatabaseErrorKind::UniqueViolation, _) => AppError::Duplicate,
-                    _ => AppError::DbError,
+                    e => AppError::from(e),
                 })
         })
         .await.map_err(|_| AppError::Internal)?

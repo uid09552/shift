@@ -354,7 +354,7 @@ impl EmployeeRepository for DieselEmployeeRepository {
             diesel::insert_into(employee_capabilities::table)
                 .values(&new_employee_capability)
                 .execute(&mut conn)
-                .map_err(|_| AppError::DbError)?;
+                .map_err(AppError::from)?;
             Ok(())
         })
         .await.map_err(|_| AppError::Internal)?
@@ -492,7 +492,7 @@ impl EmployeeRepository for DieselEmployeeRepository {
             diesel::insert_into(employee_available_shifts::table)
                 .values(&new_entry)
                 .execute(&mut conn)
-                .map_err(|_| AppError::DbError)?;
+                .map_err(AppError::from)?;
             Ok(())
         })
         .await.map_err(|_| AppError::Internal)?

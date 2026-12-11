@@ -235,6 +235,14 @@ impl ShiftRepository for DieselShiftRepository {
                     return Ok(());
                 };
                 rostertracking::release_roster_entries(conn, RosterReference::Shift, id, &name)?;
+                // No foreign key backs `workstations.active_shift_ids`: drop the id by hand.
+                diesel::sql_query(
+                    "UPDATE workstations SET active_shift_ids = array_remove(active_shift_ids, $1) \
+                     WHERE tenant_id = $2 AND $1 = ANY(active_shift_ids)",
+                )
+                .bind::<diesel::sql_types::Uuid, _>(id)
+                .bind::<diesel::sql_types::Varchar, _>(&tenant_id)
+                .execute(conn)?;
                 diesel::delete(
                     shift_weekday_times::table
                         .filter(shift_weekday_times::shift_id.eq(id))

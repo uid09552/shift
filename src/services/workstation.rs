@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::errors::AppError;
+use crate::validation;
 use crate::repository::AppState;
 use crate::repository::domain::{CapabilityRepository, ShiftRepository, WorkstationRepository};
 use crate::services::audit_log::{self, AuditActor};
@@ -32,6 +33,35 @@ pub const IMPORT_FIELDS: &[ImportField] = &[
     ImportField { key: "active_shifts", required: false, aliases: &["shifts", "schichten"] },
     ImportField { key: "required_capabilities", required: false, aliases: &["capabilities", "faehigkeiten", "qualifikationen"] },
 ];
+
+/// The most people a ward can ask for per shift (and `i16` has room to spare).
+const MAX_STAFF: i16 = 1000;
+
+/// `active_shift_ids` from a request: an array of UUID strings that all name
+/// shifts of this tenant. Nothing is dropped silently.
+async fn checked_shift_ids(state: &AppState, tenant: &str, value: &Value) -> Result<Vec<Uuid>, AppError> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| AppError::Validation("Invalid 'active_shift_ids': expected array".into()))?;
+    let mut ids = Vec::with_capacity(items.len());
+    for item in items {
+        let id = item
+            .as_str()
+            .and_then(|s| s.parse::<Uuid>().ok())
+            .ok_or_else(|| AppError::Validation(format!("Invalid 'active_shift_ids' entry: {item}")))?;
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    if !ids.is_empty() {
+        let known: std::collections::HashSet<Uuid> =
+            state.shift_repo.list_shifts(tenant).await?.into_iter().map(|s| s.id).collect();
+        if let Some(missing) = ids.iter().find(|id| !known.contains(id)) {
+            return Err(AppError::Validation(format!("No such shift: {missing}")));
+        }
+    }
+    Ok(ids)
+}
 
 pub struct WorkstationService;
 
@@ -59,39 +89,34 @@ impl WorkstationService {
             .get("name")
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Validation("Missing 'name'".into()))?;
+        validation::max_chars("name", name, 255)?;
 
         let available = body
             .get("available")
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
 
-        let active_shift_ids = body
-            .get("active_shift_ids")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().and_then(|s| s.parse::<Uuid>().ok()))
-                    .collect::<Vec<Uuid>>()
-            })
-            .unwrap_or_default();
+        let active_shift_ids = match body.get("active_shift_ids") {
+            Some(v) if !v.is_null() => checked_shift_ids(&state, &tenant.0, v).await?,
+            _ => Vec::new(),
+        };
 
         let priority = body
             .get("priority")
             .and_then(|v| v.as_str())
             .unwrap_or("medium");
+        validation::priority(priority)?;
 
-        let min_employees = body
-            .get("min_employees")
-            .and_then(|v| v.as_i64())
-            .unwrap_or(1) as i16;
-        if min_employees < 0 {
-            return Err(AppError::Validation("min_employees must be >= 0".into()));
-        }
+        let min_employees = match body.get("min_employees").and_then(|v| v.as_i64()) {
+            Some(v) => validation::small_int("min_employees", v, 0, MAX_STAFF)?,
+            None => 1,
+        };
 
         let max_employees = body
             .get("max_employees")
             .and_then(|v| if v.is_null() { None } else { v.as_i64() })
-            .map(|v| v as i16);
+            .map(|v| validation::small_int("max_employees", v, 0, MAX_STAFF))
+            .transpose()?;
         if let Some(max) = max_employees {
             if max < min_employees {
                 return Err(AppError::Validation(
@@ -132,6 +157,26 @@ impl WorkstationService {
         State(state): State<AppState>,
         Json(body): Json<Value>,
     ) -> Result<Json<Value>, AppError> {
+        // Check everything first: the updates below are separate writes, so a
+        // bad value must not be found halfway through.
+        if let Some(name) = body.get("name").and_then(|v| v.as_str()) {
+            validation::max_chars("name", name, 255)?;
+        }
+        if let Some(priority) = body.get("priority").and_then(|v| v.as_str()) {
+            validation::priority(priority)?;
+        }
+        let checked_ids = match body.get("active_shift_ids") {
+            Some(v) if !v.is_null() => Some(checked_shift_ids(&state, &tenant.0, v).await?),
+            Some(_) => Some(Vec::new()),
+            None => None,
+        };
+        let min_in = body.get("min_employees").and_then(|v| v.as_i64())
+            .map(|v| validation::small_int("min_employees", v, 0, MAX_STAFF)).transpose()?;
+        let max_in = match body.get("max_employees") {
+            Some(v) if !v.is_null() => v.as_i64().map(|v| validation::small_int("max_employees", v, 0, MAX_STAFF)).transpose()?,
+            _ => None,
+        };
+
         // Update availability if provided
         if let Some(available) = body.get("available").and_then(|v| v.as_bool()) {
             state
@@ -142,17 +187,7 @@ impl WorkstationService {
         }
 
         // Update active shifts if provided
-        if let Some(active_shift_ids_val) = body.get("active_shift_ids") {
-            let active_shift_ids = if active_shift_ids_val.is_null() {
-                vec![]
-            } else {
-                active_shift_ids_val
-                    .as_array()
-                    .ok_or_else(|| AppError::Validation("Invalid 'active_shift_ids': expected array".into()))?
-                    .iter()
-                    .filter_map(|v| v.as_str().and_then(|s| s.parse::<Uuid>().ok()))
-                    .collect::<Vec<Uuid>>()
-            };
+        if let Some(active_shift_ids) = checked_ids {
             state
                 .workstation_repo
                 .set_workstation_active_shifts(&tenant.0, workstation_id, active_shift_ids)
@@ -178,17 +213,10 @@ impl WorkstationService {
                 .map_err(|_| AppError::Internal)?
                 .ok_or(AppError::NotFound)?;
 
-            let min_employees = body
-                .get("min_employees")
-                .and_then(|v| v.as_i64())
-                .map(|v| v as i16)
-                .unwrap_or(current.min_employees);
-            if min_employees < 0 {
-                return Err(AppError::Validation("min_employees must be >= 0".into()));
-            }
+            let min_employees = min_in.unwrap_or(current.min_employees);
 
             let max_employees = if let Some(v) = body.get("max_employees") {
-                if v.is_null() { None } else { v.as_i64().map(|v| v as i16) }
+                if v.is_null() { None } else { max_in }
             } else {
                 current.max_employees
             };
@@ -272,17 +300,8 @@ impl WorkstationService {
             .map_err(|_| AppError::Internal)?;
 
         // Also update active_shift_ids if provided
-        if let Some(active_shift_ids_val) = body.get("active_shift_ids") {
-            let active_shift_ids = if active_shift_ids_val.is_null() {
-                vec![]
-            } else {
-                active_shift_ids_val
-                    .as_array()
-                    .ok_or_else(|| AppError::Validation("Invalid 'active_shift_ids': expected array".into()))?
-                    .iter()
-                    .filter_map(|v| v.as_str().and_then(|s| s.parse::<Uuid>().ok()))
-                    .collect::<Vec<Uuid>>()
-            };
+        if let Some(v) = body.get("active_shift_ids") {
+            let active_shift_ids = if v.is_null() { Vec::new() } else { checked_shift_ids(&state, &tenant.0, v).await? };
             state
                 .workstation_repo
                 .set_workstation_active_shifts(&tenant.0, workstation_id, active_shift_ids)
@@ -405,12 +424,20 @@ impl WorkstationService {
             }
 
             let priority = if priority_str.is_empty() { "medium" } else { priority_str };
+            if validation::max_chars("name", name, 255).is_err() {
+                result.push_error(row_num, "'name' has at most 255 characters");
+                continue;
+            }
+            if validation::priority(priority).is_err() {
+                result.push_error(row_num, format!("Invalid 'priority' value: '{priority}' (low, medium or high)"));
+                continue;
+            }
 
             let min_employees: i16 = if min_employees_str.is_empty() {
                 1
             } else {
                 match min_employees_str.parse() {
-                    Ok(v) if v >= 0 => v,
+                    Ok(v) if (0..=MAX_STAFF).contains(&v) => v,
                     _ => {
                         result.push_error(row_num, format!("Invalid 'min_employees' value: '{min_employees_str}'"));
                         continue;
@@ -422,7 +449,7 @@ impl WorkstationService {
                 None
             } else {
                 match max_employees_str.parse() {
-                    Ok(v) if v >= min_employees => Some(v),
+                    Ok(v) if v >= min_employees && v <= MAX_STAFF => Some(v),
                     _ => {
                         result.push_error(row_num, format!("Invalid 'max_employees' value: '{max_employees_str}'"));
                         continue;
