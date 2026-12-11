@@ -462,6 +462,14 @@ backend/
   (viewers move and copy); an absence other than a day off is never overwritten.
   A range edit is one write batch and one undo entry (`ScheduleEditor.setMany`)
 
+### Findings in place on the Proposal tab
+- After a check, the employee view flags every employee-day a finding is about
+  (`findings[].cells`, from `validation.py`). Hovering or focusing the cell lists
+  the findings (law and statute, never a protected-group reason); the options come
+  from `POST /agent/plan/cell-fixes` (`repair.cell_fixes`: move to a colleague who
+  may take it, move elsewhere, leave empty) and are applied as one undoable edit
+  (`ProposalTabComponent.editMany`), after which the check runs again
+
 ### Changes against the published roster
 - The scheduler's Proposal tab shows, for a period touching a published or locked
   month, a bar — people affected · employee-days changed · inside the freeze window —

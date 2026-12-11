@@ -205,6 +205,22 @@ uv run shift-agent validate <result-id> --json     # the raw report
 uv run shift-agent validate <result-id> --no-explain
 ```
 
+## Flagged cells: findings and fixes in place
+
+Every finding about an employee-day carries `cells` — each `{employee_id, date}`
+it is broken on, not only the few named in `examples` (at most 500 per finding;
+rules about a slot or a whole period have none). The Scheduler's Proposal tab
+(employee view) flags those cells after a check and shows the findings, with the
+law's statute, on hover or focus.
+
+`POST /api/v1/plan/cell-fixes` — `{result_id, employee_id, date}` — answers what
+could be done about one such cell, read-only: `move` (a colleague who may legally
+take the same shift and station, fewest hours first), `relocate` (the same person
+elsewhere) and `leave_empty` (`leaves_short` says the post then drops below its
+minimum). Each option carries `edits` the page applies as ordinary, undoable
+proposal edits. The options come from the repair's rules (`repair.cell_fixes`);
+why a colleague may not take the slot is never returned.
+
 ## Plan repair
 
 `POST /api/v1/plan/fix` answers the planner's next question: *then put it

@@ -7,7 +7,11 @@ import {
   CalendarTableCellContextMenuEvent,
   CalendarTableCellData,
   CalendarTableComponent,
+  CalendarTableFixEvent,
+  CalendarTableIssuesEvent,
   CalendarTableRow,
+  CellFixOption,
+  CellFixState,
   CalendarTableRowContextMenuEvent,
 } from '../../../../shared/components/ui/calendar-table/calendar-table.component';
 import { ContextMenuItem, ContextMenuService } from '../../../../shared/components/ui/context-menu/context-menu.service';
@@ -17,6 +21,7 @@ import { SkeletonComponent } from '../../../../shared/components/ui/skeleton/ske
 import { EmptyStateComponent } from '../../../../shared/components/ui/empty-state/empty-state.component';
 import { GlobalSearchService } from '../../../../shared/services/global-search.service';
 import { UndoService } from '../../../../shared/services/undo.service';
+import { CellFix, PlanValidationService, ValidationFinding } from '../../../../shared/services/plan-validation.service';
 import { TranslatePipe } from '../../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../../shared/i18n/translation.service';
 import {
@@ -80,6 +85,11 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly undo = inject(UndoService);
   private readonly translations = inject(TranslationService);
+  private readonly validation = inject(PlanValidationService);
+
+  /** Options for flagged cells (`employeeId|date`), loaded when a cell's explanation opens. */
+  cellFixes = new Map<string, CellFixState>();
+  private cellFixRaw = new Map<string, CellFix[]>();
 
   viewMode: 'workstation' | 'employee' = 'workstation';
   weekStart = monday(new Date());
@@ -96,6 +106,7 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
   private gridsVersion = -1;
   private gridsChangesVersion = -1;
   private gridsShowChanges = true;
+  private gridsReport: unknown = null;
 
   ngOnInit(): void {
     this.computeDays();
@@ -117,10 +128,13 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
       !this.grids ||
       this.gridsVersion !== this.store.resultVersion ||
       this.gridsChangesVersion !== this.changes.version ||
-      this.gridsShowChanges !== this.changes.show
+      this.gridsShowChanges !== this.changes.show ||
+      this.gridsReport !== this.currentReport()
     ) {
       this.grids = buildProposalGrids(this.store.selectedResult);
       if (this.changes.show) this.markChanges(this.grids);
+      this.markIssues(this.grids);
+      this.gridsReport = this.currentReport();
       this.gridsVersion = this.store.resultVersion;
       this.gridsChangesVersion = this.changes.version;
       this.gridsShowChanges = this.changes.show;
@@ -130,6 +144,96 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
 
   get changes() {
     return this.store.proposalChanges;
+  }
+
+  private currentReport() {
+    const id = this.store.selectedResult?.id;
+    return id ? this.store.check.reportFor(id) : null;
+  }
+
+  /**
+   * Flags the cells the check found something on, so each explains itself in
+   * place. Employee view only: its cells are one person's day, which is what a
+   * finding is about.
+   */
+  private markIssues(grids: ProposalGrids): void {
+    const id = this.store.selectedResult?.id;
+    if (!id) return;
+    for (const [key, findings] of this.store.check.cellFindings(id)) {
+      const [employeeId, date] = key.split('|');
+      const cell = grids.employee.cellMap.get(employeeId)?.get(date);
+      if (!cell) continue;
+      cell.issues = findings.map((f: ValidationFinding) => ({
+        severity: f.severity,
+        title: f.title,
+        detail: f.detail,
+        statute: f.statute,
+      }));
+    }
+  }
+
+  // ── Fixes for a flagged cell ──────────────────────────────────────
+
+  /** A flagged cell's explanation opened: ask which fixes the rules allow. */
+  onIssuesOpen(event: CalendarTableIssuesEvent): void {
+    const resultId = this.store.selectedResult?.id;
+    if (!resultId || this.viewMode !== 'employee') return;
+    const date = isoDate(event.day.date);
+    const key = `${event.row.id}|${date}`;
+    if (this.cellFixes.has(key)) return;
+    this.setFixState(key, 'loading');
+    this.validation.cellFixes(resultId, event.row.id, date).subscribe({
+      next: ({ fixes }) => {
+        this.cellFixRaw.set(key, fixes);
+        this.setFixState(key, fixes.map((fix, i) => this.optionFor(fix, i)));
+      },
+      error: () => this.setFixState(key, 'failed'),
+    });
+  }
+
+  private setFixState(key: string, state: CellFixState): void {
+    this.cellFixes = new Map(this.cellFixes).set(key, state);
+  }
+
+  private optionFor(fix: CellFix, index: number): CellFixOption {
+    const t = (key: string, params?: Record<string, string | number>) => this.translations.t(key, params);
+    const name = fix.employee_name;
+    switch (fix.kind) {
+      case 'move':
+        return { id: String(index), label: t('scheduler.cellIssues.move', { name }), hint: fix.description ?? undefined };
+      case 'relocate':
+        return { id: String(index), label: t('scheduler.cellIssues.relocate', { name }), hint: fix.description ?? undefined };
+      default:
+        return {
+          id: String(index),
+          label: t('scheduler.cellIssues.leaveEmpty'),
+          hint: fix.leaves_short ? t('scheduler.cellIssues.leavesShort') : undefined,
+        };
+    }
+  }
+
+  /** One of a flagged cell's options was chosen: its edits go through the ordinary, undoable edit path. */
+  onFixChosen(event: CalendarTableFixEvent): void {
+    const key = `${event.row.id}|${isoDate(event.day.date)}`;
+    const fix = this.cellFixRaw.get(key)?.[Number(event.optionId)];
+    const result = this.store.selectedResult;
+    if (!fix || !result) return;
+    const nameOf = (id: string) => this.store.employees.find((e) => e.id === id)?.name ?? id;
+    const edits = fix.edits.map((e) => ({
+      employee: { id: e.employee_id, name: nameOf(e.employee_id) },
+      date: e.date,
+      change: { status: e.status, shiftId: e.shift_id, workstationId: e.workstation_id } as AssignmentChange,
+    }));
+    this.editMany(edits, 'undo.proposal.fixed', { employee: event.row.name });
+  }
+
+  /** The options and flags describe the plan as it was: drop them and check again. */
+  private recheck(): void {
+    this.cellFixes = new Map();
+    this.cellFixRaw.clear();
+    const id = this.store.selectedResult?.id;
+    // Only where the planner has run the check: that is what the flags come from.
+    if (id && this.store.check.reportFor(id)) this.store.check.verify(id);
   }
 
   /** Marks what the proposal changes in the published roster on the employee grid: the new entry, with the old one ghosted. */
@@ -418,7 +522,8 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
       : { status: 'unassigned', shiftId: null, workstationId: null };
     this.apply(employee, date, change);
     this.store.saveSelectedResult().then(
-      () =>
+      () => {
+        this.recheck();
         this.undo.push({
           label: this.translations.t(labelKey, { employee: employee.name }),
           scope: SCHEDULER_UNDO_SCOPE,
@@ -426,9 +531,43 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
             // Only the proposal it was made on: another one may be on screen by now.
             if (this.store.selectedResult?.id !== result.id) return Promise.reject(new Error('another proposal'));
             this.apply(employee, date, previous);
-            return this.store.saveSelectedResult();
+            return this.store.saveSelectedResult().then(() => this.recheck());
           },
-        }),
+        });
+      },
+      () => {}, // the page already says the edit was not saved
+    );
+  }
+
+  /** Several employee-days as one edit: stored once, one undo entry. */
+  private editMany(
+    edits: { employee: { id: string; name: string }; date: string; change: AssignmentChange }[],
+    labelKey: string,
+    params: Record<string, string>,
+  ): void {
+    const result = this.store.selectedResult;
+    if (!result) return;
+    const previous = edits.map((e) => {
+      const before = findDailyPlanEntry(result, e.employee.id, e.date);
+      const was: AssignmentChange = before
+        ? { status: before.status as AssignmentStatus, shiftId: before.shift_id ?? null, workstationId: before.workstation_id ?? null }
+        : { status: 'unassigned', shiftId: null, workstationId: null };
+      return { ...e, change: was };
+    });
+    for (const e of edits) this.apply(e.employee, e.date, e.change);
+    this.store.saveSelectedResult().then(
+      () => {
+        this.recheck();
+        this.undo.push({
+          label: this.translations.t(labelKey, params),
+          scope: SCHEDULER_UNDO_SCOPE,
+          undo: () => {
+            if (this.store.selectedResult?.id !== result.id) return Promise.reject(new Error('another proposal'));
+            for (const e of previous) this.apply(e.employee, e.date, e.change);
+            return this.store.saveSelectedResult().then(() => this.recheck());
+          },
+        });
+      },
       () => {}, // the page already says the edit was not saved
     );
   }

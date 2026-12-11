@@ -59,6 +59,7 @@ import asyncio
 import json
 import logging
 import time
+from datetime import date as _date
 from functools import wraps
 from typing import Any, Callable
 
@@ -454,6 +455,54 @@ def create_app(knowledge_path: str | None = None) -> Flask:
             report["after"]["error_count"],
         )
         return jsonify(report)
+
+    # ---- One flagged cell: what is wrong, and what could be done (auth-protected) ----
+    @app.route("/api/v1/plan/cell-fixes", methods=["POST"])
+    @require_auth
+    def plan_cell_fixes():
+        """Options for one flagged employee-day of a proposed plan.
+
+        Body: { "result_id": str, "employee_id": str, "date": "YYYY-MM-DD" }
+        Response: { "fixes": [...] } — see ``repair.cell_fixes``. Read-only:
+        the page applies a chosen option as ordinary edits to the proposal,
+        which is what makes it undoable. The options are derived from the
+        rules, not written by the model.
+        """
+        if not request.is_json:
+            return jsonify({"error": "Content-Type must be application/json"}), 415
+
+        data = request.get_json(silent=True) or {}
+        result_id = data.get("result_id")
+        employee_id = data.get("employee_id")
+        day_text = data.get("date")
+        if not all(isinstance(v, str) and v for v in (result_id, employee_id, day_text)):
+            return jsonify({"error": "Missing 'result_id', 'employee_id' or 'date' (strings)"}), 400
+        try:
+            day = _date.fromisoformat(day_text)
+        except ValueError:
+            return jsonify({"error": "'date' must be YYYY-MM-DD"}), 400
+
+        reset_token = set_forwarded_token(_request_token())
+        try:
+            with telemetry.span("agent.plan_cell_fixes", **{"agent.result_id": result_id}):
+                try:
+                    graph = _get_or_create_graph()
+                except Exception:
+                    logger.exception("Graph build / MCP connection failed")
+                    return jsonify({"error": "Agent backend unavailable"}), 503
+                try:
+                    rules, result, capability_names = validation.collect(
+                        graph.mcp_client.call_sync, result_id
+                    )
+                    fixes = repair.cell_fixes(rules, result, employee_id, day, capability_names)
+                except validation.ValidationError as exc:
+                    return jsonify({"error": str(exc)}), 404
+                except Exception:
+                    logger.exception("Could not suggest fixes for plan %s", result_id)
+                    return jsonify({"error": "Fixes could not be worked out."}), 502
+        finally:
+            reset_forwarded_token(reset_token)
+        return jsonify({"result_id": result_id, "employee_id": employee_id, "date": day_text, "fixes": fixes})
 
     # ---- Short-notice replacement (auth-protected) ----
     @app.route("/api/v1/roster/replacements", methods=["POST"])
