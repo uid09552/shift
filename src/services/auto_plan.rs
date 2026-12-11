@@ -108,14 +108,34 @@ const ACTOR: &str = "auto-planner";
 const STALE_AFTER_HOURS: i64 = 3;
 
 /// Checks every tenant's schedule once a minute.
+///
+/// Each tick runs as a task of its own, so a panic in one (a bad row, a bug) is
+/// logged and the next minute's tick still happens: the monitor never dies
+/// quietly. A tick that overruns its minute delays the next one, never doubles it.
 pub fn spawn(state: AppState) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(60));
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             tick.tick().await;
-            run_once(&state, Local::now().naive_local()).await;
+            let state = state.clone();
+            guarded_tick(async move { run_once(&state, Local::now().naive_local()).await }).await;
         }
     });
+}
+
+/// Runs one tick isolated from the loop. False if it panicked or was cancelled.
+pub async fn guarded_tick<F>(tick: F) -> bool
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    match tokio::spawn(tick).await {
+        Ok(()) => true,
+        Err(e) => {
+            eprintln!("Auto plan: a tick failed ({e}); the next one runs on schedule");
+            false
+        }
+    }
 }
 
 /// One tick: fail runs that never got an answer, then start every run that is due.
