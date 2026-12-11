@@ -474,3 +474,100 @@ async fn a_manual_run_never_touches_the_automatic_outcome_or_the_roster() {
 
     cleanup(&app);
 }
+
+// ── restarts and crashes ────────────────────────────────────────────────────
+
+/// A server restart: the in-memory state is gone, a new one is built over the
+/// same database. The claim lives in the database, so the day is not run twice.
+#[tokio::test]
+async fn a_restart_on_the_run_day_does_not_start_the_run_again() {
+    let app = app!();
+    schedule_today(&app);
+    let now = Local::now().naive_local();
+
+    shift::services::auto_plan::run_once(&state(&app), now).await;
+    assert_eq!(audited(&app, "planner.auto_result"), 1);
+
+    // "restart": a fresh AppState ticks on the same day, a minute and an hour on
+    for later in [now, now + chrono::Duration::minutes(1), now + chrono::Duration::minutes(60)] {
+        if later.date() == now.date() {
+            shift::services::auto_plan::run_once(&state(&app), later).await;
+        }
+    }
+    assert_eq!(audited(&app, "planner.auto_result"), 1, "the claim survived the restart");
+
+    cleanup(&app);
+}
+
+/// The process dies right after the claim, before the run is started: the day
+/// stays claimed (never run twice), the settings page shows "running", the sweep
+/// fails it after three hours, and the next run day is claimable again.
+#[tokio::test]
+async fn a_crash_after_the_claim_is_swept_and_the_next_run_day_still_runs() {
+    let app = app!();
+    let st = state(&app);
+    schedule_today(&app);
+    let (today, now) = (Local::now().date_naive(), Local::now().naive_local());
+
+    // the claim, then "crash": start_run never happens
+    assert!(st.planner_settings_repo.claim_auto_plan_run(&app.tenant, today, now).await.unwrap());
+
+    // a restarted instance a minute later: nothing starts, nothing is swept yet
+    shift::services::auto_plan::run_once(&state(&app), now + chrono::Duration::minutes(1)).await;
+    assert_eq!(outcome(&st, &app).await.0.as_deref(), Some("running"));
+    assert_eq!(audited(&app, "planner.auto_result"), 0);
+
+    // three hours on, the tick fails it, once, and says why
+    let later = now + chrono::Duration::hours(3) + chrono::Duration::minutes(1);
+    shift::services::auto_plan::run_once(&state(&app), later).await;
+    let (status, note) = outcome(&st, &app).await;
+    assert_eq!(status.as_deref(), Some("failed"));
+    assert_eq!(note.as_deref(), Some("The planner did not answer in time"));
+    assert_eq!(audited(&app, "planner.auto_result"), 1);
+    shift::services::auto_plan::run_once(&state(&app), later + chrono::Duration::minutes(1)).await;
+    assert_eq!(audited(&app, "planner.auto_result"), 1, "a failed run is reported once");
+
+    // the next run day is not blocked by the lost one
+    let tomorrow = today + chrono::Duration::days(1);
+    assert!(st.planner_settings_repo.claim_auto_plan_run(&app.tenant, tomorrow, now).await.unwrap());
+
+    cleanup(&app);
+}
+
+/// Several instances restarting at once: still exactly one run.
+#[tokio::test]
+async fn instances_ticking_together_after_a_restart_start_one_run() {
+    let app = app!();
+    schedule_today(&app);
+    let now = Local::now().naive_local();
+    let mut tasks = Vec::new();
+    for _ in 0..6 {
+        let st = state(&app);
+        tasks.push(tokio::spawn(async move { shift::services::auto_plan::run_once(&st, now).await }));
+    }
+    for t in tasks {
+        t.await.unwrap();
+    }
+    assert_eq!(audited(&app, "planner.auto_result"), 1);
+
+    cleanup(&app);
+}
+
+/// A panicking tick is contained, and the monitor goes on with the next.
+#[tokio::test]
+async fn a_panicking_tick_does_not_stop_the_monitor() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let ran = Arc::new(AtomicUsize::new(0));
+    for i in 0..3 {
+        let ran = Arc::clone(&ran);
+        let ok = shift::services::auto_plan::guarded_tick(async move {
+            ran.fetch_add(1, Ordering::SeqCst);
+            if i == 1 {
+                panic!("a bad row");
+            }
+        })
+        .await;
+        assert_eq!(ok, i != 1);
+    }
+    assert_eq!(ran.load(Ordering::SeqCst), 3, "the tick after the panic still ran");
+}

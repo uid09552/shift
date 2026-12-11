@@ -270,6 +270,7 @@ backend/
   Otherwise it stays a proposal and the settings page says why. It writes through
   `apply_automated_plan` (replaces only `automated` entries, never a person's),
   never publishes and never notifies. Audit actor `auto-planner`
+- Restart- and crash-safe: the claim is in the database, so a restart on the run day starts nothing again (several instances at once: one wins). A crash between claim and start leaves `running`; the tick fails it after 3 h (`fail_stale_auto_plan_runs`) and the next run day is unaffected. Each tick runs through `guarded_tick`, so a panic in one is logged and the next minute still ticks
 - A plan result is stored for the tenant of its task (`find_planning_task`), not
   the server's default tenant
 
