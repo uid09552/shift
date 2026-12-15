@@ -3,4 +3,4 @@
 robotframework==7.5.1
 robotframework-browser==21.1.0
 # Robot reads config/config.yaml as a variable file, which needs PyYAML.
-PyYAML==6.0.4
+PyYAML==6.0.5
