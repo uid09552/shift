@@ -6,7 +6,7 @@
 //!
 //! Times are the server's local time, as the roster rules use (`roster_guard::today`).
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::{Duration, Local, Months, NaiveDate, NaiveDateTime, Utc};
 use uuid::Uuid;
@@ -78,11 +78,13 @@ pub enum Window {
     AlreadyPlanned { until: NaiveDate },
 }
 
-/// The range a run on `run_day` plans: from the day after the last planned day
-/// (never before the day after the run day) to the day the range lies after the
-/// run day, calendar months clamped to the month's end. A start beyond that end
-/// means the roster already reaches far enough.
-pub fn plan_window(run_day: NaiveDate, range_unit: &str, range_count: i16, last_planned: Option<NaiveDate>) -> Window {
+/// The range a run on `run_day` plans: from the first day after the run day that
+/// nobody is planned on (so a gap before a far-ahead entry is filled, and days
+/// already planned are left alone) to the day the range lies after the run day,
+/// calendar months clamped to the month's end. The range stops before the next
+/// planned day, so an earlier plan is never replanned. No such day means the
+/// roster already reaches far enough.
+pub fn plan_window(run_day: NaiveDate, range_unit: &str, range_count: i16, planned: &BTreeSet<NaiveDate>) -> Window {
     let count = i64::from(range_count.max(1));
     let end = match range_unit {
         "months" => run_day
@@ -91,12 +93,18 @@ pub fn plan_window(run_day: NaiveDate, range_unit: &str, range_count: i16, last_
         _ => run_day + Duration::days(7 * count),
     };
     let earliest = run_day + Duration::days(1);
-    let start = last_planned.map_or(earliest, |last| (last + Duration::days(1)).max(earliest));
-    if start > end {
-        Window::AlreadyPlanned { until: last_planned.unwrap_or(end) }
-    } else {
-        Window::Plan { start, end }
+    let mut start = earliest;
+    while start <= end && planned.contains(&start) {
+        start += Duration::days(1);
     }
+    if start > end {
+        return Window::AlreadyPlanned { until: end };
+    }
+    let end = planned
+        .range(start..=end)
+        .next()
+        .map_or(end, |next| *next - Duration::days(1));
+    Window::Plan { start, end }
 }
 
 // ── The job ─────────────────────────────────────────────────────────────────
@@ -185,11 +193,12 @@ async fn audit_result(state: &AppState, tenant: &str, outcome: &str, note: Optio
 /// Starts the run of a claimed run day: work out the range, ask the planner.
 /// Every way out ends in a recorded outcome; the answer comes to `on_result`.
 pub async fn start_run(state: &AppState, tenant: &str, settings: &PlannerSettingsDomain, run_day: NaiveDate) {
-    let last = match state.confirmed_shift_plan_repo.last_planned_day(tenant).await {
-        Ok(last) => last,
+    let look_ahead = run_day + Duration::days(32 * i64::from(settings.auto_plan_range_count.max(1)) + 7);
+    let planned: BTreeSet<NaiveDate> = match state.confirmed_shift_plan_repo.planned_days(tenant, run_day + Duration::days(1), look_ahead).await {
+        Ok(days) => days.into_iter().collect(),
         Err(e) => return finish(state, tenant, "failed", Some(format!("The roster could not be read: {e}")), None).await,
     };
-    let (start, end) = match plan_window(run_day, &settings.auto_plan_range_unit, settings.auto_plan_range_count, last) {
+    let (start, end) = match plan_window(run_day, &settings.auto_plan_range_unit, settings.auto_plan_range_count, &planned) {
         Window::AlreadyPlanned { until } => {
             return finish(state, tenant, "skipped", Some(format!("Already planned until {until}")), None).await;
         }
@@ -525,47 +534,73 @@ mod tests {
 
     // ── the range ───────────────────────────────────────────────────────────
 
+    fn days(list: &[&str]) -> BTreeSet<NaiveDate> {
+        list.iter().map(|d| day(d)).collect()
+    }
+    fn through(from: &str, to: &str) -> BTreeSet<NaiveDate> {
+        let mut out = BTreeSet::new();
+        let mut d = day(from);
+        while d <= day(to) {
+            out.insert(d);
+            d += Duration::days(1);
+        }
+        out
+    }
+
     #[test]
-    fn the_range_starts_after_the_last_planned_day() {
-        let w = plan_window(day("2026-10-05"), "weeks", 4, Some(day("2026-10-18")));
+    fn the_range_starts_after_the_planned_days() {
+        let w = plan_window(day("2026-10-05"), "weeks", 4, &through("2026-10-06", "2026-10-18"));
         assert_eq!(w, Window::Plan { start: day("2026-10-19"), end: day("2026-11-02") });
     }
 
     #[test]
     fn an_empty_roster_is_planned_from_the_day_after_the_run_day() {
-        let w = plan_window(day("2026-10-05"), "weeks", 4, None);
+        let w = plan_window(day("2026-10-05"), "weeks", 4, &BTreeSet::new());
         assert_eq!(w, Window::Plan { start: day("2026-10-06"), end: day("2026-11-02") });
     }
 
     #[test]
-    fn a_roster_that_ends_in_the_past_is_planned_from_tomorrow_not_from_the_gap() {
-        let w = plan_window(day("2026-10-05"), "weeks", 2, Some(day("2026-09-01")));
+    fn a_roster_that_ended_in_the_past_is_planned_from_tomorrow() {
+        let w = plan_window(day("2026-10-05"), "weeks", 2, &BTreeSet::new());
         assert_eq!(w, Window::Plan { start: day("2026-10-06"), end: day("2026-10-19") });
     }
 
     #[test]
+    fn a_far_ahead_entry_does_not_hide_the_gap_before_it() {
+        // one planned day on 2026-10-30: the gap from tomorrow is planned, up to the day before it
+        let w = plan_window(day("2026-10-05"), "weeks", 4, &days(&["2026-10-30"]));
+        assert_eq!(w, Window::Plan { start: day("2026-10-06"), end: day("2026-10-29") });
+    }
+
+    #[test]
+    fn a_gap_in_the_middle_is_filled_without_replanning_what_follows() {
+        let mut planned = through("2026-10-06", "2026-10-12");
+        planned.extend(through("2026-10-16", "2026-11-02"));
+        let w = plan_window(day("2026-10-05"), "weeks", 4, &planned);
+        assert_eq!(w, Window::Plan { start: day("2026-10-13"), end: day("2026-10-15") });
+    }
+
+    #[test]
     fn months_are_calendar_months_clamped_to_the_months_end() {
-        let w = plan_window(day("2026-01-31"), "months", 1, None);
+        let w = plan_window(day("2026-01-31"), "months", 1, &BTreeSet::new());
         assert_eq!(w, Window::Plan { start: day("2026-02-01"), end: day("2026-02-28") });
-        let w = plan_window(day("2026-10-05"), "months", 3, None);
+        let w = plan_window(day("2026-10-05"), "months", 3, &BTreeSet::new());
         assert_eq!(w, Window::Plan { start: day("2026-10-06"), end: day("2027-01-05") });
     }
 
     #[test]
     fn a_roster_that_already_reaches_the_end_is_not_planned_again() {
-        let w = plan_window(day("2026-10-05"), "weeks", 4, Some(day("2026-11-02")));
+        let w = plan_window(day("2026-10-05"), "weeks", 4, &through("2026-10-06", "2026-11-02"));
         assert_eq!(w, Window::AlreadyPlanned { until: day("2026-11-02") });
-        let w = plan_window(day("2026-10-05"), "weeks", 4, Some(day("2026-12-31")));
-        assert_eq!(w, Window::AlreadyPlanned { until: day("2026-12-31") });
         // one day short: still a one-day window
-        let w = plan_window(day("2026-10-05"), "weeks", 4, Some(day("2026-11-01")));
+        let w = plan_window(day("2026-10-05"), "weeks", 4, &through("2026-10-06", "2026-11-01"));
         assert_eq!(w, Window::Plan { start: day("2026-11-02"), end: day("2026-11-02") });
     }
 
     #[test]
     fn every_offered_range_ends_where_it_says() {
         let run = day("2026-10-05");
-        let end = |unit: &str, count: i16| match plan_window(run, unit, count, None) {
+        let end = |unit: &str, count: i16| match plan_window(run, unit, count, &BTreeSet::new()) {
             Window::Plan { end, .. } => end,
             other => panic!("{other:?}"),
         };

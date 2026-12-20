@@ -197,6 +197,25 @@ async fn the_last_planned_day_counts_shifts_only() {
     cleanup(&app);
 }
 
+#[tokio::test]
+async fn planned_days_lists_days_with_a_shift_only() {
+    let app = app!();
+    let state = state(&app);
+    app.roster(app.anna.id, d(2099, 3, 2), Some(app.early));
+    app.roster(app.anna.id, d(2099, 3, 2) + chrono::Duration::days(3), Some(app.early));
+    app.roster(app.anna.id, d(2099, 3, 4), None); // a free day does not count
+    let days = state
+        .confirmed_shift_plan_repo
+        .planned_days(&app.tenant, d(2099, 3, 1), d(2099, 3, 31))
+        .await
+        .unwrap();
+    assert_eq!(days, vec![d(2099, 3, 2), d(2099, 3, 5)]);
+    // the range is respected
+    let days = state.confirmed_shift_plan_repo.planned_days(&app.tenant, d(2099, 3, 3), d(2099, 3, 4)).await.unwrap();
+    assert!(days.is_empty());
+    cleanup(&app);
+}
+
 // ── the write ───────────────────────────────────────────────────────────────
 
 #[tokio::test]

@@ -469,6 +469,9 @@ pub trait ConfirmedShiftPlanRepository {
     ) -> Result<usize, AppError>;
     /// The latest day with a shift in the confirmed roster; absences and free days do not count.
     async fn last_planned_day(&self, tenant_id: &str) -> Result<Option<NaiveDate>, AppError>;
+    /// The days from `from` to `to` (both included) on which somebody has a shift in the
+    /// confirmed roster, ascending; absences and free days do not count.
+    async fn planned_days(&self, tenant_id: &str, from: NaiveDate, to: NaiveDate) -> Result<Vec<NaiveDate>, AppError>;
     /// Whether a write to these employee-days would be allowed, without writing.
     async fn check_roster_write(&self, tenant_id: &str, ctx: &RosterChangeCtx, cells: &[(Uuid, NaiveDate)]) -> Result<WriteMode, AppError>;
 }

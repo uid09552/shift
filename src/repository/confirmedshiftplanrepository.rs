@@ -348,6 +348,25 @@ impl ConfirmedShiftPlanRepository for DieselConfirmedShiftPlanRepository {
         .await.map_err(|_| AppError::Internal)?
     }
 
+    async fn planned_days(&self, tenant_id: &str, from: NaiveDate, to: NaiveDate) -> Result<Vec<NaiveDate>, AppError> {
+        let tenant_id = tenant_id.to_string();
+        let pool = Arc::clone(&self.pool);
+        telemetry::db_blocking(move || {
+            let mut conn = pool.get().map_err(|_| AppError::DbError)?;
+            confirmed_shift_plans::table
+                .filter(confirmed_shift_plans::tenant_id.eq(&tenant_id))
+                .filter(confirmed_shift_plans::shift_id.is_not_null())
+                .filter(confirmed_shift_plans::date.ge(from))
+                .filter(confirmed_shift_plans::date.le(to))
+                .select(confirmed_shift_plans::date)
+                .distinct()
+                .order(confirmed_shift_plans::date.asc())
+                .load::<NaiveDate>(&mut conn)
+                .map_err(|_| AppError::DbError)
+        })
+        .await.map_err(|_| AppError::Internal)?
+    }
+
     async fn last_planned_day(&self, tenant_id: &str) -> Result<Option<NaiveDate>, AppError> {
         let tenant_id = tenant_id.to_string();
         let pool = Arc::clone(&self.pool);
