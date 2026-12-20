@@ -147,9 +147,10 @@ motion:
 
 components:
   top-navigation:
-    backgroundColor: "#0f141a"
-    textColor: "{colors.ink-inverse}"
+    backgroundColor: "#ffffff"
+    textColor: "{colors.ink}"
     height: 56
+    # dark mode: backgroundColor #0f141a, textColor ink-inverse
   side-navigation:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
@@ -428,7 +429,7 @@ become zero.
   tokens (page `#161d26`, accent `#42b4ff`, text `#ebebf0`). Offer a toggle; keep
   the whole app in one mode. Images need dark variants; SVGs use tokens.
 - **Visual context** adapts components inside special areas: the top navigation
-  (dark grey `#0f141a` in both modes), a dark page header, flashbar and alert fills,
+  (white in light mode, dark grey `#0f141a` in dark mode), a dark page header, flashbar and alert fills,
   and the toolbar layout's page background. Components placed there keep 4.5:1
   contrast.
 
@@ -473,7 +474,7 @@ How the components Shift uses are drawn (full catalogue: cloudscape.design/compo
 - **Badge** (4px radius, solid fill), **status indicator** (icon + text, status
   colour), **token** (8px radius, 2px border), **breadcrumbs**, **side navigation**
   (active link: accent text and an accent bar, items 28px), **top navigation**
-  (dark `#0f141a`, 56px), **help panel** (right drawer), **progress bar**,
+  (white / dark `#0f141a`, 56px), **help panel** (right drawer), **progress bar**,
   **spinner**, **skeleton**, **steps/wizard**, **expandable section**, **toggle**,
   **segmented control** — all via tokens.
 
