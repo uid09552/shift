@@ -1325,3 +1325,41 @@ select:disabled,
 textarea:disabled {
   cursor: not-allowed;
 }
+
+/*
+  Cloudscape follow-ups, unlayered so they beat the utilities.
+  - Text buttons (toolbars, header, dropdown toggles) take the 20px button radius;
+    icon-only squares and form fields keep theirs.
+  - Dark mode: filled accent surfaces use the light accent with dark text (4.5:1).
+  - Disabled normal buttons: grey border and text, no fade.
+*/
+button.rounded-lg.border.px-3,
+a.rounded-lg.border.px-3,
+button.rounded-lg.border.h-8:not(.w-8),
+.top-nav-btn,
+.top-nav-user {
+  border-radius: 20px;
+}
+:root.dark .bg-brand-500:not(input) {
+  background-color: var(--color-brand-400);
+  color: var(--color-gray-900);
+}
+:root.dark .hover\:bg-brand-700:hover {
+  background-color: var(--color-brand-300);
+}
+button:disabled.border-2,
+button[disabled].border-2 {
+  opacity: 1;
+  color: var(--color-gray-400);
+  border-color: var(--color-gray-300);
+  background-color: transparent;
+}
+:root.dark .bg-brand-500:disabled,
+:root.dark .bg-brand-500[disabled],
+.bg-brand-500:disabled,
+.bg-brand-500[disabled] {
+  opacity: 1;
+  background-color: var(--color-gray-100);
+  color: var(--color-gray-400);
+  cursor: not-allowed;
+}

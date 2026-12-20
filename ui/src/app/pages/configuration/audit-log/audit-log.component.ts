@@ -108,9 +108,9 @@ interface Row {
         }
 
         <label class="flex min-w-[11rem] flex-1 flex-col gap-1 sm:flex-none">
-          <span class="text-xs text-gray-500 dark:text-gray-400">{{ 'auditLog.filter.action' | t }}</span>
+          <span class="text-sm font-bold text-gray-900 dark:text-gray-100">{{ 'auditLog.filter.action' | t }}</span>
           <select [(ngModel)]="action" (ngModelChange)="applyFilters()" data-testid="audit-action"
-            class="h-9 rounded-lg border border-gray-200 bg-transparent px-2.5 text-sm text-gray-700 focus:border-brand-300 focus:ring-2 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+            class="h-8 rounded-lg border border-gray-300 bg-transparent px-2.5 text-sm text-gray-700 focus:border-brand-300 focus:ring-2 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
             <option value="">{{ 'auditLog.filter.anyAction' | t }}</option>
             @for (a of actionOptions; track a.value) {
               <option [value]="a.value">{{ a.label }}</option>
@@ -119,9 +119,9 @@ interface Row {
         </label>
 
         <label class="flex min-w-[9rem] flex-1 flex-col gap-1 sm:flex-none">
-          <span class="text-xs text-gray-500 dark:text-gray-400">{{ 'auditLog.filter.entity' | t }}</span>
+          <span class="text-sm font-bold text-gray-900 dark:text-gray-100">{{ 'auditLog.filter.entity' | t }}</span>
           <select [(ngModel)]="entityType" (ngModelChange)="entityId = ''; applyFilters()" data-testid="audit-entity"
-            class="h-9 rounded-lg border border-gray-200 bg-transparent px-2.5 text-sm text-gray-700 focus:border-brand-300 focus:ring-2 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+            class="h-8 rounded-lg border border-gray-300 bg-transparent px-2.5 text-sm text-gray-700 focus:border-brand-300 focus:ring-2 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
             <option value="">{{ 'auditLog.filter.anyEntity' | t }}</option>
             @for (e of entityOptions; track e.value) {
               <option [value]="e.value">{{ e.label }}</option>
@@ -130,10 +130,10 @@ interface Row {
         </label>
 
         <label class="flex min-w-[11rem] flex-1 flex-col gap-1 sm:flex-none">
-          <span class="text-xs text-gray-500 dark:text-gray-400">{{ 'auditLog.filter.actor' | t }}</span>
+          <span class="text-sm font-bold text-gray-900 dark:text-gray-100">{{ 'auditLog.filter.actor' | t }}</span>
           <input type="search" [(ngModel)]="actor" (ngModelChange)="actorTyped()" list="audit-actors" data-testid="audit-actor"
             [placeholder]="'auditLog.filter.actorPlaceholder' | t" autocomplete="off"
-            class="h-9 rounded-lg border border-gray-200 bg-transparent px-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:border-brand-300 focus:ring-2 focus:ring-brand-500/10 dark:border-gray-700 dark:text-gray-300" />
+            class="h-8 rounded-lg border border-gray-300 bg-transparent px-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:border-brand-300 focus:ring-2 focus:ring-brand-500/10 dark:border-gray-700 dark:text-gray-300" />
           <datalist id="audit-actors">
             @for (a of facets.actors; track a) { <option [value]="a"></option> }
           </datalist>
