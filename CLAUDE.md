@@ -76,8 +76,8 @@ already use. Use utilities, never raw hex in templates or component CSS:
    32px high, 8px radius, `gray-300` border, a 2px accent outline on focus, error border
    when invalid. Patterns: single-page create with a sticky Save/Cancel footer,
    confirm before deleting, unsaved-changes modal.
-9. **Chrome.** Top navigation: 56px `#0f141a` bar in both themes (`.top-nav`), inverse
-   text, outlined controls. Side navigation on white, sentence-case section headings,
+9. **Chrome.** Top navigation: 56px bar that follows the theme (`.top-nav`: white with a
+   divider in light, `#0f141a` with inverse text in dark), outlined controls. Side navigation on white, sentence-case section headings,
    active row marked by `brand-500` bold text and a 3px inset bar (`menu-item-active`).
 10. **Tables.** The `table-*` utilities: bold header on white, 1px dividers, 16px cells.
 11. **Dialogs.** 12px panel with a border and `shadow-overlay`, focus trapped

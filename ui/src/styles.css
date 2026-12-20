@@ -1228,54 +1228,102 @@ pre[class*="language-"].line-numbers {
 
 
 /*
-  Top navigation (Cloudscape visual context): a dark #0f141a bar in both modes,
-  56px, inverse text. Controls inside it read as outlined buttons on the dark
-  fill; dropdown panels it opens keep the normal page styling. Unlayered, so
-  these beat the utility classes on the same elements.
+  Top navigation: follows the theme (white with a divider in light, the Cloudscape
+  dark #0f141a bar in dark), 56px. Controls inside it read as outlined buttons;
+  dropdown panels it opens keep the normal page styling. Unlayered, so these
+  beat the utility classes on the same elements.
 */
 .top-nav {
+  background-color: #ffffff;
+  color: #0f141a;
+  border-bottom: 1px solid #c6c6cd;
+}
+.top-nav .top-nav-btn,
+.top-nav .top-nav-user {
+  background-color: transparent;
+  color: #0f141a;
+  border: 1px solid transparent;
+  transition: background-color 115ms cubic-bezier(0, 0, 0, 1), color 115ms cubic-bezier(0, 0, 0, 1);
+}
+.top-nav .top-nav-btn {
+  border-color: #8c8c94;
+}
+.top-nav .top-nav-btn:hover,
+.top-nav .top-nav-user:hover,
+.top-nav .top-nav-btn.is-active {
+  background-color: #f3f3f7;
+  color: #0f141a;
+}
+.top-nav .top-nav-btn:focus-visible,
+.top-nav .top-nav-user:focus-visible,
+.top-nav .top-nav-search:focus-visible {
+  outline: 2px solid #006ce0;
+  outline-offset: 2px;
+}
+.top-nav .top-nav-user svg,
+.top-nav .top-nav-user svg path {
+  stroke: #0f141a;
+}
+.top-nav .top-nav-icon {
+  fill: #656871;
+}
+.top-nav .top-nav-search {
+  background-color: #ffffff;
+  border-color: #8c8c94;
+  color: #0f141a;
+}
+.top-nav .top-nav-search::placeholder {
+  color: #656871;
+}
+.top-nav kbd {
+  background-color: #f3f3f7;
+  border-color: #8c8c94;
+  color: #424650;
+}
+
+:root.dark .top-nav {
   background-color: #0f141a;
   color: #f9f9fa;
   border-bottom: 1px solid #333843;
 }
-.top-nav .top-nav-btn,
-.top-nav .top-nav-user {
+:root.dark .top-nav .top-nav-btn,
+:root.dark .top-nav .top-nav-user {
   background-color: transparent;
   color: #f9f9fa;
   border: 1px solid transparent;
   transition: background-color 115ms cubic-bezier(0, 0, 0, 1), color 115ms cubic-bezier(0, 0, 0, 1);
 }
-.top-nav .top-nav-btn {
+:root.dark .top-nav .top-nav-btn {
   border-color: #656871;
 }
-.top-nav .top-nav-btn:hover,
-.top-nav .top-nav-user:hover,
-.top-nav .top-nav-btn.is-active {
+:root.dark .top-nav .top-nav-btn:hover,
+:root.dark .top-nav .top-nav-user:hover,
+:root.dark .top-nav .top-nav-btn.is-active {
   background-color: #232b37;
   color: #ffffff;
 }
-.top-nav .top-nav-btn:focus-visible,
-.top-nav .top-nav-user:focus-visible,
-.top-nav .top-nav-search:focus-visible {
+:root.dark .top-nav .top-nav-btn:focus-visible,
+:root.dark .top-nav .top-nav-user:focus-visible,
+:root.dark .top-nav .top-nav-search:focus-visible {
   outline: 2px solid #75cfff;
   outline-offset: 2px;
 }
-.top-nav .top-nav-user svg,
-.top-nav .top-nav-user svg path {
+:root.dark .top-nav .top-nav-user svg,
+:root.dark .top-nav .top-nav-user svg path {
   stroke: #f9f9fa;
 }
-.top-nav .top-nav-icon {
+:root.dark .top-nav .top-nav-icon {
   fill: #a4a4ad;
 }
-.top-nav .top-nav-search {
+:root.dark .top-nav .top-nav-search {
   background-color: #161d26;
   border-color: #656871;
   color: #f9f9fa;
 }
-.top-nav .top-nav-search::placeholder {
+:root.dark .top-nav .top-nav-search::placeholder {
   color: #a4a4ad;
 }
-.top-nav kbd {
+:root.dark .top-nav kbd {
   background-color: #232b37;
   border-color: #656871;
   color: #dedee3;
