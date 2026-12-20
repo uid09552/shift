@@ -26,7 +26,7 @@ import { checklistDismissed, setChecklistDismissed, SetupService, SetupStatus } 
             {{ 'setup.bannerText' | t: { done: doneCount, total: status.steps.length, next: ('setup.step.' + nextId + '.title' | t) } }}
           </p>
         </div>
-        <a routerLink="/setup" class="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500" data-testid="setup-banner-open">
+        <a routerLink="/setup" class="rounded-[20px] bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500" data-testid="setup-banner-open">
           {{ 'setup.open' | t }}
         </a>
         <button

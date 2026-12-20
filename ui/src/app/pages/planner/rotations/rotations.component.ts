@@ -38,7 +38,7 @@ import { PatternIssue, checkPattern, formatSequence, parseSequence } from './rot
           </div>
           @if (!editing) {
             <button type="button" (click)="newPattern()" data-testid="rotation-new"
-              class="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand-600">
+              class="shrink-0 rounded-[20px] bg-brand-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand-700">
               {{ 'rotations.new' | t }}
             </button>
           }
@@ -91,7 +91,7 @@ import { PatternIssue, checkPattern, formatSequence, parseSequence } from './rot
             }
             <div class="flex items-center justify-end gap-2">
               <button type="button" (click)="cancelEdit()"
-                class="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05]">
+                class="px-3 py-1.5 text-sm font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
                 {{ 'common.cancel' | t }}
               </button>
               <button type="button" (click)="savePattern()" data-testid="rotation-save"
@@ -193,11 +193,11 @@ import { PatternIssue, checkPattern, formatSequence, parseSequence } from './rot
               </label>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button type="button" (click)="preview()" [disabled]="!canRun || busy" data-testid="rotation-preview"
-                  class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]">
+                  class="px-3 py-1.5 font-medium disabled:cursor-not-allowed disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
                   {{ 'rotations.preview' | t }}
                 </button>
                 <button type="button" (click)="write()" [disabled]="!result || !result.dry_run || result.summary.written === 0 || busy" data-testid="rotation-write"
-                  class="rounded-lg bg-brand-500 px-3 py-1.5 font-medium text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50">
+                  class="rounded-[20px] bg-brand-500 px-3 py-1.5 font-medium text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
                   {{ 'rotations.write' | t: { count: result?.dry_run ? result!.summary.written : 0 } }}
                 </button>
                 <button type="button" (click)="clear()" [disabled]="!canRun || busy"

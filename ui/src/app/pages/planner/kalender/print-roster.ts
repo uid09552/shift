@@ -121,7 +121,7 @@ export function buildPrintRoster(input: PrintInput): string {
 <style>
 @page { size: ${input.paper} landscape; margin: 8mm; }
 * { box-sizing: border-box; }
-:root { --print-font: 'Inter Variable', sans-serif; }
+:root { --print-font: 'Open Sans Variable', 'Open Sans', Arial, sans-serif; }
 body { margin: 0; font-family:var(--print-font); color: #000; font-size: 8pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .ward { page-break-after: always; break-after: page; }
 .ward.last { page-break-after: auto; break-after: auto; }

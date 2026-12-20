@@ -125,9 +125,9 @@ export class StaffingTabComponent extends TabBase {
       }),
       heatmap: this.heatmapOption(facts, byDay.days),
       heatmapSummary: this.t('analytics.coverage.heatmapSummary', { short: shortSlots }),
-      byShift: categoryBars(`coverage-by-shift_${this.fileStem()}`, shiftNames, emphasise(byShift.shortByShift, shiftKeys, this.selected('shift')), { color: '#f04438' }),
+      byShift: categoryBars(`coverage-by-shift_${this.fileStem()}`, shiftNames, emphasise(byShift.shortByShift, shiftKeys, this.selected('shift')), { color: '#db0000' }),
       byShiftSummary: this.summaryOf(shiftNames, byShift.shortByShift),
-      byStation: categoryBars(`coverage-by-workstation_${this.fileStem()}`, stationNames, emphasise(byStation.shortByWorkstation, stationKeys, this.selected('workstation')), { color: '#f04438', horizontal: stationNames.length > 6 }),
+      byStation: categoryBars(`coverage-by-workstation_${this.fileStem()}`, stationNames, emphasise(byStation.shortByWorkstation, stationKeys, this.selected('workstation')), { color: '#db0000', horizontal: stationNames.length > 6 }),
       byStationSummary: this.summaryOf(stationNames, byStation.shortByWorkstation),
     };
   });
@@ -163,7 +163,7 @@ export class StaffingTabComponent extends TabBase {
           name: this.t('analytics.coverage.staffed'),
           data: days.map((d) => ({
             value: d.staffed,
-            itemStyle: { color: d.short > 0 ? '#f04438' : '#0057d2', opacity: picked.size && !picked.has(isoDay(d.day)) ? 0.35 : 1 },
+            itemStyle: { color: d.short > 0 ? '#db0000' : '#006ce0', opacity: picked.size && !picked.has(isoDay(d.day)) ? 0.35 : 1 },
           })),
           markArea: draftAreas.length ? { silent: true, itemStyle: { color: 'rgba(152,162,179,0.15)' }, label: { position: 'insideTop', fontSize: 10 }, data: draftAreas } : undefined,
         },
@@ -177,7 +177,7 @@ export class StaffingTabComponent extends TabBase {
     const years = new Set(days.map((d) => isoDay(d.day).slice(0, 4))).size;
     return baseOption(`coverage-heatmap_${this.fileStem()}`, {
       tooltip: { trigger: 'item', formatter: (p: any) => `${p.data[0]}: ${this.t('analytics.coverage.shortTooltip', { short: p.data[1] })}` },
-      visualMap: { min: 0, max, orient: 'horizontal', left: 'center', bottom: 0, itemHeight: 80, inRange: { color: ['#ecfdf3', '#fec84b', '#f04438'] }, calculable: false },
+      visualMap: { min: 0, max, orient: 'horizontal', left: 'center', bottom: 0, itemHeight: 80, inRange: { color: ['#ecfdf3', '#fec84b', '#db0000'] }, calculable: false },
       calendar: {
         range: [isoDay(facts.from), isoDay(facts.to)],
         top: 40,

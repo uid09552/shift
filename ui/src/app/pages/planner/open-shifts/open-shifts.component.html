@@ -11,12 +11,12 @@
         <div>
           <label for="os-date" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'openShifts.offer.date' | t }}</label>
           <input id="os-date" name="date" type="date" [min]="minDate" [(ngModel)]="date" required data-testid="open-shift-date"
-            class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
         </div>
         <div>
           <label for="os-shift" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'openShifts.offer.shift' | t }}</label>
           <select id="os-shift" name="shift" [(ngModel)]="shiftId" required data-testid="open-shift-shift"
-            class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+            class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
             <option value="" disabled>{{ 'openShifts.offer.pick' | t }}</option>
             @for (s of shifts; track s.id) { <option [value]="s.id">{{ s.name }}</option> }
           </select>
@@ -24,7 +24,7 @@
         <div>
           <label for="os-ward" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'openShifts.offer.ward' | t }}</label>
           <select id="os-ward" name="ward" [(ngModel)]="workstationId" data-testid="open-shift-ward"
-            class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+            class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
             <option value="">{{ 'openShifts.offer.anyWard' | t }}</option>
             @for (w of wardChoices; track w.id) { <option [value]="w.id">{{ w.name }}</option> }
           </select>
@@ -32,11 +32,11 @@
         <div>
           <label for="os-note" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'openShifts.offer.note' | t }}</label>
           <input id="os-note" name="note" type="text" maxlength="500" [(ngModel)]="note" data-testid="open-shift-note"
-            class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
         </div>
         <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
           <button type="submit" [disabled]="!formValid || busy" data-testid="open-shift-submit"
-            class="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300">{{ 'openShifts.offer.submit' | t }}</button>
+            class="rounded-[20px] bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-brand-300">{{ 'openShifts.offer.submit' | t }}</button>
         </div>
       </form>
     </section>
@@ -48,15 +48,15 @@
         <div>
           <label for="gap-from" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'openShifts.gaps.from' | t }}</label>
           <input id="gap-from" type="date" [(ngModel)]="gapFrom" name="gapFrom" data-testid="open-shift-gap-from"
-            class="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            class="h-8 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
         </div>
         <div>
           <label for="gap-to" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ 'openShifts.gaps.to' | t }}</label>
           <input id="gap-to" type="date" [(ngModel)]="gapTo" [min]="gapFrom" name="gapTo" data-testid="open-shift-gap-to"
-            class="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            class="h-8 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
         </div>
         <button type="button" (click)="findGaps()" [disabled]="gapsLoading" data-testid="open-shift-find-gaps"
-          class="h-10 rounded-lg border border-gray-200 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]">{{ 'openShifts.gaps.find' | t }}</button>
+          class="h-10 px-4 text-sm font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">{{ 'openShifts.gaps.find' | t }}</button>
       </div>
       @if (gapsLoaded) {
         @if (gaps.length === 0) {
@@ -72,7 +72,7 @@
                   <span class="ml-2 rounded-sm bg-warning-50 px-2 py-0.5 text-xs font-medium text-warning-700 dark:bg-warning-500/15 dark:text-warning-400">{{ 'openShifts.gaps.short' | t: { count: g.short } }}</span>
                 </p>
                 <button type="button" (click)="offerGap(g)" [disabled]="busy"
-                  class="rounded-lg border border-gray-200 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]">{{ 'openShifts.gaps.offer' | t }}</button>
+                  class="px-3 py-1 text-xs font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">{{ 'openShifts.gaps.offer' | t }}</button>
               </li>
             }
           </ul>
@@ -108,14 +108,14 @@
               @if (!canPlan) {
                 @if (o.volunteered) {
                   <button type="button" (click)="withdraw(o)" [disabled]="busy" [attr.data-testid]="'open-shift-withdraw-' + o.id"
-                    class="rounded-lg border border-gray-200 px-3.5 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]">{{ 'openShifts.withdraw' | t }}</button>
+                    class="px-3.5 py-1.5 text-sm font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">{{ 'openShifts.withdraw' | t }}</button>
                 } @else {
                   <button type="button" (click)="volunteer(o)" [disabled]="busy || !o.eligible" [attr.data-testid]="'open-shift-volunteer-' + o.id"
-                    class="rounded-lg bg-brand-500 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300">{{ 'openShifts.volunteer' | t }}</button>
+                    class="rounded-[20px] bg-brand-500 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-brand-300">{{ 'openShifts.volunteer' | t }}</button>
                 }
               } @else {
                 <button type="button" (click)="close(o)" [disabled]="busy" [attr.data-testid]="'open-shift-close-' + o.id"
-                  class="rounded-lg border border-gray-200 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]">{{ 'openShifts.close' | t }}</button>
+                  class="px-3 py-1 text-xs font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">{{ 'openShifts.close' | t }}</button>
               }
             </div>
 
@@ -140,7 +140,7 @@
                           @if (!v.eligible) { <span class="ml-1 text-xs text-warning-700 dark:text-warning-400">({{ v.reasons.join('; ') }})</span> }
                         </span>
                         <button type="button" (click)="assign(o, v.employee_id)" [disabled]="busy || !v.eligible" [attr.data-testid]="'open-shift-assign-' + o.id + '-' + v.employee_id"
-                          class="rounded-lg bg-brand-500 px-3 py-1 text-xs font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300">{{ 'openShifts.assign' | t }}</button>
+                          class="rounded-[20px] bg-brand-500 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-brand-300">{{ 'openShifts.assign' | t }}</button>
                       </li>
                     }
                   </ul>
@@ -152,7 +152,7 @@
                     @for (e of employees; track e.id) { <option [value]="e.id">{{ e.name }}</option> }
                   </select>
                   <button type="button" (click)="assign(o, assignTo[o.id])" [disabled]="busy || !assignTo[o.id]"
-                    class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]">{{ 'openShifts.assign' | t }}</button>
+                    class="px-3 py-1.5 text-xs font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">{{ 'openShifts.assign' | t }}</button>
                 </div>
               </div>
             }

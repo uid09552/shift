@@ -227,7 +227,7 @@ interface Row {
           </p>
           <div class="flex items-center gap-2">
             <button type="button" (click)="page(-1)" [disabled]="offset === 0" data-testid="audit-newer"
-              class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+              class="px-3 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
               {{ 'auditLog.newer' | t }}
             </button>
             <button type="button" (click)="page(1)" [disabled]="offset + rows.length >= total" data-testid="audit-older"

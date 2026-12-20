@@ -27,27 +27,28 @@ export class ButtonComponent {
   @Output() btnClick = new EventEmitter<Event>();
 
   get sizeClasses(): string {
-    // Design.md button-primary: 44px tall, 12px 14px, 16px/500; sm is the compact toolbar size.
+    // Cloudscape button: bold 14/20, 20px radius, 4px 20px padding (32px high); sm is the compact toolbar size.
     return this.size === 'sm'
-      ? 'h-9 px-3 text-sm font-medium'
-      : 'h-11 px-3.5 text-base font-medium leading-[17.6px]';
+      ? 'h-7 px-4 text-sm font-bold leading-5 rounded-[20px]'
+      : 'h-8 px-5 text-sm font-bold leading-5 rounded-[20px]';
   }
 
   get variantClasses(): string {
+    const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-brand-400 dark:focus-visible:ring-offset-gray-900';
     switch (this.variant) {
       case 'primary':
-        return 'bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900';
+        return `bg-brand-500 text-white hover:bg-brand-700 active:bg-brand-700 disabled:bg-gray-100 disabled:text-gray-500 dark:bg-brand-400 dark:text-gray-950 dark:hover:bg-brand-300 dark:active:bg-brand-300 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 ${focus}`;
       case 'danger':
-        return 'bg-error-500 text-white hover:bg-error-600 active:bg-error-700 disabled:bg-error-300 dark:disabled:bg-error-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-500/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900';
+        return `bg-error-600 text-white hover:bg-error-700 active:bg-error-800 disabled:bg-gray-100 disabled:text-gray-500 dark:bg-error-400 dark:text-gray-950 dark:hover:bg-error-300 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 ${focus}`;
       case 'outline':
       default:
-        // Design.md button-outline: canvas, Deep Blue label, hairline rule.
-        return 'bg-white text-primary-deep ring-1 ring-inset ring-hairline hover:bg-brand-50 dark:bg-gray-800 dark:text-gray-400 dark:ring-gray-700 dark:hover:bg-white/[0.03] dark:hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900';
+        // Cloudscape normal button: white, 2px accent border, accent label; hover tint and navy.
+        return `bg-white text-brand-500 ring-2 ring-inset ring-brand-500 hover:bg-brand-50 hover:text-brand-700 hover:ring-brand-700 active:bg-brand-100 disabled:bg-white disabled:text-gray-500 disabled:ring-gray-200 dark:bg-gray-900 dark:text-brand-400 dark:ring-brand-400 dark:hover:bg-gray-800 dark:hover:text-brand-300 dark:hover:ring-brand-300 dark:disabled:bg-gray-900 dark:disabled:text-gray-500 dark:disabled:ring-gray-700 ${focus}`;
     }
   }
 
   get disabledClasses(): string {
-    return this.disabled ? 'cursor-not-allowed opacity-50' : 'active:translate-y-px';
+    return this.disabled ? 'cursor-not-allowed' : '';
   }
 
   onClick(event: Event) {

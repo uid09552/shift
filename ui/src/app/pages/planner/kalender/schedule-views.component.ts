@@ -245,7 +245,7 @@ type FilterKey = 'workstations' | 'capabilities' | 'employees';
                     type="submit"
                     [disabled]="!newName.trim() || saving"
                     data-testid="schedule-view-save"
-                    class="rounded-md bg-brand-500 px-3 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-40"
+                    class="rounded-[20px] bg-brand-500 px-3 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-40"
                   >
                     {{ 'common.save' | t }}
                   </button>

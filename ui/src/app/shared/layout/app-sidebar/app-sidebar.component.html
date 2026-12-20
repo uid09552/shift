@@ -16,7 +16,7 @@
   (mouseleave)="sidebarService.setHovered(false)"
 >
   <div
-    class="py-8 flex"
+    class="py-5 flex"
     [ngClass]="{
       'xl:justify-center': !((isExpanded$ | async) || (isHovered$ | async)),
       'justify-start': (isExpanded$ | async) || (isHovered$ | async)
@@ -50,7 +50,7 @@
         <!-- Menu Section -->
         <div>
           <h2
-            class="mb-4 text-xs uppercase flex leading-[20px] text-gray-400"
+            class="mb-2 flex text-sm font-bold leading-[20px] text-gray-900 dark:text-gray-100"
             [ngClass]="{
               'xl:justify-center': !(
                 (isExpanded$ | async) || (isHovered$ | async)

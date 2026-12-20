@@ -87,27 +87,27 @@ import {
                         }
                         <div class="mt-3 flex justify-end gap-2">
                           <button type="button" (click)="act(swap, 'reject')" [disabled]="busy"
-                            class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
+                            class="px-3 py-1.5 text-xs font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300"
                             data-testid="swap-reject">{{ 'swaps.reject' | t }}</button>
                           <button type="button" (click)="act(swap, 'approve')" [disabled]="busy || reviewLoading"
-                            class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                            class="rounded-[20px] bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                             data-testid="swap-approve">{{ 'swaps.approve' | t }}</button>
                         </div>
                       </div>
                     } @else {
                       <div class="mt-2 flex justify-end">
                         <button type="button" (click)="review(swap)"
-                          class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600"
+                          class="rounded-[20px] bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
                           data-testid="swap-open-review">{{ 'swaps.review' | t }}</button>
                       </div>
                     }
                   } @else {
                     <div class="mt-2 flex justify-end gap-2">
                       <button type="button" (click)="act(swap, 'decline')" [disabled]="busy"
-                        class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
+                        class="px-3 py-1.5 text-xs font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300"
                         data-testid="swap-decline">{{ 'swaps.decline' | t }}</button>
                       <button type="button" (click)="act(swap, 'accept')" [disabled]="busy"
-                        class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                        class="rounded-[20px] bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                         data-testid="swap-accept">{{ 'swaps.accept' | t }}</button>
                     </div>
                   }
@@ -140,7 +140,7 @@ import {
 
         <div class="mt-6 flex justify-end">
           <button type="button" (click)="close()"
-            class="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]">
+            class="px-4 py-2 text-sm font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
             {{ 'common.close' | t }}
           </button>
         </div>

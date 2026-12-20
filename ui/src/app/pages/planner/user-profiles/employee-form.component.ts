@@ -214,7 +214,7 @@ function noLimits(): PersonalLimits {
               [ngModel]="form.limits.max_nights_per_month"
               (ngModelChange)="form.limits.max_nights_per_month = limitValue($event, 31)"
               [ngModelOptions]="{ standalone: true }"
-              class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
+              class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
             />
           </div>
           <div>
@@ -229,7 +229,7 @@ function noLimits(): PersonalLimits {
               [ngModel]="form.limits.max_weekends_per_month"
               (ngModelChange)="form.limits.max_weekends_per_month = limitValue($event, 5)"
               [ngModelOptions]="{ standalone: true }"
-              class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
+              class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
             />
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ 'userProfiles.limits.weekendsHint' | t }}</p>
           </div>
@@ -245,7 +245,7 @@ function noLimits(): PersonalLimits {
               [ngModel]="form.limits.max_on_call_per_month"
               (ngModelChange)="form.limits.max_on_call_per_month = limitValue($event, 31)"
               [ngModelOptions]="{ standalone: true }"
-              class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
+              class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
             />
           </div>
         </div>
@@ -260,7 +260,7 @@ function noLimits(): PersonalLimits {
               [ngModel]="form.limits.home_workstation_id ?? ''"
               (ngModelChange)="form.limits.home_workstation_id = $event || null"
               [ngModelOptions]="{ standalone: true }"
-              class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             >
               <option value="">{{ 'userProfiles.limits.noHome' | t }}</option>
               @for (ws of allWorkstations; track ws.id) {
@@ -282,7 +282,7 @@ function noLimits(): PersonalLimits {
               [ngModel]="form.limits.max_lent_per_month"
               (ngModelChange)="form.limits.max_lent_per_month = limitValue($event, 31)"
               [ngModelOptions]="{ standalone: true }"
-              class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
+              class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
             />
           </div>
           <label class="flex cursor-pointer items-start gap-2 pt-7 text-sm text-gray-700 dark:text-gray-300">
@@ -349,7 +349,7 @@ function noLimits(): PersonalLimits {
                 [ngModel]="form.limits.date_of_birth ?? ''"
                 (ngModelChange)="form.limits.date_of_birth = $event || null"
                 [ngModelOptions]="{ standalone: true }"
-                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               />
             </div>
             <label class="flex cursor-pointer items-start gap-2 self-end pb-2.5 text-sm text-gray-700 dark:text-gray-300">
@@ -437,7 +437,7 @@ function noLimits(): PersonalLimits {
               type="button"
               (click)="applyLeaveRange()"
               [disabled]="!pickerRange || leaveProcessing"
-              class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="mt-3 flex w-full items-center justify-center gap-2 rounded-[20px] bg-brand-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               @if (leaveProcessing) {
                 <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">

@@ -155,7 +155,7 @@ export function shortfalls(message: string | null | undefined): number {
         <app-error-notice class="mt-4 block" [message]="error" (dismiss)="error = null" />
         <div class="mt-5 flex items-center gap-3">
           <button type="submit" [disabled]="!canRun || running" data-testid="scenario-run"
-            class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50">
+            class="rounded-[20px] bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
             {{ (running ? 'scenarios.running' : 'scenarios.run') | t }}
           </button>
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ 'scenarios.safe' | t }}</p>
@@ -194,7 +194,7 @@ export function shortfalls(message: string | null | undefined): number {
 })
 export class ScenariosComponent implements OnInit, OnDestroy {
   readonly fieldClass =
-    'h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90';
+    'h-8 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90';
   readonly addClass =
     'mt-2 rounded-lg border border-dashed border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05]';
   readonly removeClass =

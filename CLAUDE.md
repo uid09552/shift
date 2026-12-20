@@ -15,7 +15,7 @@ This is a **Hospital Shift Management System** - a full-stack application for ma
 
 ### Frontend (Angular)
 - **Framework**: Angular 21 with TypeScript
-- **Design system**: [`Design.md`](Design.md) — **mandatory**, see *Design system* below
+- **Design system**: [`Design.md`](Design.md) — **mandatory** (Cloudscape Design System), see *Design system* below
 - **UI Library**: Tailwind CSS 4 (TailAdmin base) themed to Design.md in `ui/src/styles.css`
 - **Charts**: ApexCharts
 - **Calendar**: FullCalendar
@@ -30,54 +30,61 @@ This is a **Hospital Shift Management System** - a full-stack application for ma
 
 ## Design system (mandatory)
 
-[`Design.md`](Design.md) is the design source of truth for every screen. Any UI
-change — a new page, a component, a tweak — follows it; where existing code and
-Design.md disagree, Design.md wins and the code is fixed. A review rejects UI
-that breaks these rules.
+[`Design.md`](Design.md) is the design source of truth for every screen. It is the
+**Cloudscape Design System** (cloudscape.design): its Foundation (colours,
+typography, spacing, density, motion, modes), Components and Patterns, applied here as
+tokens and rules (Cloudscape is React; this app is Angular, so no component library is
+imported). Any UI change — a new page, a component, a tweak — follows it; where existing
+code and Design.md disagree, Design.md wins and the code is fixed. A review rejects UI
+that breaks these rules; `npm run lint:design` enforces the mechanical ones.
 
-**Where the tokens live.** `ui/src/styles.css` (`@theme` and the light-theme
-`:root:not(.dark)` block) maps Design.md onto the utilities pages already use.
-Use utilities, never raw hex in templates or component CSS:
+**Where the tokens live.** `ui/src/styles.css` (`@theme`, the `:root.dark` block and the
+unlayered rules at its end) maps Cloudscape's design tokens onto the utilities pages
+already use. Use utilities, never raw hex in templates or component CSS:
 
 | Design.md | Utility |
 |---|---|
-| `primary` #0057d2 / `primary-deep` #0040b0 | `brand-500` / `brand-600` (also `primary`, `primary-deep`) |
-| `canvas` / `chrome` / `band` / `band-blue` | `bg-white` / `bg-chrome` (= `gray-50`) / `bg-band` (= `gray-100`) / `bg-band-blue` (= `brand-50`) |
-| `ink` → `ink-body` → `ink-list` → `ink-meta` | `text-gray-900` (headings) → `text-gray-800` (body) → `text-gray-700` (lists) → `text-gray-500`/`600` (captions, hints) |
-| `ink-nav` (chrome only) | `text-ink-nav` |
-| `hairline` | `ring-hairline` / `border-gray-300` (rules), `border-gray-200` (panel edges) |
-| `rounded.sm` / `md` / `lg` | `rounded-sm` 4px / `rounded-md`, `rounded-lg` 8px / `rounded-xl`, `rounded-2xl` 12px |
-| typography roles | `type-section-title`, `type-subhead`, `type-body`, `type-list-item`, `type-nav-link`, `type-caption`; weight 350 = `font-list` |
-| bands | `band-neutral`, `band-blue` |
+| accent `#006ce0` (dark `#42b4ff`), hover `#002b66` | `brand-500` / `brand-700` (`brand-600` #004a9e; also `primary`, `primary-deep`) |
+| page / container / header | `bg-white`; shaded surface `bg-chrome` (= `gray-50`), fill `bg-band` (= `gray-100`), tint `bg-band-blue` (= `brand-50`) |
+| text: heading and body `#0f141a` → secondary `#424650` → meta `#656871` | `text-gray-900` → `text-gray-700` → `text-gray-500` |
+| divider `#c6c6cd` / control border `#8c8c94` | `border-gray-200` / `border-gray-300` |
+| status | `success-*`, `error-*`, `warning-*`; info is `brand-*` |
+| radius | `rounded-sm` 4px (badges), `rounded-lg` 8px (inputs, items, tokens), `rounded-xl` 12px (alerts, flashbars), `rounded-2xl` 16px (containers, cards), `rounded-[20px]` buttons |
+| type styles | `type-page-title` 24/30, `type-container-title` 20/24, `type-card-title` 18/22, `type-label`, `type-body` 14/20, `type-caption` 12/16 |
+| overlay elevation | `shadow-overlay` |
 
 **Rules — every one of them, on every screen:**
-1. **One acting colour.** `brand-500` only for what acts: buttons, links, the
-   active tab / nav row / toggle, selection. No second accent hue; success,
-   warning and error colours only for status. Shift colours are user data.
-2. **Text ladder.** Headings black (`gray-900`, set by the base styles for
-   `h1`–`h4`), body `gray-800`, lists `gray-700`, captions `gray-500`/`600`.
-   Navigation and chrome in `ink-nav`; never body copy in `ink-nav`.
-3. **Flat.** No shadows: every `shadow-*` utility resolves to none — do not add
-   `box-shadow` or `drop-shadow` for depth. Separate with a band colour, white
-   space or a hairline. Only inset indicators (an active row's 3px bar, a cell's
-   colour edge) use `shadow-[inset…]`.
-4. **Corners.** 4px badges and inline anchors, 8px controls, 12px panels,
-   dialogs and media; full-width bands square. **No pills**: nothing with text
-   gets `rounded-full`; circles only for avatars, dots and switch knobs.
-5. **Type.** Inter Variable only (`font-mono` is Inter too; figures align with
-   `tabular-nums`). Weights 350 / 400 / 500 / 700 (`font-semibold` = 500). **No
-   letter-spacing**: no `tracking-*` classes.
-6. **Buttons.** `app-button`: primary 44px, 12×14px, 16px/500; outline on white
-   with a hairline rule and a `primary-deep` label. Never elevated.
-7. **Chrome.** Header: 60px `bg-chrome` bar. Sidebar rows on white, active row
-   marked by `brand-500` text and a 3px inset bar, not a fill (`menu-item-active`).
-8. **Tables.** The `table-*` utilities: header on white, hairline rules,
-   12×16px cells.
-9. **Dialogs.** 12px panel with a hairline border (no shadow), focus trapped
-   (`FocusTrapDirective`).
-10. **Dark mode** keeps its own `dark:` scale (Design.md defines none); a new
-    component styles both.
-11. **Accessible.** Text at 4.5:1 or more in both themes; `ui/src/app/a11y.spec.ts`
+1. **One acting colour.** `brand-500` only for what acts: primary and normal buttons,
+   links, the active tab / nav row / toggle, selection, focus. Success, warning and error
+   colours only for status. Shift colours and chart series are data.
+2. **White and neutral grey.** Page and containers white (the toolbar layout's page a
+   light grey `gray-50`); structure from 1px borders and fills.
+3. **Text ladder.** Headings and body `gray-900`, secondary `gray-700`, descriptions and
+   captions `gray-500`. Nothing under 12px. Sentence case.
+4. **Shadows only for what overlaps** (dropdown, popover, modal, sticky header/column):
+   `shadow-overlay`. Containers, cards, tables and buttons are flat; every other
+   `shadow-*` utility resolves to none. Inset indicators (`shadow-[inset…]`) are fine.
+5. **Corners** as in the radius row above. No pills: text never gets `rounded-full`
+   (circles only for avatars, dots and switch knobs).
+6. **Type.** Open Sans only (`font-mono` is the code font). Weights 400 body, 700
+   headings, buttons and emphasis (`font-medium`/`font-semibold` = 700). No
+   letter-spacing: no `tracking-*` classes.
+7. **Buttons.** `app-button`: 32px, bold 14px, 20px radius. Primary: blue fill, white
+   text, one per page or container. Normal (`outline`): white, 2px blue border, blue
+   label. Disabled: grey fill and text. Hand-rolled buttons use the same recipe.
+8. **Forms.** Labels bold 14px above the control; description and error in 12px; inputs
+   32px high, 8px radius, `gray-300` border, a 2px accent outline on focus, error border
+   when invalid. Patterns: single-page create with a sticky Save/Cancel footer,
+   confirm before deleting, unsaved-changes modal.
+9. **Chrome.** Top navigation: 56px `#0f141a` bar in both themes (`.top-nav`), inverse
+   text, outlined controls. Side navigation on white, sentence-case section headings,
+   active row marked by `brand-500` bold text and a 3px inset bar (`menu-item-active`).
+10. **Tables.** The `table-*` utilities: bold header on white, 1px dividers, 16px cells.
+11. **Dialogs.** 12px panel with a border and `shadow-overlay`, focus trapped
+    (`FocusTrapDirective`).
+12. **Density and modes.** Comfortable by default; both light and dark are styled (the
+    dark theme maps the same utility names onto Cloudscape's dark neutrals).
+13. **Accessible.** Text at 4.5:1 or more in both themes; `ui/src/app/a11y.spec.ts`
     (axe, contrast included) must stay green, and a new page is added to it.
 
 ## Project Structure
