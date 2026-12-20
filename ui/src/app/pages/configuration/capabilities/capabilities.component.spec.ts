@@ -43,7 +43,7 @@ describe('CapabilitiesComponent', () => {
     create();
     expect(query('[data-testid="load-error"]')).toBeNull();
     expect(query('[data-testid="empty-state-title"]')?.textContent).toContain('No capabilities yet');
-    expect(query('[data-testid="empty-state-action"]')?.textContent).toContain('Add Capability');
+    expect(query('[data-testid="empty-state-action"]')?.textContent).toContain('Add capability');
   });
 
   it('shows a table skeleton while the list loads', () => {

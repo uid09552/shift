@@ -17,7 +17,7 @@ import { TranslationService, Language } from '../../../i18n/translation.service'
       <button
         type="button"
         (click)="toggle($event)"
-        class="relative flex items-center justify-center gap-1 text-gray-500 transition-colors bg-white border border-gray-200 rounded-md hover:text-gray-700 h-11 px-3 hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+        class="top-nav-btn relative flex items-center justify-center gap-1 rounded-lg h-9 px-3 text-sm"
         [attr.aria-label]="'header.languageSwitcher' | t"
         [attr.aria-expanded]="open"
         [title]="'header.languageSwitcher' | t"

@@ -1,639 +1,593 @@
 ---
 version: alpha
-name: SAP Analysis
-description: An analysis of SAP's design language — an enterprise system that keeps almost everything on white and spends its structure on two greys and one blue. The chrome is deliberately quiet, a 60px light-grey bar over a product tab rail, so the page reads as an application frame rather than a marketing surface. Depth comes from broad flat bands rather than shadow, corners stay at 8px on controls and 12px on media, and the brand's own variable typeface carries a 350-to-700 weight range that lets a 15px list item and a 15px nav link read as different classes of text at the same size.
+name: Cloudscape
+description: The Shift UI follows the Cloudscape Design System (cloudscape.design) — a design system for dense, productive, data-heavy web applications. Almost everything is white and neutral grey; one blue marks what acts; status colours say how a resource is doing. A 4px grid sets every distance, Open Sans carries seven type styles, borders and fills (not shadows) separate content, and shadows are kept for what overlaps. Two density modes (comfortable by default, compact for data views) and two visual modes (light, dark) are first-class. Sources — Foundation, Patterns and Components on cloudscape.design; token values from @cloudscape-design/design-tokens (visual refresh).
 
 colors:
-  primary: "#0057d2"
-  primary-deep: "#0040b0"
+  # Brand and action
+  primary: "#006ce0"
+  primary-hover: "#002b66"
+  primary-dark-mode: "#42b4ff"
   on-primary: "#ffffff"
-  navy: "#022879"
-  sky: "#6bc0ff"
+  primary-tint: "#f0fbff"
+  primary-tint-active: "#d1f1ff"
+  # Surfaces
   canvas: "#ffffff"
-  chrome: "#f5f6f7"
-  band: "#eaecee"
-  band-blue: "#ebf8ff"
-  band-lavender: "#f7f4ff"
-  ink: "#000000"
-  ink-lead: "#3c3c3c"
-  ink-body: "#223548"
-  ink-list: "#354a5f"
-  ink-meta: "#475e75"
-  ink-nav: "#545454"
-  hairline: "#475e75"
+  page: "#ffffff"
+  page-toolbar: "#ffffff"
+  cell-shaded: "#f6f6f9"
+  hover-row: "#f3f3f7"
+  disabled-fill: "#ebebf0"
+  # Text
+  ink: "#0f141a"
+  ink-secondary: "#424650"
+  ink-meta: "#656871"
+  ink-disabled: "#8c8c94"
+  ink-inverse: "#f9f9fa"
+  # Rules
+  divider: "#c6c6cd"
+  divider-secondary: "#ebebf0"
+  border-control: "#8c8c94"
+  border-popover: "#b4b4bb"
+  # Status
+  success: "#00802f"
+  success-fill: "#effff1"
+  error: "#db0000"
+  error-fill: "#fff5f5"
+  warning: "#855900"
+  warning-fill: "#fffef0"
+  info: "#006ce0"
+  info-fill: "#f0fbff"
+  warning-banner: "#ffe347"
+  # Dark mode
+  dark-canvas: "#161d26"
+  dark-raised: "#1b232d"
+  dark-sunken: "#131920"
+  dark-ink: "#ebebf0"
+  dark-ink-body: "#c6c6cd"
+  dark-ink-meta: "#a4a4ad"
+  dark-divider: "#424650"
+  dark-border-control: "#656871"
 
 typography:
-  display:
-    fontFamily: 72 Brand Variable
-    fontSize: 57px
+  display-l:
+    fontFamily: Open Sans
+    fontSize: 42px
     fontWeight: 700
-    lineHeight: 62.7px
+    lineHeight: 48px
     letterSpacing: 0
-  hero-title:
-    fontFamily: 72 Brand Variable
-    fontSize: 36px
-    fontWeight: 500
-    lineHeight: 39.6px
-    letterSpacing: 0
-  section-title:
-    fontFamily: 72 Brand Variable
-    fontSize: 32px
-    fontWeight: 500
-    lineHeight: 35.2px
-    letterSpacing: 0
-  lead:
-    fontFamily: 72 Brand Variable
-    fontSize: 28px
-    fontWeight: 400
-    lineHeight: 30.8px
-    letterSpacing: 0
-  subhead:
-    fontFamily: 72 Brand Variable
-    fontSize: 20px
-    fontWeight: 500
-    lineHeight: 22px
-    letterSpacing: 0
-  body-lg:
-    fontFamily: 72 Brand Variable
-    fontSize: 20px
-    fontWeight: 400
+  heading-xl:
+    fontFamily: Open Sans
+    fontSize: 24px
+    fontWeight: 700
     lineHeight: 30px
     letterSpacing: 0
-  body:
-    fontFamily: 72 Brand Variable
-    fontSize: 18px
-    fontWeight: 400
-    lineHeight: 27px
-    letterSpacing: 0
-  button:
-    fontFamily: 72 Brand Variable
-    fontSize: 16px
-    fontWeight: 500
-    lineHeight: 17.6px
-    letterSpacing: 0
-  link:
-    fontFamily: 72 Brand Variable
-    fontSize: 16px
-    fontWeight: 400
+  heading-l:
+    fontFamily: Open Sans
+    fontSize: 20px
+    fontWeight: 700
     lineHeight: 24px
     letterSpacing: 0
-  nav-link:
-    fontFamily: 72 Brand Variable
-    fontSize: 15px
-    fontWeight: 400
-    lineHeight: 21px
+  heading-m:
+    fontFamily: Open Sans
+    fontSize: 18px
+    fontWeight: 700
+    lineHeight: 22px
     letterSpacing: 0
-  list-item:
-    fontFamily: 72 Brand Variable
-    fontSize: 15px
-    fontWeight: 350
-    lineHeight: 21px
+  heading-s:
+    fontFamily: Open Sans
+    fontSize: 16px
+    fontWeight: 700
+    lineHeight: 20px
     letterSpacing: 0
-  caption:
-    fontFamily: 72 Brand Variable
+  heading-xs:
+    fontFamily: Open Sans
+    fontSize: 14px
+    fontWeight: 700
+    lineHeight: 18px
+    letterSpacing: 0
+  body-m:
+    fontFamily: Open Sans
     fontSize: 14px
     fontWeight: 400
-    lineHeight: 21px
+    lineHeight: 20px
+    letterSpacing: 0
+  body-s:
+    fontFamily: Open Sans
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
+    letterSpacing: 0
+  button:
+    fontFamily: Open Sans
+    fontSize: 14px
+    fontWeight: 700
+    lineHeight: 20px
+    letterSpacing: 0
+  code:
+    fontFamily: Monaco, Menlo, Consolas, Courier Prime, Courier, monospace
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
     letterSpacing: 0
 
 rounded:
   none: 0px
-  sm: 4px
-  md: 8px
-  lg: 12px
+  badge: 4px
+  inline-token: 4px
+  focus-ring: 4px
+  input: 8px
+  item: 8px
+  dropdown: 8px
+  popover: 8px
+  token: 8px
+  tiles: 8px
+  alert: 12px
+  flashbar: 12px
+  dropzone: 12px
+  container: 16px
+  card: 16px
+  button: 20px
 
 spacing:
-  xxs: 2px
-  xs: 3px
-  sm: 8px
-  md: 9px
-  lg: 10px
-  xl: 12px
-  xxl: 15px
-  wide: 16px
-  section: 20px
-  giant: 24px
-  max: 32px
-  huge: 40px
-  hero: 48px
-  band: 56px
-  page: 72px
+  xxxs: 2px
+  xxs: 4px
+  xs: 8px
+  s: 12px
+  m: 16px
+  l: 20px
+  xl: 24px
+  xxl: 32px
+  xxxl: 40px
+
+motion:
+  responsive: { duration: 115ms, easing: "cubic-bezier(0, 0, 0, 1)" }
+  expressive: { duration: 165ms, easing: "cubic-bezier(0.84, 0, 0.16, 1)" }
+  complex: { duration: 250ms, easing: "cubic-bezier(0, 0, 0, 1)" }
 
 components:
-  nav-bar:
-    backgroundColor: "{colors.chrome}"
-    textColor: "{colors.ink-nav}"
-    typography: "{typography.nav-link}"
-    rounded: "{rounded.none}"
-    height: 60
-
-  nav-link:
-    backgroundColor: "{colors.chrome}"
-    textColor: "{colors.ink-nav}"
-    typography: "{typography.nav-link}"
-    rounded: "{rounded.none}"
-
-  product-tab:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-nav}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.none}"
-    height: 32
-
-  product-tab-active:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.primary}"
-    typography: "{typography.subhead}"
-    rounded: "{rounded.none}"
-    height: 44
-
-  breadcrumb:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-nav}"
-    typography: "{typography.nav-link}"
-    rounded: "{rounded.none}"
-    height: 17
-
-  hero-band:
-    backgroundColor: "{colors.primary-deep}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.body}"
-    rounded: "{rounded.none}"
-    height: 450
-
-  hero-title:
-    backgroundColor: "{colors.primary-deep}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.hero-title}"
-    rounded: "{rounded.none}"
-    height: 40
-
-  hero-display:
+  top-navigation:
+    backgroundColor: "#0f141a"
+    textColor: "{colors.ink-inverse}"
+    height: 56
+  side-navigation:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
-    typography: "{typography.display}"
-    rounded: "{rounded.none}"
-    height: 188
-
+    typography: "{typography.body-m}"
+    width: 280
+  container:
+    backgroundColor: "{colors.canvas}"
+    rounded: "{rounded.container}"
+    padding: 20px
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 12px 14px
-    height: 44
-
-  button-outline:
+    rounded: "{rounded.button}"
+    padding: 4px 20px
+  button-normal:
     backgroundColor: "{colors.canvas}"
-    textColor: "{colors.primary-deep}"
+    textColor: "{colors.primary}"
     typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 8px 9px
-
-  button-floating:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.md}"
-    padding: 16px 20px
-    height: 58
-
-  section-heading:
+    rounded: "{rounded.button}"
+    padding: 4px 20px
+  input:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
-    typography: "{typography.section-title}"
-    rounded: "{rounded.none}"
-    height: 35
-
-  lead-paragraph:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-lead}"
-    typography: "{typography.lead}"
-    rounded: "{rounded.none}"
-
-  body-copy:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-body}"
-    typography: "{typography.body}"
-    rounded: "{rounded.none}"
-
-  feature-title:
+    typography: "{typography.body-m}"
+    rounded: "{rounded.input}"
+    height: 32
+  table:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
-    typography: "{typography.subhead}"
-    rounded: "{rounded.none}"
-    height: 22
-
-  list-item:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-list}"
-    typography: "{typography.list-item}"
-    rounded: "{rounded.none}"
-    height: 38
-
-  meta-note:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-meta}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.none}"
-
-  text-link:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.primary}"
-    typography: "{typography.link}"
-    rounded: "{rounded.none}"
-
-  media-frame:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.lg}"
-
-  inline-anchor:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.primary}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.sm}"
-
-  band-neutral:
-    backgroundColor: "{colors.chrome}"
-    textColor: "{colors.ink-body}"
-    typography: "{typography.body}"
-    rounded: "{rounded.none}"
-
-  band-blue:
-    backgroundColor: "{colors.band-blue}"
-    textColor: "{colors.ink-body}"
-    typography: "{typography.body}"
-    rounded: "{rounded.none}"
-
-  band-lavender:
-    backgroundColor: "{colors.band-lavender}"
-    textColor: "{colors.ink-body}"
-    typography: "{typography.body}"
-    rounded: "{rounded.none}"
-
-  footer:
-    backgroundColor: "{colors.band}"
-    textColor: "{colors.ink-nav}"
-    typography: "{typography.nav-link}"
-    rounded: "{rounded.none}"
-
-  sky-panel:
-    backgroundColor: "{colors.sky}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.none}"
-
-  navy-hero:
-    backgroundColor: "{colors.navy}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.body}"
-    rounded: "{rounded.none}"
-
-  # ─── Examples (illustrative) ───
-  ex-pricing-tier:
-    description: "Tier card on the canvas ground with a hairline rule and an 8px corner."
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.giant}"
-  ex-pricing-tier-featured:
-    description: "Promoted tier, polarity-flipped onto the ink fill."
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.on-primary}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.giant}"
-  ex-product-selector:
-    description: "What's-included summary card, since the brand sells enterprise software rather than configurable goods."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.giant}"
-  ex-cart-drawer:
-    description: "Subscription summary with hairline-ruled line items, echoing the services feature grid."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.giant}"
-    item-divider: "{colors.hairline}"
-  ex-app-shell-row:
-    description: "Sidebar nav row; the active state is marked by the same blue the active product tab uses."
-    backgroundColor: "{colors.canvas}"
-    activeIndicator: "{colors.primary}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.xl} {spacing.wide}"
-  ex-data-table-cell:
-    description: "Table chrome with subhead headers over caption cells and hairline row rules."
-    headerBackground: "{colors.canvas}"
-    headerTypography: "{typography.caption}"
-    bodyTypography: "{typography.body}"
-    cellPadding: "{spacing.xl} {spacing.wide}"
-    rowBorder: "{colors.hairline}"
-  ex-auth-form-card:
-    description: "Sign-in card on the canvas ground with the brand's control chrome inside."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.giant}"
-  ex-modal-card:
-    description: "Modal dialog surface at the media frame's 12px corner."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.lg}"
-    padding: "{spacing.max}"
-  ex-empty-state-card:
-    description: "Empty-state frame on the canvas ground."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.lg}"
-    padding: "{spacing.huge}"
-    captionTypography: "{typography.body}"
-  ex-toast:
-    description: "Toast surface close to the primary button's own proportions."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.xl} {spacing.wide}"
-    typography: "{typography.body}"
-
+    typography: "{typography.body-m}"
+  alert:
+    rounded: "{rounded.alert}"
+  badge:
+    rounded: "{rounded.badge}"
 ---
+
+# Cloudscape — design system of the Shift UI
+
+This document is the design source of truth for every Shift screen. It replaces
+the earlier SAP-derived Design.md. Where code and this file disagree, this file
+wins and the code is fixed. It is distilled from three parts of
+[cloudscape.design](https://cloudscape.design/): **Foundation** (colours,
+typography, spacing, layout, density, motion, modes, accessibility),
+**Components** (how each control looks and behaves) and **Patterns** (how
+components combine to solve a recurring task). Pages on that site are the
+authority for details this file only summarises.
+
+> Cloudscape ships as React components. Shift is an Angular app, so the system is
+> applied as **tokens and rules**: `ui/src/styles.css` maps the Cloudscape
+> tokens onto the Tailwind utilities every page already uses (see *Mapping to
+> this project*). No Cloudscape component library is imported.
+
 ## Overview
 
-SAP's web surface is built like an application frame rather than a marketing site. A 60px bar in `{colors.chrome}` sits across the top, and on any product or services page a second rail drops beneath it carrying a breadcrumb and a row of tabs. That two-storey chrome is the first thing the design commits to: before a visitor reads a headline they have been told where they are in a very large catalogue, and the page below behaves like the content pane of that catalogue.
+Cloudscape is built for people who work in a product for hours: operators,
+planners, administrators. That asks for **information density, predictability and
+low visual noise**.
 
-What fills the pane is mostly `{colors.canvas}`. White covers between 57 and 69 percent of every page, and the design separates content by dropping in **broad flat bands** rather than by bordering or elevating anything. There are four of them and each does a different job: `{colors.chrome}` for a neutral section, `{colors.band}` for the footer, `{colors.band-blue}` for a highlighted strip, and `{colors.band-lavender}` for a softer one. They run edge to edge with square corners, so the page reads as a stack of full-width horizontal zones.
-
-Blue is the only colour that acts. `{colors.primary}` fills every button and every inline link; `{colors.primary-deep}` fills the solid hero band on interior pages and is also the label colour inside an outline button. The home page hero departs from both, running a deep navy gradient anchored on `{colors.navy}` behind a product lockup, which makes it the one surface on the site that is atmospheric rather than flat. Corners stay tight throughout: `{rounded.md}` on every control, `{rounded.lg}` on media, and nothing rounder anywhere.
-
-**Key Characteristics:**
-- A two-storey chrome — a `{colors.chrome}` global bar above a product tab rail — that frames the page like an application.
-- White canvas broken by four full-width flat bands (`{colors.chrome}`, `{colors.band}`, `{colors.band-blue}`, `{colors.band-lavender}`) with square edges.
-- One acting colour: `{colors.primary}` for controls and links, `{colors.primary-deep}` for the interior hero band.
-- A five-tier text ladder (`{colors.ink}` → `{colors.ink-lead}` → `{colors.ink-body}` → `{colors.ink-list}` → `{colors.ink-meta}`) that shifts hue as it descends, from pure black through warm grey into slate.
-- The brand's own variable typeface across a 350-to-700 weight range, so a 15px list item and a 15px nav link read as different classes at identical size.
-- Depth carried by band and gradient rather than by shadow; controls sit flat on their ground.
-- Corners capped at `{rounded.md}` for controls and `{rounded.lg}` for media — nothing on the site is a pill.
+- **White and grey with one blue.** Most of the interface is white surfaces and
+  neutral greys, so colour carries meaning. Blue means *you can act here*
+  (primary button, links, selection, focus). Red, green, amber and blue-info mean
+  *status*. Nothing else is coloured, apart from user data such as a shift's
+  own colour.
+- **Structure from borders and fills, depth only for overlap.** Containers,
+  cards and tables are flat: a 1px border or a change of fill. Shadows exist only
+  for things that sit above the page — popovers, dropdowns, modals, sticky
+  headers and columns, drawer triggers.
+- **A 4px grid.** Every padding, margin and size is a multiple of 4. A soft grid:
+  distances come from line height and the spacing scale, not from a baseline.
+- **Two densities.** *Comfortable* is the default; *compact* trims spacing for
+  data-heavy views. Users choose, and the choice is stored.
+- **Two modes.** Light first, dark second; both from the same tokens.
+- **Predictable.** The same task looks the same everywhere: create, edit, delete,
+  filter, empty, error and loading follow the patterns below.
 
 ## Colors
 
-### Brand & Accent
-- **SAP Blue** (`{colors.primary}` — #0057d2): the acting colour. Every filled button, every inline text link, and the active product tab.
-- **Deep Blue** (`{colors.primary-deep}` — #0040b0): the solid hero band on interior pages, and the label colour inside an outline button placed on white.
-- **On Primary** (`{colors.on-primary}` — #ffffff): the label on every blue fill and all type inside the hero band.
-- **Navy** (`{colors.navy}` — #022879): the anchor of the home page's hero gradient, the one atmospheric surface in the system.
-- **Sky** (`{colors.sky}` — #6bc0ff): a light blue panel used inside the services layout.
+All values are Cloudscape visual-refresh design tokens. Use the token name in
+styles, never a hard-coded value, so light and dark both work.
 
-### Surface
-- **Canvas** (`{colors.canvas}` — #ffffff): the working ground. Content panes, cards and most sections sit on it unchanged.
-- **Chrome** (`{colors.chrome}` — #f5f6f7): the global navigation bar, and the neutral band used to set a section apart.
-- **Band** (`{colors.band}` — #eaecee): the footer ground, and the largest single non-white surface on the home page.
-- **Band Blue** (`{colors.band-blue}` — #ebf8ff): a pale blue strip used to lift a section out of the white run.
-- **Band Lavender** (`{colors.band-lavender}` — #f7f4ff): a softer wash serving the same role on product pages, with a curved upper edge rather than a square one.
+### Action and accent
+
+| Role | Light | Dark | Where |
+|---|---|---|---|
+| Primary / accent | `#006ce0` | `#42b4ff` | primary button fill, links, selected control, focus ring, active tab |
+| Hover / pressed | `#002b66` | `#75cfff` | hover and active of primary, links and normal buttons |
+| Tint (hover fill) | `#f0fbff` | `#1b232d` | hover of normal and link buttons, selected item |
+| Tint (active fill) | `#d1f1ff` | `#333843` | pressed normal/link button |
+| Disabled | `#8c8c94` text, `#ebebf0` fill | `#8c8c94`, `#232b37` | disabled buttons |
+
+Blue is for **the one primary action of a page**, secondary actions, links and
+the accent of interactive elements. At most one primary button per page or
+container header. Use blue sparingly: it loses its meaning when it is everywhere.
+
+### Surfaces and rules
+
+| Role | Light | Dark |
+|---|---|---|
+| Page, container, header, input, button-normal | `#ffffff` | `#161d26` |
+| Raised (popover, dropdown) | `#ffffff` | `#1b232d` |
+| Sunken (dropdown item hover) | `#f3f3f7` | `#131920` |
+| Shaded cell, secondary band | `#f6f6f9` | `#1b232d` |
+| Divider | `#c6c6cd` | `#424650` |
+| Divider, secondary | `#ebebf0` | `#232b37` |
+| Control border (input, select, checkbox) | `#8c8c94` | `#656871` |
+| Popover / dropdown border | `#b4b4bb` | `#656871` |
+| Side navigation edge | `#c6c6cd` | `#424650` |
+
+The app-layout *toolbar* variant uses a slightly different page background to give
+data-heavy pages depth; the standard layout keeps the page and container the same.
 
 ### Text
-- **Ink** (`{colors.ink}` — #000000): headings at every level. SAP sets its headlines in true black, not a softened near-black.
-- **Ink Lead** (`{colors.ink-lead}` — #3c3c3c): the 28px lead paragraph that follows a display headline.
-- **Ink Body** (`{colors.ink-body}` — #223548): body copy. A slate rather than a grey, which is what separates the paragraph tier from the lead tier.
-- **Ink List** (`{colors.ink-list}` — #354a5f): list items, set one step lighter than body.
-- **Ink Meta** (`{colors.ink-meta}` — #475e75): captions and footnotes, the quietest legible tier.
-- **Ink Nav** (`{colors.ink-nav}` — #545454): navigation links, breadcrumbs and tab labels. The only text colour that is a neutral grey rather than a slate, which is how the chrome stays visually separate from the content.
 
-### Semantic
-- **Hairline** (`{colors.hairline}` — #475e75): the rule on an outline button. The same value as `{colors.ink-meta}`, used as a border rather than as type.
+| Role | Light | Dark |
+|---|---|---|
+| Heading, body, label | `#0f141a` | `#ebebf0` / `#c6c6cd` |
+| Secondary body, group label | `#424650` | `#c6c6cd` |
+| Secondary / description / placeholder / counter | `#656871` | `#a4a4ad` |
+| Disabled | `#b4b4bb` (inactive) / `#8c8c94` (button) | `#656871` |
+| Link, accent | `#006ce0` | `#42b4ff` |
+| Inverse (on dark fill) | `#f9f9fa` | `#f9f9fa` |
+
+### Status
+
+| Status | Text/icon (light · dark) | Border | Fill (light · dark) |
+|---|---|---|---|
+| Success | `#00802f` · `#2bb534` | same | `#effff1` · `#001401` |
+| Error | `#db0000` · `#ff7a7a` | same | `#fff5f5` · `#1f0000` |
+| Warning | `#855900` · `#fbd332` | same | `#fffef0` · `#191100` |
+| Info | `#006ce0` · `#42b4ff` | same | `#f0fbff` · `#001129` |
+| Inactive / pending | `#656871` · `#a4a4ad` | — | — |
+
+Solid notification fills (flashbar): blue `#006ce0`, green `#00802f`, red
+`#db0000`, grey `#424650`, yellow `#ffe347` (dark text). Status is encoded by
+colour **and** an icon and a label — never colour alone.
+
+### Data visualisation
+
+Chart series use the Cloudscape categorical palette (`color-charts-*`), not the
+brand blue; every colour has contrast-graded steps (300–1200). Do not use red and
+green as the only difference between two series. Threshold lines use status
+colours. See the *Data visualization colors* foundation page for the full ramp.
 
 ## Typography
 
-### Font Family
-The whole system is set in SAP's own variable typeface, 72 Brand Variable. There is no second family and no monospace. What the variable axis buys is a weight range wider than most corporate systems use — 350, 400, 500 and 700 all appear — and the design leans on it hardest at the small end, where three roles share the 14–16px range and are separated by weight alone.
+**Open Sans** is the typeface (`Open Sans, Helvetica Neue, Roboto, Arial,
+sans-serif`). Weights: 300 for large display, 400 body, 700 for emphasis,
+headings and buttons. Monospace (`Monaco, Menlo, Consolas, Courier`) only for
+code, IDs, IP/MAC addresses and tabular dynamic values. No letter-spacing.
 
-The clearest example is at 15px. `{typography.nav-link}` is 400 in `{colors.ink-nav}` grey; `{typography.list-item}` is 350 in `{colors.ink-list}` slate. Same size, same family, and yet a reader parses one as chrome and the other as content. A system without a sub-400 weight could not make that distinction without changing size or colour.
+| Style | Size / line | Weight | Tag | Use |
+|---|---|---|---|---|
+| Display large | 42 / 48 | 700 or 300 | — | home title, dashboard number highlights |
+| Heading x-large | 24 / 30 | 700 | `h1` | page title |
+| Heading large | 20 / 24 | 700 | `h2` | container title |
+| Heading medium | 18 / 22 | 700 | `h3` | card section, key/value column title, help panel section |
+| Heading small | 16 / 20 | 700 | `h4` | paragraph title |
+| Heading x-small | 14 / 18 | 700 | `h5` | section within a paragraph |
+| Body medium | 14 / 20 | 400 | `p` | body, table cells, controls |
+| Body small | 12 / 16 | 400 | `small` | descriptions, constraint text, field errors, wizard step labels |
+| Code | 12 / 16 | 400 | `code` | code and output |
+| Preformatted | 14 / 20 | 400 | `pre` | code blocks |
 
-Line height splits cleanly by role. Headings are set tight at roughly 1.1 — `{typography.display}` runs 57px on 62.7px, `{typography.section-title}` 32px on 35.2px — while body roles open to 1.5, with `{typography.body-lg}` at 20px on 30px. `{typography.button}` is set solid at 16px on 17.6px, which is what lets a 44px button hold its label without vertical drift.
+Rules: one `h1` per page; headings follow importance, not looks; sentence case
+everywhere except product names; nothing under 12px; lists are parallel and
+punctuated consistently; no icons in page, section or sub-section headings.
 
-### Hierarchy
+## Layout and spacing
 
-| Token | Size | Weight | Line Height | Letter Spacing | Use |
-|---|---|---|---|---|---|
-| `{typography.display}` | 57px | 700 | 62.7px | 0 | Home page display headline |
-| `{typography.hero-title}` | 36px | 500 | 39.6px | 0 | Interior page hero title |
-| `{typography.section-title}` | 32px | 500 | 35.2px | 0 | Section headings |
-| `{typography.lead}` | 28px | 400 | 30.8px | 0 | Lead paragraph |
-| `{typography.subhead}` | 20px | 500 | 22px | 0 | Feature titles, active tab |
-| `{typography.body-lg}` | 20px | 400 | 30px | 0 | Large body copy |
-| `{typography.body}` | 18px | 400 | 27px | 0 | Body copy |
-| `{typography.button}` | 16px | 500 | 17.6px | 0 | Button labels |
-| `{typography.link}` | 16px | 400 | 24px | 0 | Inline text links |
-| `{typography.nav-link}` | 15px | 400 | 21px | 0 | Navigation, breadcrumb |
-| `{typography.list-item}` | 15px | 350 | 21px | 0 | List items |
-| `{typography.caption}` | 14px | 400 | 21px | 0 | Captions, tab labels, footnotes |
+**4px grid, soft.** The spacing scale (use tokens; some are density-scaled):
 
-### Principles
-Headings are black and tight; everything below them is slate and open. That single contrast does most of the hierarchy work, and it is why the system needs so few sizes — twelve roles cover three page templates.
-
-Tracking is left at zero everywhere. For a typeface designed in-house that is a statement of confidence: the metrics are already tuned for the sizes the system uses, so nothing needs correcting.
-
-### Note on Font Substitutes
-72 Brand Variable is proprietary. A substitute needs a genuine variable weight axis reaching below 400, because the 350 list-item weight is load-bearing — collapsing it to 400 erases the distinction between a list item and a nav link at 15px. Among open faces, Inter Variable or Source Sans 3 Variable come closest in width and x-height; whichever is used, carry the line heights in the table across verbatim rather than accepting the substitute's defaults, since the tight heading leading is what keeps the display sizes from feeling loose.
-
-## Layout
-
-### Spacing System
-- **Base unit**: 8px, with a fine sub-step at the small end for control padding.
-- **Tokens**: `{spacing.xxs}` 2px · `{spacing.xs}` 3px · `{spacing.sm}` 8px · `{spacing.md}` 9px · `{spacing.lg}` 10px · `{spacing.xl}` 12px · `{spacing.xxl}` 15px · `{spacing.wide}` 16px · `{spacing.section}` 20px · `{spacing.giant}` 24px · `{spacing.max}` 32px · `{spacing.huge}` 40px · `{spacing.hero}` 48px · `{spacing.band}` 56px · `{spacing.page}` 72px
-- Controls sit at the tight end: `{component.button-primary}` pads `12px 14px` and `{component.button-outline}` `8px 9px`. The large steps from `{spacing.max}` upward are reserved for the vertical rhythm between bands.
-
-### Grid & Container
-The content column is centred and capped, with the chrome running full-bleed above it. Product pages centre their hero — headline, subcopy and a single button stacked on the axis — while the services hero splits left-text against a right-hand image. Feature content resolves into two columns; the services page runs a 2×2 grid separated by hairlines rather than by card edges. The footer divides into link columns above a legal strip.
-
-Hero treatment is the clearest per-template difference. The home page runs a full-bleed navy gradient, the services page a flat `{colors.primary-deep}` band at 450px, and the product page no band at all — just centred type on `{colors.canvas}` above an illustration. Three templates, three hero strategies, one chrome.
-
-### Whitespace Philosophy
-Because nothing is bordered and nothing is elevated, the gap between blocks is what groups them. Sections are separated by large vertical intervals and, where a stronger break is needed, by switching the band colour. The bands are the punctuation of the page: a run of white, a grey interval, more white, a pale blue strip. Within a band the spacing tightens considerably, which is what keeps a dense feature grid readable directly beneath an open hero.
-
-### Responsive Strategy
-
-#### Breakpoints
-| Name | Width | Key Changes |
+| Token | px | Typical use |
 |---|---|---|
-| Small mobile | < 480px | Single column; tab rail scrolls horizontally; hero type drops to the 36px tier |
-| Mobile | 480–767px | Single column; nav collapses to a menu; two-column features stack |
-| Tablet | 768–1023px | Two-column features hold; breadcrumb truncates; hero image moves below its text |
-| Laptop | 1024–1279px | Full grid; tab rail shows all tabs; hero returns to side-by-side |
-| Desktop | 1280–1439px | Centred content column at full width |
-| Wide | ≥ 1440px | Gutters absorb the extra width; bands stay full-bleed |
+| xxxs | 2 | container header ↔ description |
+| xxs | 4 | form-field label ↔ control |
+| xs | 8 | between buttons in an action stripe; icon ↔ label |
+| s | 12 | popover vertical padding |
+| m | 16 | page header ↔ content; vertical space inside a card |
+| l | 20 | grid gutter; container horizontal padding; between form fields |
+| xl | 24 | between tasks in a panel |
+| xxl | 32 | indent of grouped options |
+| xxxl | 40 | app-layout and split-panel content padding on large screens |
 
-The system declares an unusually dense set of media queries — well over thirty across the three templates — which is what a catalogue this large needs when the same chrome has to host very different page bodies.
+Proximity expresses relation: closer = related. Use larger steps for higher
+hierarchy; use white space as an active design element.
 
-#### Touch Targets
-`{component.button-floating}` clears 44×44 WCAG-AAA comfortably at 58px, and `{component.button-primary}` meets it exactly at 44px. `{component.product-tab-active}` reaches 44px while the inactive `{component.product-tab}` sits at 32px, and `{component.breadcrumb}` at 17px is a wayfinding label rather than a primary target. On touch widths the inactive tabs are the first thing that should grow.
+**Application layout.** One app layout per product, 100% of width and height:
+collapsible **side navigation** on the left, **breadcrumbs**, **flashbar**,
+**main content**, collapsible **tools/help panel** on the right. The *toolbar*
+app layout suits productivity tools with dense, interactive content (Shift's
+case); the standard layout suits browsing and documentation. Page content uses
+**containers** in a 12-column grid with a 20px gutter; use *column layout*,
+*grid* and *space between* instead of ad-hoc margins.
 
-#### Collapsing Strategy
-The global bar collapses its links behind a menu but keeps the logo, search and account affordances at every width. The product tab rail becomes a horizontal scroller rather than wrapping, so the active tab stays anchored. Two-column feature blocks stack, the 2×2 grid becomes a single column with its hairlines retained, and the hero image moves below its text rather than shrinking beside it. Bands keep their full-bleed width at every size; only their inner padding compresses.
+**Responsive.** Breakpoints at 465, 620, 688, 912, 1082, 1397px
+(xxs…xl). Navigation and tools collapse into drawers on small screens; tables
+scroll horizontally inside their container; touch targets are at least 44px on
+touch devices. Content reflows, it is never cut off or scaled.
 
-#### Image Behavior
-Product imagery is composited rather than photographic-only: a photograph sits inside a `{rounded.lg}` frame with floating UI cards and dotted connector lines arranged around it, so the illustration explains a workflow rather than decorating the section. Video thumbnails carry a centred round play affordance. Partner and customer logos appear as small monochrome lockups inside the imagery itself. Nothing is cropped to a uniform ratio; each frame is sized to its composition.
+**Bidirectional.** Use logical properties (start/end) so right-to-left works.
 
-## Elevation & Depth
+## Content density
 
-| Level | Treatment | Use |
+Two modes, applied to the whole app at once and never mixed.
+
+| | Comfortable (default) | Compact |
 |---|---|---|
-| 0 | Canvas, no border | Content panes, most sections |
-| 1 | Flat band — `{colors.chrome}`, `{colors.band}`, `{colors.band-blue}` or `{colors.band-lavender}` | Section separation, footer |
-| 2 | Solid colour band — `{colors.primary-deep}` | Interior page hero |
-| 3 | Gradient — navy anchored on `{colors.navy}`, or the purple-to-blue promo strip | Home hero, event strip |
-| 4 | Soft drop shadow | Floating UI cards inside product illustrations |
+| Purpose | readability, mixed and touch use | data-intensive views |
+| Input height | 32px | 28px |
+| Button padding (v/h) | 4 / 20px | 2 / 16px |
+| Scaled spacing xxs · xs · s · m · l · xl · xxl · xxxl | 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 | 2 · 4 · 8 · 12 · 16 · 20 · 24 · 32 |
+| Card padding (v/h) | 16 / 20px | 12 / 20px |
+| Side-nav item height | 28px | 24px |
 
-The system is flat by default. Buttons carry no elevation, cards carry no border, and sections carry no rule. The only genuine shadow in the design lives inside the product illustrations, where small white cards float above a photograph — and that is precisely the point: shadow is reserved for depicting an interface, not for building one.
+Compact is **not** fully applied to informational components (help panel, alert,
+flashbar, validation messages) or to targets with little room (select, multiselect,
+autosuggest and date-picker dropdowns, charts). Comfortable is always the default;
+users can always switch (see *Density settings*); the choice is stored per user.
 
-### Decorative Depth
-Two gradients do the atmospheric work. The home hero runs a deep navy field anchored on `{colors.navy}`, dark at the left edge and opening toward blue behind the product lockup. The event promo strip runs violet into blue across a short full-width bar. Beyond those, the `{colors.band-lavender}` section on product pages carries a curved upper edge rather than a straight one, the single place where the system's otherwise square band geometry softens.
+## Elevation, borders and fills
 
-## Shapes
+**Flat and robust.** Surfaces do not carry shadows.
 
-### Border Radius Scale
+- **Shadow** is for what overlaps or is fixed: popover, dropdown, modal, sticky
+  flashbar, sticky table header and first/last column, split panel at the bottom,
+  drawer triggers and drag states. Value: `0 4px 20px 1px rgba(0, 7, 22, 0.10)`
+  (light), a darker equivalent in dark mode. An **inner shadow** marks overflow and
+  fixed headers/columns. A transient overlay also gets a 2px border.
+- **Borders.** 1px separates layout elements (containers, cards, panels, dividers,
+  table rows); 2px marks interactive or emphasised objects (buttons, tokens,
+  selected card, popover, alert). Dividers are used sparingly and consistently:
+  expandable sections, column layouts, table columns, container/modal footers,
+  navigation headers, tab headers.
+- **Fills.** Dark solid fill + white text for what matters most (primary button,
+  flash, badge, selected checkbox/toggle/radio). Light fill + matching darker
+  border for emphasised content (alert, selected card/tile/row, token). Most
+  elements are outline only.
+- **Radius** (smaller elements nested in others are rounded):
 
-| Token | Value | Use |
-|---|---|---|
-| `{rounded.none}` | 0px | Every band, the chrome, the tab rail, the footer |
-| `{rounded.sm}` | 4px | Inline anchor surfaces |
-| `{rounded.md}` | 8px | Every button and control |
-| `{rounded.lg}` | 12px | Media frames and illustration surfaces |
+| Element | Radius |
+|---|---|
+| Badge, inline token, focus ring | 4px |
+| Input, select, textarea, dropdown, popover, token, tiles, item | 8px |
+| Alert, flashbar, dropzone | 12px |
+| Container, card | 16px |
+| Button | 20px |
+| Avatar, dot, switch knob | full circle |
 
-The scale is short and it stops early. Nothing on this site is a pill, and nothing is a circle except the play affordance on a video thumbnail. Controls get 8px, media gets 12px, and full-width regions get nothing at all — which is the rule that gives the page its horizontal, banded character. A rounded band would read as a card; a square one reads as a zone, and zones are what this layout is made of.
+- **States.** Focus: 2px accent outline (offset 2px; inputs use the accent border).
+  Selected: accent border and tint fill. Hover: tint fill, never a shadow.
+  Error: error border (field also gets an 8px inline-start bar). Disabled:
+  `#8c8c94` on `#ebebf0`. Read-only: no border change, grey value. Always provide a
+  text reason for a disabled action where it is not obvious.
 
-### Photography Geometry
-Photographs appear inside `{rounded.lg}` frames, never full-bleed and never cropped to a fixed ratio. The signature treatment surrounds a photograph with small white UI cards on dotted connector lines, so the image and the interface elements together describe a task. Logos are small monochrome lockups placed inside the frame rather than in a separate strip.
+## Iconography
+
+16px line icons on a 4px grid, 2px stroke; sizes: normal 16, medium 20, big 32,
+large 48. Colour follows the surrounding component and state. Always pair status
+icons with a label; no icons in headings; do not combine icons into compound
+objects. Custom icons are 16×16 SVG strokes without fixed width, height or colour.
+
+## Motion
+
+Purposeful, focused, unobtrusive. Three transforms: **scale** (modal reveals),
+**fade** (dropdowns, popovers), **slide** (navigation, help and split panels from
+the side they belong to). Durations: **115ms** responsive (dropdowns, popovers,
+tooltips), **165ms** expressive (links, error icon shake), **250ms** complex.
+Easings: responsive `cubic-bezier(0,0,0,1)`, sticky `cubic-bezier(1,0,.83,1)`,
+expressive `cubic-bezier(.84,0,.16,1)`. Honour `prefers-reduced-motion`: durations
+become zero.
+
+## Visual modes and visual context
+
+- **Light** is the default and the first build; **dark** follows from the same
+  tokens (page `#161d26`, accent `#42b4ff`, text `#ebebf0`). Offer a toggle; keep
+  the whole app in one mode. Images need dark variants; SVGs use tokens.
+- **Visual context** adapts components inside special areas: the top navigation
+  (dark grey `#0f141a` in both modes), a dark page header, flashbar and alert fills,
+  and the toolbar layout's page background. Components placed there keep 4.5:1
+  contrast.
+
+## Accessibility
+
+WCAG 2.1 AA minimum. Text and icons ≥ 4.5:1 (large text, non-text UI ≥ 3:1) in both
+modes. Every interactive control is reachable and operable by keyboard with a
+visible focus ring; focus order follows reading order; dialogs trap focus and
+return it on close; focus moves deliberately after content changes (new page, closed
+modal, deleted row). Provide accessible names for icon-only buttons, live regions
+for asynchronous results and errors, and never rely on colour alone. Respect
+reduced motion, text resize to 200% and reflow at 320px.
 
 ## Components
 
-> **No hover states documented.** Every component below documents its default state only. Variants live as separate entries in the `components:` front matter and are described in their own sub-blocks.
+How the components Shift uses are drawn (full catalogue: cloudscape.design/components).
 
-### Chrome
+- **Button.** Four variants, all 20px-radius and bold 14px: **primary** (blue fill,
+  white text; one per page/container), **normal** (white, 2px blue border, blue
+  text), **link** (no border, blue text), **icon**/inline-icon. Disabled uses the
+  grey pair. A loading button keeps its width and shows a spinner. Button groups sit
+  in an *action stripe* with 8px gaps; the primary action goes last.
+- **Container.** White, 1px border, 16px radius, 20px horizontal padding, header with
+  a `h2` and an action area, description under it, footer optional with a divider.
+- **Cards and tiles.** Card: container with 16px radius, 1px border; selected 2px
+  accent border and tint. Tiles: 8px radius selectable options.
+- **Form field.** Label (bold 14px), description (`#656871`, 12px), control, error
+  (error colour with icon, 12px), constraint text. 20px between fields. Inputs: 32px
+  high, 8px radius, `#8c8c94` border, focused accent border, error red border.
+- **Table.** Header row bold, hairline row dividers, columns separated by a divider,
+  sticky header, striped and shaded cells are optional, hover `#f3f3f7`, selected row
+  tint. Header has title, counter ("Resources (12)"), description and actions;
+  filter, preferences (density, columns) and pagination sit above and below.
+- **Tabs.** 16px bold; active tab has accent text and a 4px bottom bar; used to split
+  one object into views, not for navigation between pages.
+- **Alert.** Inline, 12px radius, 2px border and light status fill, icon, optional
+  header and action; one alert per concern. **Flashbar.** Page-level, solid fill,
+  dismissible, stacked; for results of actions and long-running process status.
+- **Modal.** Scales in over a dimmed page, 8px radius, header, body, footer with
+  `Cancel` (link/normal) and the primary action; shadow allowed.
+- **Popover / tooltip.** 8px radius, 2px border, shadow; reveal 115ms.
+- **Badge** (4px radius, solid fill), **status indicator** (icon + text, status
+  colour), **token** (8px radius, 2px border), **breadcrumbs**, **side navigation**
+  (active link: accent text and an accent bar, items 28px), **top navigation**
+  (dark `#0f141a`, 56px), **help panel** (right drawer), **progress bar**,
+  **spinner**, **skeleton**, **steps/wizard**, **expandable section**, **toggle**,
+  **segmented control** — all via tokens.
 
-**`nav-bar`** — The global bar.
-- Background `{colors.chrome}`, text `{colors.ink-nav}`, type `{typography.nav-link}`, rounded `{rounded.none}`, height 60. Full-bleed, square, and the same on every template.
+## Patterns
 
-**`nav-link`** — An item within it.
-- Background `{colors.chrome}`, text `{colors.ink-nav}`, type `{typography.nav-link}`, rounded `{rounded.none}`.
+Reusable combinations of components that answer a task. Shift follows them for every
+screen of the same kind.
 
-**`breadcrumb`** — The trail above a product tab rail.
-- Background `{colors.canvas}`, text `{colors.ink-nav}`, type `{typography.nav-link}`, rounded `{rounded.none}`, height 17.
+### General
 
-**`product-tab`** — An inactive tab in the product rail.
-- Background `{colors.canvas}`, text `{colors.ink-nav}`, type `{typography.caption}`, rounded `{rounded.none}`, height 32.
+- **Actions.** *Global actions* (create, import) live in the page or container header;
+  *in-context actions* apply to a selected row or an item and sit in that item's
+  header or row. The primary action is blue; the rest are normal or link buttons;
+  destructive actions never take the primary colour. Group more than three in a
+  dropdown (*Actions*).
+- **Empty states.** No data: heading ("No employees"), optional description, one
+  **secondary** button with the next step ("Add employee"). Zero results after a
+  filter: "No matches" with *Clear filter*. An absent value shows `-`.
+- **Errors and validation.** Make messages actionable, written for people, never raw
+  machine text. Field errors appear under the field (error icon + red text) on blur
+  or submit; a page-level problem uses an alert in the form, an action failure uses a
+  flashbar, a data-load failure uses an alert inside the empty area with *Retry*.
+  Do not promise what the system does not do. Error summaries link to the field.
+- **Loading and refreshing.** Skeleton or spinner while loading with a text label;
+  keep existing data visible during a refresh; show *Last updated &lt;timestamp&gt;*
+  after a manual refresh; progressive-loading and refresh errors are shown in place
+  with a retry.
+- **Disabled and read-only.** Disable an action until its precondition is met and
+  say why in a tooltip or description; use read-only for visible values the user may
+  not change.
+- **Unsaved changes.** Leaving a form with edits opens a modal ("Discard changes?"
+  with *Discard* and *Stay*); no prompt if nothing was entered.
+- **Filtering.** Property filter or text filter above a collection; matches counter;
+  *Clear filter*; filters persist per user when returning to a view; filter sets can
+  be saved by name.
+- **Selection.** Row selection with checkboxes (multi) or radios (single); bulk
+  actions act on the selection and are disabled when it is empty.
+- **Notifications and feedback.** Flashbar for outcomes of actions and process
+  states; confirmation text names the resource ("Employee Anna created"); offer *Undo*
+  when the action is reversible.
+- **Timestamps.** Absolute for audit and history, relative ("5 minutes ago") with the
+  absolute value in a tooltip for recent activity; include the time zone where it
+  matters.
+- **Density settings.** *Comfortable* / *compact* choice in an appearance modal
+  reached from the last side-navigation link; stored for all pages.
+- **Service navigation.** Side navigation lists the service's primary destinations
+  with the current page marked; top navigation holds the service name, global search,
+  settings and the user menu. Breadcrumbs show the path above the page title.
+- **Dashboards.** Static or configurable grid of container items (charts, key
+  values, status lists); each item has a header, content and an empty/error state;
+  configurable boards use drag-and-drop with a keyboard alternative.
+- **Help and onboarding.** Info links open a help panel with the explanation;
+  first-run tutorials guide through tasks; hero header only on a home page.
 
-**`product-tab-active`** — The selected tab.
-- Background `{colors.canvas}`, text `{colors.primary}`, type `{typography.subhead}`, rounded `{rounded.none}`, height 44. Marked by a blue underline and a step up in both size and weight, which is why it reads as selected without any fill.
+### Resource management
 
-### Heroes
+- **View resources.** *Table view* is the default for collections (sort, filter,
+  pagination or progressive loading, preferences, empty/error/loading states, bulk
+  actions); *card view* when images or rich summaries matter; *split view* with a
+  details panel; grouped and nested tables for hierarchies.
+- **Create.** Breadcrumb ends with *Create &lt;resource&gt;*; page title starts with a
+  verb; a single container for simple forms (**single page create**), steps for long
+  ones (**multipage create**), a modal for a **sub-resource**. Keep the primary
+  section short, offer good defaults ("one-click create"), validate inline, and end
+  with *Cancel* and the primary *Create &lt;resource&gt;* in a sticky footer. Confirm in
+  a flashbar and open the new resource.
+- **Edit.** **Page edit** reuses the create form with *Save changes*; **inline edit**
+  for single table cells (edit icon, input, save/cancel, error in place);
+  **attribute editing** for a few fields on a details page.
+- **Delete.** *One-click* for cheap, undoable items (with undo); *simple
+  confirmation* modal for resources that are hard to recreate — title "Delete
+  &lt;type&gt;", name the resource in bold, say it can't be undone, state the
+  consequences in an info alert, buttons *Cancel* / *Delete*; *additional
+  confirmation* (type the name or "confirm") for resources with wide impact.
+- **Details.** A details page has a header with the name and page actions, a status
+  summary, key/value containers, and tabs for related views; a *hub* page links to
+  related resources.
 
-**`hero-band`** — The solid interior hero.
-- Background `{colors.primary-deep}`, text `{colors.on-primary}`, type `{typography.body}`, rounded `{rounded.none}`, height 450. Full-bleed and square.
+## Mapping to this project
 
-**`hero-title`** — Its headline.
-- Background `{colors.primary-deep}`, text `{colors.on-primary}`, type `{typography.hero-title}`, rounded `{rounded.none}`, height 40.
+`ui/src/styles.css` carries the tokens; pages use only utilities and shared
+components, never raw hex.
 
-**`hero-display`** — The home page headline, set on white rather than in a band.
-- Background `{colors.canvas}`, text `{colors.ink}`, type `{typography.display}`, rounded `{rounded.none}`, height 188. The largest type in the system and the only role at weight 700.
-
-**`navy-hero`** — The home page hero field.
-- Background `{colors.navy}`, text `{colors.on-primary}`, type `{typography.body}`, rounded `{rounded.none}`. A gradient anchored on navy rather than a flat fill, carrying a product lockup on its right.
-
-### Buttons
-
-**`button-primary`** — The standard filled action.
-- Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.button}`, rounded `{rounded.md}`, padding `12px 14px`, height 44.
-
-**`button-outline`** — Its quiet partner, used beside a filled button in a hero.
-- Background `{colors.canvas}`, text `{colors.primary-deep}`, type `{typography.button}`, rounded `{rounded.md}`, padding `8px 9px`. Bounded by a `{colors.hairline}` rule; the label is the deeper blue rather than the standard one.
-
-**`button-floating`** — The persistent contact affordance pinned to the lower right.
-- Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.caption}`, rounded `{rounded.md}`, padding `16px 20px`, height 58. The tallest control in the system and the only one that follows the page.
-
-### Content
-
-**`section-heading`** — A section title.
-- Background `{colors.canvas}`, text `{colors.ink}`, type `{typography.section-title}`, rounded `{rounded.none}`, height 35.
-
-**`lead-paragraph`** — The paragraph that follows a display headline.
-- Background `{colors.canvas}`, text `{colors.ink-lead}`, type `{typography.lead}`, rounded `{rounded.none}`. Set at 28px in the one grey that appears nowhere else.
-
-**`body-copy`** — Standard prose.
-- Background `{colors.canvas}`, text `{colors.ink-body}`, type `{typography.body}`, rounded `{rounded.none}`.
-
-**`feature-title`** — The heading inside a feature block.
-- Background `{colors.canvas}`, text `{colors.ink}`, type `{typography.subhead}`, rounded `{rounded.none}`, height 22.
-
-**`list-item`** — An entry in a linked list.
-- Background `{colors.canvas}`, text `{colors.ink-list}`, type `{typography.list-item}`, rounded `{rounded.none}`, height 38. Weight 350, the lightest setting in the system.
-
-**`meta-note`** — Captions and footnotes.
-- Background `{colors.canvas}`, text `{colors.ink-meta}`, type `{typography.caption}`, rounded `{rounded.none}`.
-
-**`text-link`** — An inline link.
-- Background `{colors.canvas}`, text `{colors.primary}`, type `{typography.link}`, rounded `{rounded.none}`. Usually trailed by a chevron.
-
-**`inline-anchor`** — A small anchored surface within running content.
-- Background `{colors.canvas}`, text `{colors.primary}`, type `{typography.caption}`, rounded `{rounded.sm}`. The only place the 4px corner is used.
-
-**`media-frame`** — The container around a photograph or illustration.
-- Background `{colors.canvas}`, text `{colors.ink}`, type `{typography.caption}`, rounded `{rounded.lg}`.
-
-### Bands
-
-**`band-neutral`** — A section set apart on the chrome grey.
-- Background `{colors.chrome}`, text `{colors.ink-body}`, type `{typography.body}`, rounded `{rounded.none}`.
-
-**`band-blue`** — The pale blue variant.
-- Background `{colors.band-blue}`, text `{colors.ink-body}`, type `{typography.body}`, rounded `{rounded.none}`.
-
-**`band-lavender`** — The softest variant, used on product pages.
-- Background `{colors.band-lavender}`, text `{colors.ink-body}`, type `{typography.body}`, rounded `{rounded.none}`. The one band whose upper edge curves.
-
-**`sky-panel`** — A light blue panel inside the services layout.
-- Background `{colors.sky}`, text `{colors.ink}`, type `{typography.body}`, rounded `{rounded.none}`.
-
-**`footer`** — The link columns and legal strip.
-- Background `{colors.band}`, text `{colors.ink-nav}`, type `{typography.nav-link}`, rounded `{rounded.none}`. The largest single non-white surface on the home page.
-
-### Examples (illustrative)
-
-> Kit-mirror demonstration surfaces. These are not brand-native components — they are the ten SaaS UI patterns downstream consumers re-skin, stamped here with this brand's own primitives so every example surface resolves against the documented spec rather than a template default.
-
-**`ex-pricing-tier`** — A tier card on the canvas ground with a `{colors.hairline}` rule, `{rounded.md}` corner and `{spacing.giant}` interior.
-
-**`ex-pricing-tier-featured`** — The promoted tier, polarity-flipped onto `{colors.ink}` with `{colors.on-primary}` text.
-
-**`ex-product-selector`** — A what's-included summary card, since the brand sells enterprise software rather than configurable goods. `{rounded.md}` at `{spacing.giant}`.
-
-**`ex-cart-drawer`** — A subscription summary with `{colors.hairline}` rules between line items, echoing the services page's hairline-separated feature grid.
-
-**`ex-app-shell-row`** — A sidebar nav row at `{rounded.md}`, marked active by `{colors.primary}` — the same blue the active product tab uses.
-
-**`ex-data-table-cell`** — Table chrome with `{typography.subhead}` headers over `{typography.caption}` cells and `{colors.hairline}` row rules, padded `{spacing.xl} {spacing.wide}`.
-
-**`ex-auth-form-card`** — A sign-in card on the canvas ground at `{rounded.md}` with `{spacing.giant}` of interior room.
-
-**`ex-modal-card`** — A modal surface at `{rounded.lg}`, the media frame's corner, with `{spacing.max}` interior.
-
-**`ex-empty-state-card`** — An empty-state frame at `{rounded.lg}` with `{spacing.huge}` of room.
-
-**`ex-toast`** — A toast at `{rounded.md}` padded `{spacing.xl} {spacing.wide}`, close to the primary button's own proportions.
+| Cloudscape | Utility / component |
+|---|---|
+| Primary `#006ce0` / hover `#002b66` | `brand-500` / `brand-600` (also `primary`, `primary-deep`) |
+| Page, container | `bg-white` (dark `#161d26`) |
+| Shaded / secondary band | `bg-chrome` (= `gray-50`), `bg-band` (= `gray-100`), `bg-band-blue` (= `brand-50`) |
+| Text: heading/body → secondary → meta | `text-gray-900` → `text-gray-700` → `text-gray-500` |
+| Divider / control border | `border-gray-300` / `border-gray-400`; hairline `ring-hairline` |
+| Status | `success-*`, `error-*`, `warning-*`, `brand-*` (info) |
+| Radius | `rounded-sm` 4px, `rounded-lg` 8px, `rounded-xl` 12px, `rounded-2xl` 16px; buttons `rounded-[20px]` via `app-button` |
+| Type styles | `type-page-title`, `type-container-title`, `type-card-title`, `type-body`, `type-caption`, `type-label` |
+| Density | `data-density="compact"` on `<html>` scales `--spacing`-based utilities |
+| Overlay elevation | `shadow-overlay` only on dropdowns, popovers, modals, sticky headers |
 
 ## Do's and Don'ts
 
 ### Do
-- Keep `{colors.primary}` for things that act — buttons, inline links, the active tab — and let everything else stay neutral.
-- Separate sections with a full-width band rather than a border or a shadow. The bands are this layout's punctuation.
-- Run every band square. `{rounded.none}` at full width is what makes a zone read as a zone.
-- Use the weight axis at small sizes. `{typography.list-item}` at 350 and `{typography.nav-link}` at 400 are the same size on purpose.
-- Set headings in true `{colors.ink}` black and step body copy down into `{colors.ink-body}` slate. The hue shift carries the hierarchy.
-- Keep the chrome in `{colors.ink-nav}` grey so navigation stays visually distinct from content text.
-- Cap controls at `{rounded.md}` and media at `{rounded.lg}`.
-- Let the product illustrations carry the shadows. Floating UI cards inside an image are depicting an interface, not decorating a section.
+- Use white and neutral greys for structure, blue for what acts, status colours for status.
+- Keep one primary button per page or container.
+- Build from the 4px scale; use tokens for colour, spacing, radius and motion.
+- Make comfortable the default; always offer compact.
+- Show status with icon + label + colour.
+- Follow the pattern for the task (create, edit, delete, empty, error, loading).
+- Style both light and dark, and keep 4.5:1 contrast.
+- Write in sentence case; start create titles with a verb; name resources in messages.
 
 ### Don't
-- Don't elevate a button or a card. Depth in this system is band and gradient, not shadow.
-- Don't round a full-width region. It becomes a card and the banded rhythm collapses.
-- Don't introduce a second accent hue. `{colors.sky}` and `{colors.navy}` are scoped to specific surfaces and are not general-purpose.
-- Don't set body copy in `{colors.ink-nav}`. That grey belongs to the chrome; content uses the slate tiers.
-- Don't flatten the weight range to 400 and 700. Losing 350 and 500 collapses three distinct roles in the 14–16px band.
-- Don't add letter-spacing. The typeface is metrically tuned for these sizes and needs no correction.
-- Don't crop the product illustrations to a uniform ratio. Each composition is sized to what it explains.
-- Don't let a hero band and a content band sit adjacent without a white interval. The rhythm depends on white returning between coloured zones.
+- Don't put shadows on containers, cards, tables or buttons — only on overlapping elements.
+- Don't use blue decoratively, or a second accent colour.
+- Don't use colour as the only signal.
+- Don't mix light and dark components, or comfortable and compact, in one app.
+- Don't put icons in headings, or use text below 12px.
+- Don't use more than one `h1`, or heading levels for looks.
+- Don't show raw errors, or disable an action without saying why.
+- Don't hard-code hex values, pixel spacing off the 4px grid, or letter-spacing.

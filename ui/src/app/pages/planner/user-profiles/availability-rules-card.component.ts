@@ -39,7 +39,7 @@ import { Shift, ShiftService } from '../../../shared/services/shift.service';
                 @if (r.note) { <span class="ml-1 text-xs text-gray-500">— {{ r.note }}</span> }
               </span>
               <button type="button" (click)="remove(r)" [disabled]="busy" [attr.data-testid]="'availability-delete-' + r.id"
-                class="rounded-lg border border-gray-200 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300">{{ 'common.delete' | t }}</button>
+                class="px-2.5 py-1 text-xs disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">{{ 'common.delete' | t }}</button>
             </li>
           }
         </ul>
@@ -86,7 +86,7 @@ import { Shift, ShiftService } from '../../../shared/services/shift.service';
       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ 'availability.period' | t }}</p>
       <div class="mt-2 flex justify-end">
         <button type="button" (click)="add()" [disabled]="!valid || busy" data-testid="availability-add"
-          class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300">{{ 'availability.add' | t }}</button>
+          class="rounded-[20px] bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-brand-300">{{ 'availability.add' | t }}</button>
       </div>
     </div>
   `,

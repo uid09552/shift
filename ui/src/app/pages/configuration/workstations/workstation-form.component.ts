@@ -105,7 +105,7 @@ interface WorkstationForm {
       <select
         id="wsPriority"
         [(ngModel)]="form.priority"
-        class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+        class="w-full rounded-lg border border-gray-300 bg-white px-3 h-8 py-1 text-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
       >
         <option value="high">{{ 'workstations.priorityHigh' | t }}</option>
         <option value="medium">{{ 'workstations.priorityMedium' | t }}</option>
@@ -123,7 +123,7 @@ interface WorkstationForm {
           min="0"
           [value]="form.minEmployees"
           (input)="onMinEmployeesChange($event)"
-          class="w-20 h-9 rounded border border-gray-300 px-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+          class="w-20 h-8 rounded-lg border border-gray-300 px-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
         />
         <span class="whitespace-nowrap">{{ 'shifts.max' | t }}</span>
         <input
@@ -132,7 +132,7 @@ interface WorkstationForm {
           [value]="form.maxEmployees ?? ''"
           placeholder="∞"
           (input)="onMaxEmployeesChange($event)"
-          class="w-20 h-9 rounded border border-gray-300 px-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+          class="w-20 h-8 rounded-lg border border-gray-300 px-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
         />
       </div>
       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ 'workstations.staffingHint' | t }}</p>

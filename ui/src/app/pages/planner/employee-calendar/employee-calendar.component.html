@@ -41,7 +41,7 @@
     @if (selectedEmployeeId) {
       <button
         (click)="exportToExcel()"
-        class="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05] sm:ml-auto"
+        class="flex items-center gap-2 px-3 py-1.5 text-xs font-medium sm:ml-auto rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300"
         [title]="'employeeCalendar.exportTitle' | t"
       >
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -746,7 +746,7 @@
                 (click)="leaveAbsenceMode()"
                 [disabled]="leaveProcessing"
                 data-testid="absence-cancel"
-                class="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05]"
+                class="px-3 py-2 text-sm font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300"
               >
                 {{ 'common.cancel' | t }}
               </button>
@@ -1045,7 +1045,7 @@
             <button
               type="button"
               (click)="editFromDetail(detail)"
-              class="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05]"
+              class="px-3 py-1.5 text-sm font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300"
             >
               {{ 'schedule.changeShift' | t }}
             </button>

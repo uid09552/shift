@@ -23,7 +23,7 @@ const MODES: { value: WishMode; label: string; hint: string }[] = [
 ];
 
 const INPUT_CLASS =
-  'h-11 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:[color-scheme:dark] dark:disabled:bg-gray-800';
+  'h-8 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:[color-scheme:dark] dark:disabled:bg-gray-800';
 
 const UNITS: { value: ScheduleUnit; label: string }[] = [
   { value: 'days', label: 'wishSettings.schedule.unit.days' },
@@ -145,7 +145,7 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
                 (ngModelChange)="onWindowChange('window_start', $event)"
                 [max]="form.window_end || ''"
                 [disabled]="!canEdit || form.mode !== 'date_range'"
-                class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:[color-scheme:dark] dark:disabled:bg-gray-800"
+                class="h-8 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:[color-scheme:dark] dark:disabled:bg-gray-800"
               />
               <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ 'wishSettings.windowStartHint' | t }}</p>
             </div>
@@ -158,7 +158,7 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
                 (ngModelChange)="onWindowChange('window_end', $event)"
                 [min]="form.window_start || ''"
                 [disabled]="!canEdit || form.mode !== 'date_range'"
-                class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:[color-scheme:dark] dark:disabled:bg-gray-800"
+                class="h-8 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:[color-scheme:dark] dark:disabled:bg-gray-800"
               />
               <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ 'wishSettings.windowEndHint' | t }}</p>
             </div>

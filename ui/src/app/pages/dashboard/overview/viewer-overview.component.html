@@ -37,7 +37,7 @@
                   }
                 </div>
                 <button type="button" (click)="acknowledge(n)" [disabled]="acknowledging.has(n.id)"
-                        class="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]"
+                        class="shrink-0 px-3 py-1.5 text-xs font-medium disabled:opacity-50 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300"
                         [attr.data-testid]="'my-change-ack-' + n.id">
                   {{ 'overview.mine.acknowledge' | t }}
                 </button>

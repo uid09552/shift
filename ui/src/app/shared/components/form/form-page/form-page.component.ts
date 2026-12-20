@@ -31,13 +31,13 @@ import { TranslatePipe } from '../../../i18n/translate.pipe';
       </div>
     } @else {
       <form
-        class="rounded-xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]"
+        class="rounded-2xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03]"
         [attr.data-testid]="testId"
         (submit)="$event.preventDefault(); save.emit()"
         novalidate
       >
         <div class="px-5 py-4 sm:px-6">
-          <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ title | t }}</h2>
+          <h2 class="type-container-title">{{ title | t }}</h2>
           @if (subtitle) {
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ subtitle | t }}</p>
           }
@@ -47,7 +47,7 @@ import { TranslatePipe } from '../../../i18n/translate.pipe';
           <ng-content />
         </div>
 
-        <div class="sticky bottom-0 z-10 rounded-b-xl border-t border-gray-100 bg-white/95 px-5 py-3 backdrop-blur sm:px-6 dark:border-white/[0.05] dark:bg-gray-900/95">
+        <div class="sticky bottom-0 z-10 rounded-b-2xl border-t border-gray-200 bg-white/95 px-5 py-3 backdrop-blur sm:px-6 dark:border-white/[0.05] dark:bg-gray-900/95">
           @if (error) {
             <p class="mb-3 text-sm text-error-600 dark:text-error-400" role="alert" data-testid="form-error">{{ error }}</p>
           }

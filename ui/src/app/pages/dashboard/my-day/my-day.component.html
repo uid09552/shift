@@ -120,7 +120,7 @@
               <!-- The shift's own colour, used as a functional marker rather than decoration -->
               <span
                 class="absolute inset-y-0 left-0 w-1.5"
-                [style.background-color]="selected?.shiftColor || '#0057d2'"
+                [style.background-color]="selected?.shiftColor || '#006ce0'"
                 aria-hidden="true"
               ></span>
               <div class="pl-3">
@@ -274,7 +274,7 @@
                     @if (day.shiftName) {
                       <span
                         class="mt-2 inline-flex max-w-full items-center rounded-sm px-1 py-0.5 text-[11px] font-medium leading-4 sm:px-2 sm:text-[11px]"
-                        [style.background-color]="day.shiftColor || '#0057d2'"
+                        [style.background-color]="day.shiftColor || '#006ce0'"
                         [style.color]="textOn(day.shiftColor)"
                         aria-hidden="true"
                       >
