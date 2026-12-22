@@ -47,7 +47,9 @@ so the backend should never be reached directly in a real deployment.
 make db-up        # docker compose -f deploy/docker-compose.yml up -d postgres nats
 ```
 
-PostgreSQL listens on `5432`, NATS on `4222` (monitoring on `8222`).
+PostgreSQL listens on `5432`, NATS on `4222` (monitoring on `8222`). All on
+`127.0.0.1`. NATS asks for a login: `make serve` and the planner's `make nats`
+take the password `make init` wrote to `deploy/.env`.
 
 ### 2. Backend
 

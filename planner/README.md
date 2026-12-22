@@ -118,6 +118,9 @@ make nats
 uv run shift-planner nats --queue-name scheduling --stream-name SCHEDULING --broker-url nats://localhost:4222
 ```
 
+A broker that asks for a login takes it from `NATS_PASSWORD` (and `NATS_USER`,
+default `shift`); `make nats` reads the password from `../deploy/.env`.
+
 Jobs are pulled one at a time and kept alive while they solve, so a long run is
 never delivered twice. Besides the job and result subjects:
 

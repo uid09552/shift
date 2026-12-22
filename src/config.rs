@@ -188,6 +188,12 @@ pub struct DatabaseConfig {
 pub struct BrokerConfig {
     pub host: String,
     pub port: u16,
+    /// Login for a NATS server that asks for one. Env: `SHIFT_BROKER__USER`,
+    /// `SHIFT_BROKER__PASSWORD`. No password, no login.
+    #[serde(default)]
+    pub user: Option<String>,
+    #[serde(default)]
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -285,6 +291,8 @@ impl Default for Config {
             broker: BrokerConfig {
                 host: "127.0.0.1".to_string(),
                 port: 4222,
+                user: None,
+                password: None,
             },
             optimizer: OptimizerConfig {
                 url: "http://localhost:8888".to_string(),

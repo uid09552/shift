@@ -462,8 +462,9 @@ The reply is the same shape, plus an `upload` object naming the staged file and
 its sheets. Confirming ("yes, take it") is an ordinary `POST /api/v1/chat` on
 the same `session_id` — see [Roster uploads](#roster-uploads).
 
-With no Keycloak configured (`KEYCLOAK_JWKS_URL` / `KEYCLOAK_REALM_URL` unset),
-the endpoint accepts unauthenticated requests — development only.
+Every request needs a token, and one that cannot be verified is refused. To work
+without a Keycloak, set `SHIFT_AUTH_DISABLED=true` for the agent and the MCP
+server — development only.
 
 ## Token flow
 

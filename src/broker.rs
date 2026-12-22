@@ -20,7 +20,14 @@ pub struct BrokerConnection {
 pub async fn connect(config: &BrokerConfig) -> Result<BrokerConnection, async_nats::Error> {
     let addr = format!("{}:{}", config.host, config.port);
     println!("Connecting to NATS broker at {}...", addr);
-    let client = async_nats::connect(addr).await?;
+    let options = match config.password.as_deref().filter(|p| !p.is_empty()) {
+        Some(password) => {
+            let user = config.user.as_deref().unwrap_or("shift");
+            async_nats::ConnectOptions::with_user_and_password(user.to_string(), password.to_string())
+        }
+        None => async_nats::ConnectOptions::new(),
+    };
+    let client = options.connect(addr).await?;
     println!("Successfully connected to NATS broker");
 
     let jetstream = async_nats::jetstream::new(client.clone());

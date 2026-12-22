@@ -161,6 +161,8 @@ impl ShiftService {
         State(state): State<AppState>,
         Json(body): Json<SetWeekdayTimeRequest>,
     ) -> Result<Json<Value>, AppError> {
+        state.shift_repo.get_shift(&tenant.0, shift_id).await?.ok_or(AppError::NotFound)?;
+
         if body.weekday < 0 || body.weekday > 6 {
             return Err(AppError::Validation(
                 "weekday must be between 0 (Monday) and 6 (Sunday)".into(),
@@ -257,7 +259,7 @@ impl ShiftService {
     /// POST /shifts/import/preview — how an upload would be read, nothing written.
     pub async fn preview_import(_tenant: TenantContext, multipart: Multipart) -> Result<Json<Value>, AppError> {
         let upload = xlsx_io::extract_upload(multipart).await?;
-        let preview = xlsx_io::preview(&upload.file, IMPORT_FIELDS, upload.sheet.as_deref())?;
+        let preview = xlsx_io::parse(move || xlsx_io::preview(&upload.file, IMPORT_FIELDS, upload.sheet.as_deref())).await?;
         Ok(Json(serde_json::to_value(preview).unwrap()))
     }
 
@@ -268,7 +270,7 @@ impl ShiftService {
         multipart: Multipart,
     ) -> Result<Json<Value>, AppError> {
         let upload = xlsx_io::extract_upload(multipart).await?;
-        let table = xlsx_io::read_mapped(&upload.file, IMPORT_FIELDS, upload.mapping.as_ref())?;
+        let table = xlsx_io::parse(move || xlsx_io::read_mapped(&upload.file, IMPORT_FIELDS, upload.mapping.as_ref())).await?;
 
         let mut result = ImportResult::default();
 

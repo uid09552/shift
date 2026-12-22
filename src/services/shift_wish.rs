@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::services::ownership;
 use crate::errors::AppError;
 use crate::repository::AppState;
 use crate::repository::domain::{
@@ -158,6 +159,9 @@ impl ShiftWishService {
             .map_err(|_| AppError::Validation("Invalid 'wish_date' format, use YYYY-MM-DD".into()))?;
 
         authorize_wish_for_employee(&tenant, &roles, &user, &state, employee_id, wish_date).await?;
+
+        ownership::employee(&state, &tenant.0, employee_id).await?;
+        ownership::shift(&state, &tenant.0, Some(shift_id)).await?;
 
         let wish = ShiftWish {
             id: Uuid::new_v4(), // Will be replaced by DB-generated ID

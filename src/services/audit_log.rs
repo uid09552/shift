@@ -4,7 +4,6 @@ use axum::{
     http::request::Parts,
     Json,
 };
-use base64::{engine::general_purpose, Engine as _};
 use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -13,13 +12,12 @@ use std::convert::Infallible;
 use crate::errors::AppError;
 use crate::repository::domain::{AuditLogFilter, AuditLogRepository};
 use crate::repository::AppState;
-use crate::services::auth::UserInfo;
-use crate::services::tenant::{RoleContext, TenantContext};
+use crate::services::tenant::{RoleContext, TenantContext, UserContext};
 
-/// Best-effort identity of the caller, decoded from the same `X-Userinfo` header APISIX's
-/// openid-connect plugin sets (see `crate::services::auth::get_self`). Resolves to `None`
-/// when the header is absent/unparseable (e.g. local dev without the gateway in front),
-/// so audit logging never blocks a request on missing auth.
+/// Who to record as the author of a change: the username, verified e-mail or
+/// subject of the caller's verified token. Never a header of its own — anyone
+/// who reaches the backend could write that. `None` in dev mode, where there is
+/// no token, so audit logging never blocks a request.
 pub struct AuditActor(pub Option<String>);
 
 #[async_trait]
@@ -30,18 +28,10 @@ where
     type Rejection = Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        let actor = parts
-            .headers
-            .get("x-userinfo")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|raw| {
-                general_purpose::STANDARD
-                    .decode(raw)
-                    .or_else(|_| general_purpose::STANDARD_NO_PAD.decode(raw))
-                    .ok()
-            })
-            .and_then(|bytes| serde_json::from_slice::<UserInfo>(&bytes).ok())
-            .and_then(|info| info.preferred_username.or(info.email).or(info.sub));
+        let actor = parts.extensions.get::<UserContext>().and_then(|user| {
+            let verified = user.email.clone().filter(|_| user.email_verified);
+            user.username.clone().or(verified).or_else(|| user.subject.clone())
+        });
         Ok(AuditActor(actor))
     }
 }
