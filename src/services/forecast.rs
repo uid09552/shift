@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use crate::errors::AppError;
 use crate::repository::domain::{
-    effective_weekly_hours, CapabilityRepository, EmployeeRepository, PlannerSettingsRepository, ShiftRepository,
+    absence_weeks, effective_weekly_hours, CapabilityRepository, EmployeeRepository, PlannerSettingsRepository, ShiftRepository,
     UnavailabilityRepository, WorkstationRepository, WorkstationUnavailabilityRepository,
 };
 use crate::repository::AppState;
@@ -101,13 +101,7 @@ pub fn forecast(
             for p in people {
                 let own = p.weekly_hours * n / 7.0;
                 // An absent working day costs a fifth of the week; weekends nothing.
-                let away = days
-                    .iter()
-                    .filter(|d| p.absent.contains(d) && d.weekday().num_days_from_monday() < 5)
-                    .count() as f64
-                    * p.weekly_hours
-                    / 5.0;
-                let away = away.min(own);
+                let away = absence_weeks(&p.absent, first, last) * p.weekly_hours;
                 contracted += own;
                 absence += away;
                 for c in &p.capabilities {

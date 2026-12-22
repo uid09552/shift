@@ -229,6 +229,11 @@ pub async fn on_failure(state: &AppState, task: &PlanningTaskDomain, message: &s
     finish(state, &task.tenant_id, "failed", Some(format!("The planner reported an error: {message}")), Some(task.id)).await;
 }
 
+/// A planner cancelled the run.
+pub async fn on_cancelled(state: &AppState, task: &PlanningTaskDomain) {
+    finish(state, &task.tenant_id, "failed", Some("The run was cancelled by a planner".into()), Some(task.id)).await;
+}
+
 /// The solver answered: take the plan over if it is safe, else leave it a proposal.
 pub async fn on_result(state: &AppState, task: &PlanningTaskDomain, result: &TaskResultDto) {
     let tenant = task.tenant_id.as_str();
@@ -417,6 +422,11 @@ mod tests {
             change_weight: 0,
             fairness_horizon_months: 6,
             fairness_weight: 2000,
+            max_consecutive_nights: 1,
+            min_free_sundays_per_year: 15,
+            isolated_day_weight: 0,
+            backward_rotation_weight: 0,
+            split_weekend_weight: 0,
             labor_law_profile: "none".into(),
             labor_law_averaging_weeks: 24,
             use_case: None,

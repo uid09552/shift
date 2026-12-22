@@ -328,6 +328,43 @@ async fn the_labor_law_profile_round_trips_and_is_checked() {
     app.cleanup();
 }
 
+#[tokio::test]
+async fn night_blocks_free_sundays_and_pattern_goals_round_trip_and_are_checked() {
+    let Some(app) = TestApp::spawn().await else { return };
+    let (_, body) = app.get().await;
+    assert_eq!(body["max_consecutive_nights"], 1, "recovery after every night until a planner changes it");
+    assert_eq!(body["min_free_sundays_per_year"], 15);
+    for weight in ["isolated_day_weight", "backward_rotation_weight", "split_weekend_weight"] {
+        assert_eq!(body[weight], 0, "{weight} is off by default");
+    }
+
+    let mut changed = settings_body(json!("soft"));
+    let values = [
+        ("max_consecutive_nights", 4), ("min_free_sundays_per_year", 20), ("isolated_day_weight", 300),
+        ("backward_rotation_weight", 200), ("split_weekend_weight", 100), ("solver_num_workers", 0),
+    ];
+    for (field, value) in values {
+        changed[field] = json!(value);
+    }
+    let (status, body) = app.put(changed).await;
+    assert_eq!(status, 200, "body: {body}");
+    let (_, reread) = app.get().await;
+    for (field, value) in values {
+        assert_eq!(reread[field], value, "{field} is stored, not just echoed");
+    }
+
+    for (field, value) in [
+        ("max_consecutive_nights", 0), ("max_consecutive_nights", 8), ("min_free_sundays_per_year", 53),
+        ("isolated_day_weight", -1), ("backward_rotation_weight", -1), ("split_weekend_weight", -1), ("solver_num_workers", -1),
+    ] {
+        let mut body = settings_body(json!("soft"));
+        body[field] = json!(value);
+        let (status, response) = app.put(body).await;
+        assert_eq!(status, 400, "{field} = {value} must be refused, got {status}: {response}");
+    }
+    app.cleanup();
+}
+
 // ── The selected use case ───────────────────────────────────────────────────
 
 #[tokio::test]

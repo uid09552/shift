@@ -422,7 +422,7 @@ impl ConfirmedShiftPlanRepository for DieselConfirmedShiftPlanRepository {
                 })
                 .filter(|(cell, _)| tracked.contains(cell))
                 .collect();
-            Ok(rostertracking::changed_cells(&tracked, &before, &after).count())
+            Ok(rostertracking::changed_cells(&tracked, &before, &after, true).count())
         })
         .await.map_err(|_| AppError::Internal)?
     }

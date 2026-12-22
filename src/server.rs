@@ -255,6 +255,8 @@ pub fn create_router(state: AppState) -> Router {
         // Planner
         .route("/planner/plan", post(optimizer::trigger_plan))
         .route("/planner/plan/:task_id/status", get(optimizer::get_plan_status))
+        .route("/planner/plan/:task_id/stop", post(optimizer::stop_plan))
+        .route("/planner/plan/:task_id/cancel", post(optimizer::cancel_plan))
         .route("/planner/prepare", post(optimizer::prepare))
         .route("/planner/tasks", get(optimizer::list_tasks))
         .route("/planner/tasks/:task_id", get(optimizer::get_task).delete(optimizer::delete_task))

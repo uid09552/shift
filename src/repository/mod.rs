@@ -90,6 +90,8 @@ pub struct AppState {
     pub pool: Arc<DbPool>,
     pub nats_client: Option<async_nats::Client>,
     pub jetstream_status: JetStreamStatus,
+    /// How far the running plans are, by task id; see services::optimizer.
+    pub plan_progress: crate::services::optimizer::PlanProgress,
     pub optimizer_url: String,
     /// The agent's base URL (e.g. `http://agent:5000`), asked for the rule
     /// warnings on a shift swap. Empty: swaps are shown without warnings.
@@ -143,6 +145,7 @@ impl AppState {
             pool,
             nats_client: None,
             jetstream_status: JetStreamStatus::Unavailable,
+            plan_progress: Default::default(),
             optimizer_url: "http://localhost:8888".to_string(),
             agent_url: String::new(),
             mailer: None,
@@ -187,6 +190,7 @@ impl AppState {
             pool,
             nats_client: Some(nats_client),
             jetstream_status,
+            plan_progress: Default::default(),
             optimizer_url,
             agent_url: String::new(),
             mailer: None,

@@ -298,3 +298,139 @@ async fn scenario_results_are_kept_apart_and_never_taken_as_the_roster() {
     assert_eq!(status, 403);
     cleanup(&app);
 }
+
+fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(y, m, d).unwrap()
+}
+
+/// A confirmed entry, written directly: the roster around a planning period.
+fn confirm(app: &TestApp, employee: Uuid, date: &str, shift: Uuid) {
+    let mut conn = app.pool.get().unwrap();
+    diesel::sql_query(
+        "INSERT INTO confirmed_shift_plans (id, employee_id, shift_id, date, is_present, creation_type, tenant_id)
+         VALUES ($1, $2, $3, $4::date, true, 'manual', $5)",
+    )
+    .bind::<SqlUuid, _>(Uuid::new_v4())
+    .bind::<SqlUuid, _>(employee)
+    .bind::<SqlUuid, _>(shift)
+    .bind::<Text, _>(date)
+    .bind::<Text, _>(&app.tenant)
+    .execute(&mut conn)
+    .unwrap();
+}
+
+#[tokio::test]
+async fn the_optimizer_hears_about_the_whole_month_around_the_period() {
+    let app = app!("month-around");
+    ward(&app);
+    for on in ["2099-05-31", "2099-06-01", "2099-06-18", "2099-06-30", "2099-07-01"] {
+        confirm(&app, app.anna.id, on, app.early);
+    }
+    let input = prepare(&app, date(2099, 6, 18), date(2099, 6, 24)).await;
+    let dates = |key: &str| -> Vec<String> {
+        input[key].as_array().map(|rows| rows.iter().map(|r| r["date"].as_str().unwrap().to_string()).collect()).unwrap_or_default()
+    };
+    assert_eq!(dates("history"), ["2099-06-01"], "back to the first of the month, not only 14 days");
+    assert_eq!(dates("later_shifts"), ["2099-06-30"], "to the end of the month, the period itself left out");
+    cleanup(&app);
+}
+
+#[tokio::test]
+async fn whole_day_absences_are_credited_but_standing_rules_are_not() {
+    let app = app!("absence-credit");
+    ward(&app);
+    let mut conn = app.pool.get().unwrap();
+    for (on, soft) in [("2099-06-02", false), ("2099-06-03", true)] {
+        diesel::sql_query(
+            "INSERT INTO unavailabilities (id, employee_id, unavailable_date, tenant_id, is_soft_preference)
+             VALUES ($1, $2, $3::date, $4, $5)",
+        )
+        .bind::<SqlUuid, _>(Uuid::new_v4())
+        .bind::<SqlUuid, _>(app.anna.id)
+        .bind::<Text, _>(on)
+        .bind::<Text, _>(&app.tenant)
+        .bind::<diesel::sql_types::Bool, _>(soft)
+        .execute(&mut conn)
+        .unwrap();
+    }
+    drop(conn);
+    let (status, rule) = app
+        .post(
+            &format!("/employees/{}/availability-rules", app.anna.id),
+            &app.planner(),
+            Some(json!({ "kind": "not_weekdays", "weekdays": [0], "mode": "hard" })),
+            None,
+        )
+        .await;
+    assert!((200..300).contains(&status), "{rule}");
+
+    let input = prepare(&app, date(2099, 6, 1), date(2099, 6, 7)).await;
+    let anna = employee(&input, app.anna.id);
+    assert_eq!(anna["unavailability"], json!(["2099-06-01", "2099-06-02"]), "never on Mondays, and away on Tuesday");
+    assert_eq!(anna["absence_days"], json!(["2099-06-02"]), "only the absence lowers the hours target");
+
+    let (status, report) = app.get("/analysis/fairness?from_date=2099-06-01&to_date=2099-06-07", &app.planner()).await;
+    assert_eq!(status, 200, "{report}");
+    let rows = report.as_array().or_else(|| report["employees"].as_array()).or_else(|| report["data"].as_array()).unwrap();
+    let target = |id: Uuid| rows.iter().find(|r| r["employee_id"] == id.to_string()).unwrap()["target_hours"].as_f64().unwrap();
+    assert!((target(app.anna.id) - target(app.ben.id) * 0.8).abs() < 0.11, "the Fairness page credits the same day");
+    let mut conn = app.pool.get().unwrap();
+    for table in ["unavailabilities", "employee_availability_rules"] {
+        let _ = diesel::sql_query(format!("DELETE FROM {table} WHERE tenant_id = $1")).bind::<Text, _>(&app.tenant).execute(&mut conn);
+    }
+    drop(conn);
+    cleanup(&app);
+}
+
+#[tokio::test]
+async fn sundays_worked_this_year_are_sent_under_the_labor_law_profile_only() {
+    let app = app!("sundays");
+    ward(&app);
+    // 2099: 4 Jan and 6 Dec are Sundays, 5 Jan a Monday, 7 Jun a Sunday of the period.
+    for on in ["2098-12-28", "2099-01-04", "2099-01-05", "2099-06-07", "2099-12-06"] {
+        confirm(&app, app.anna.id, on, app.early);
+    }
+    let period = (date(2099, 6, 1), date(2099, 6, 14));
+    let input = prepare(&app, period.0, period.1).await;
+    assert!(employee(&input, app.anna.id).get("sundays_worked").is_none());
+
+    let mut conn = app.pool.get().unwrap();
+    diesel::sql_query("UPDATE planner_settings SET labor_law_profile = 'arbzg_de' WHERE tenant_id = $1")
+        .bind::<Text, _>(&app.tenant)
+        .execute(&mut conn)
+        .unwrap();
+    drop(conn);
+    let input = prepare(&app, period.0, period.1).await;
+    assert_eq!(employee(&input, app.anna.id)["sundays_worked"], json!({ "2099": 2 }), "outside the period, before and after");
+    assert_eq!(input["constraints"]["min_free_sundays_per_year"], 15);
+    cleanup(&app);
+}
+
+#[tokio::test]
+async fn an_unknown_or_finished_run_cannot_be_steered() {
+    let app = app!("steer");
+    for action in ["stop", "cancel"] {
+        let (status, body) = app.post(&format!("/planner/plan/{}/{action}", Uuid::new_v4()), &app.planner(), None, None).await;
+        assert_eq!(status, 404, "{action}: {body}");
+    }
+    let (status, _) = app.post(&format!("/planner/plan/{}/cancel", Uuid::new_v4()), &app.viewer(&app.anna), None, None).await;
+    assert_eq!(status, 403, "staff never steer a run");
+
+    let task = Uuid::new_v4();
+    let mut conn = app.pool.get().unwrap();
+    diesel::sql_query("INSERT INTO planning_tasks (id, status, payload, tenant_id, source) VALUES ($1, 'scheduled', '{}', $2, 'manual')")
+        .bind::<SqlUuid, _>(task)
+        .bind::<Text, _>(&app.tenant)
+        .execute(&mut conn)
+        .unwrap();
+    drop(conn);
+    let (status, body) = app.post(&format!("/planner/plan/{task}/stop"), &app.planner(), None, None).await;
+    assert_eq!(status, 409, "no plan to keep yet: {body}");
+    let (status, body) = app.post(&format!("/planner/plan/{task}/cancel"), &app.planner(), None, None).await;
+    assert_eq!(status, 204, "{body}");
+    let (_, body) = app.get(&format!("/planner/plan/{task}/status"), &app.planner()).await;
+    assert_eq!(body["status"], "cancelled");
+    let (status, _) = app.post(&format!("/planner/plan/{task}/cancel"), &app.planner(), None, None).await;
+    assert_eq!(status, 409, "only once");
+    cleanup(&app);
+}

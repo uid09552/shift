@@ -215,6 +215,11 @@ diesel::table! {
         auto_plan_last_started_at -> Nullable<Timestamp>,
         fairness_horizon_months -> Int2,
         fairness_weight -> Int4,
+        max_consecutive_nights -> Int2,
+        min_free_sundays_per_year -> Int2,
+        isolated_day_weight -> Int4,
+        backward_rotation_weight -> Int4,
+        split_weekend_weight -> Int4,
     }
 }
 
