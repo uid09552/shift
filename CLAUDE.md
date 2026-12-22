@@ -165,6 +165,7 @@ backend/
 │       │       ├── staffing-rules/  # Skill-mix and pairing rules (planners)
 │       │       ├── audit-log/       # Who changed what, with a diff per entry
 │       │       ├── setup/           # First-run setup guide (admins), sample data
+│       │       ├── features/        # Feature toggles: switch optional modules off (admins)
 │       │       └── users/           # Organization users & role assignment
 │       │   # Add/edit forms are pages of their own (`<list>/new`, `<list>/:id/edit`):
 │       │   # `*-form.component.ts` next to each list, on `shared/components/form/form-page`
@@ -493,6 +494,19 @@ backend/
 - Dialogs trap and return focus (`shared/a11y/focus-trap.directive.ts`); axe-core
   checks key pages in both themes in `ui/src/app/a11y.spec.ts`
 
+### Feature toggles
+- Optional modules can be switched off per tenant so the menu keeps to what is needed
+  (`/feature-flags`, Configuration → Features; everyone reads, `shift-admin` writes,
+  audited as `feature_settings.update`). Stored as `feature_settings.disabled_features`
+  (no row = everything on). The catalogue is `FEATURES` in `services/features.rs`,
+  mirrored by the UI's `shared/services/feature-catalogue.ts` (key → routes)
+- Base functionality — overview, schedule, shifts, workstations, capabilities,
+  employees, scheduler, planner settings, users, my shifts — is not in the catalogue
+  and cannot be switched off. Switched off = hidden from the menu and the command
+  palette, and the route guard (`featureGuard`, on the layout's children) sends the
+  visitor to the overview. The data and the API stay; this is a UI switch
+- A new optional page is added to the catalogue (both sides) and to `NAV_ITEMS`
+
 ### Users and roles
 - A user is a **Keycloak** account, not a row in this database; a tenant is a
   Keycloak **organization**, and belonging to one is organization membership
@@ -523,6 +537,7 @@ Base URL: `http://localhost:8080/api/v1`
 - `GET/POST /unavailability` - Employee unavailability
 - `GET/POST /shift-wishes` - Employee shift wishes
 - `GET/PUT /wish-settings` - Shift-wish window (PUT: `shift-admin` only)
+- `GET/PUT /feature-flags` - Optional modules switched off (PUT: `shift-admin` only)
 - `GET/POST /shift-swaps` - Shift swap requests: a viewer offers their confirmed
   shift for a colleague's (`/accept` `/decline` by the colleague, `/cancel` by the
   requester, `/approve` `/reject` by planner/admin; `/pending-count` for the bell).

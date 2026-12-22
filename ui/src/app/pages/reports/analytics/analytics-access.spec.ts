@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import { FeatureService } from '../../../shared/services/feature.service';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Route, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom, Observable, of } from 'rxjs';
@@ -24,6 +26,7 @@ describe('Analytics access', () => {
       providers: [
         provideRouter([]),
         { provide: UserService, useValue: { canPlan: () => of(canPlan), isAdmin: () => of(false) } },
+        { provide: FeatureService, useValue: { ready: () => of(new Set<string>()), disabled: signal<ReadonlySet<string>>(new Set()) } },
       ],
     });
   };

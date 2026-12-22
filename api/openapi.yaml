@@ -3364,6 +3364,55 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /feature-flags:
+    get:
+      tags:
+        - Feature Flags
+      summary: Which optional UI modules are switched off
+      description: >
+        Readable by every role: the menu and the route guards need it. `available`
+        lists every key that can be switched, `disabled` the ones the tenant switched
+        off. Nothing is stored until an admin saves, so everything is on by default.
+      operationId: getFeatureFlags
+      responses:
+        '200':
+          description: The tenant's feature switches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlags'
+    put:
+      tags:
+        - Feature Flags
+      summary: Switch optional UI modules on or off
+      description: >
+        `shift-admin` only. `disabled` replaces the stored list; an unknown key is a 400.
+        Switching a module off hides it in the UI — its data and API stay.
+      operationId: updateFeatureFlags
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disabled]
+              properties:
+                disabled:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: The stored switches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlags'
+        '400':
+          description: Unknown feature key
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /wish-settings:
     get:
       tags:
@@ -5324,6 +5373,18 @@ components:
                 type: string
                 description: The sheet to look at; the first when absent.
   schemas:
+    FeatureFlags:
+      type: object
+      properties:
+        available:
+          type: array
+          items:
+            type: string
+        disabled:
+          type: array
+          items:
+            type: string
+
     UserInfo:
       type: object
       required: [roles]
