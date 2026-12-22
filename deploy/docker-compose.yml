@@ -70,6 +70,9 @@ services:
     image: shift-backend:local
     container_name: shift_deploy_backend
     environment:
+      # Only tokens the realm issued under its public URL, to these clients.
+      SHIFT_AUTH__ISSUER: http://localhost/auth/realms/shift
+      SHIFT_AUTH__CLIENTS: shift-gateway,shift-app
       SHIFT_BROKER__PASSWORD: ${NATS_PASSWORD:?is not set - run 'make init'}
       # OpenTelemetry. Set OTEL_EXPORTER_OTLP_ENDPOINT in deploy/.env to turn
       # tracing and metrics on; leaving it empty keeps them off. See
@@ -212,6 +215,8 @@ services:
     env_file:
       - .env
     environment:
+      KEYCLOAK_ISSUER: http://localhost/auth/realms/shift
+      KEYCLOAK_ALLOWED_CLIENTS: shift-gateway,shift-app
       # The agent has no backend tools of its own: it discovers and calls them
       # on the "mcp" service below over streamable HTTP, forwarding the chat
       # request's access token so each call runs as the signed-in user.
@@ -255,6 +260,8 @@ services:
     env_file:
       - .env
     environment:
+      KEYCLOAK_ISSUER: http://localhost/auth/realms/shift
+      KEYCLOAK_ALLOWED_CLIENTS: shift-gateway,shift-app
       # OAuth2 client credentials for the standalone MCP server's own
       # incoming-client auth — overridden to empty here (unlike .env's real
       # values, used by "agent"): the OIDC library requires an HTTPS issuer

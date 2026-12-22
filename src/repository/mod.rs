@@ -112,6 +112,9 @@ pub struct AppState {
     pub keycloak: Option<Arc<KeycloakAdmin>>,
     /// Verifies the `x-access-token` JWT. `None` outside dev mode refuses every request.
     pub token_verifier: Option<Arc<crate::services::token_verifier::TokenVerifier>>,
+    /// Caps the solver runs an organization starts over HTTP
+    /// (`server.solver_runs_per_minute`).
+    pub solver_limiter: Arc<crate::services::rate_limit::RateLimiter>,
 }
 
 impl AppState {
@@ -158,6 +161,9 @@ impl AppState {
             default_tenant_id: "0".to_string(),
             keycloak: None,
             token_verifier: None,
+            solver_limiter: Arc::new(crate::services::rate_limit::RateLimiter::new(
+                crate::config::DEFAULT_SOLVER_RUNS_PER_MINUTE,
+            )),
         }
     }
 
@@ -204,6 +210,9 @@ impl AppState {
             default_tenant_id: "0".to_string(),
             keycloak: None,
             token_verifier: None,
+            solver_limiter: Arc::new(crate::services::rate_limit::RateLimiter::new(
+                crate::config::DEFAULT_SOLVER_RUNS_PER_MINUTE,
+            )),
         }
     }
 }

@@ -28,8 +28,20 @@ sources:
       `.env`; planning input, birth dates included, passes through NATS.
 - [ ] **`SHIFT_AUTH_DISABLED` is unset.** It switches off sign-in for the agent and
       the MCP server, for development only.
-- [ ] **TLS terminated at the gateway.** The mkcert certificates in
-      `deploy/gateway/mkcert/` are for local development on `lvh.me` only.
+- [ ] **TLS terminated at the gateway**, with a certificate from a CA your users
+      already trust. None is shipped; the development CA that used to be in the
+      repository must not be in any trust store.
+- [ ] **`PUBLIC_URL` is the address users open**, exactly. Tokens are accepted
+      only with `<PUBLIC_URL>/auth/realms/shift` as issuer
+      (`SHIFT_AUTH__ISSUER`, `KEYCLOAK_ISSUER`) and only for the gateway's client
+      (`SHIFT_AUTH__CLIENTS`, `KEYCLOAK_ALLOWED_CLIENTS`). A client of your own
+      that calls the API must be added to both lists.
+- [ ] **Rate limits fit the site.** Gateway: 100 requests a second per client
+      address (burst 200). Backend: `SHIFT_SERVER__SOLVER_RUNS_PER_MINUTE`, 10
+      per organization. Agent: `SHIFT_AGENT_CALLS_PER_MINUTE`, 20 per user. `0`
+      switches a backend or agent limit off; each instance counts on its own.
+- [ ] **Containers run without root.** A platform that does not let an ordinary
+      user bind port 80 needs `NET_BIND_SERVICE` for the UI container.
 - [ ] **Database credentials changed** from the `shift_user`/`shift_password` and
       `postgres`/`postgres` defaults.
 - [ ] **No published default secret in use.** `make init` generates the

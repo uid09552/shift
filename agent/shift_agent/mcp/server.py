@@ -60,6 +60,18 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(base_url=settings.backend_api_url, auth=BackendTokenAuth(), timeout=10.0)
 
 
+class _ClientCheckingVerifier(JWTVerifier):
+    """A JWTVerifier that also refuses tokens issued to other clients (`azp`)."""
+
+    async def load_access_token(self, token: str):
+        access = await super().load_access_token(token)
+        allowed = settings.keycloak_allowed_clients
+        if access is not None and allowed and access.claims.get("azp") not in allowed:
+            logger.warning("Refusing a token issued to a client that is not accepted")
+            return None
+        return access
+
+
 def _build_auth() -> MultiAuth | None:
     """Authenticate incoming MCP clients against Keycloak, if it is reachable.
 
@@ -88,7 +100,10 @@ def _build_auth() -> MultiAuth | None:
     config_url = f"{realm_url}/.well-known/openid-configuration"
     jwks_uri = f"{realm_url}/protocol/openid-connect/certs"
 
-    verifier = JWTVerifier(jwks_uri=jwks_uri, issuer=realm_url)
+    verifier = _ClientCheckingVerifier(
+        jwks_uri=jwks_uri,
+        issuer=settings.keycloak_issuer or realm_url,
+    )
 
     client_id = settings.mcp_oauth_client_id
     client_secret = settings.mcp_oauth_client_secret

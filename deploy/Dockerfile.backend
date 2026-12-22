@@ -40,6 +40,10 @@ COPY --from=builder /app/target/release/shift ./shift
 COPY config.yaml ./config.yaml
 
 # Expose the application port
+# Not root: the service only reads its own files. A home directory for the
+# libraries that keep a cache there.
+RUN useradd --system --uid 10001 --create-home shift
+USER 10001
 EXPOSE 8080
 
 # Run the binary with CLI args to ensure correct Docker networking

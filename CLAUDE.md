@@ -882,12 +882,18 @@ Configuration is managed via `config.yaml` and environment variables:
 server:
   port: 8080
   listen: "127.0.0.1"
+  solver_runs_per_minute: 10  # per organization; 0 = no limit (429 beyond it)
 
 database:
   url: "postgresql://..."
 
 nats:
   url: "nats://localhost:4222"
+
+# What a token must say (empty = not checked; Compose sets both)
+auth:
+  issuer: "http://localhost/auth/realms/shift"  # the realm's public URL
+  clients: "shift-gateway"                      # accepted `azp`, comma-separated
 
 # Only the user-management endpoints use this; empty url = they answer 503
 keycloak:

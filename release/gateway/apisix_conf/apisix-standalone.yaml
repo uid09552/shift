@@ -255,6 +255,15 @@ routes:
     name: api-session
     priority: 10
     plugins:
+      # A ceiling per client address against floods; generous, because a
+      # whole ward may share one address. The costly calls have their own,
+      # per-organization and per-user limits in the backend and the agent.
+      limit-req:
+        rate: 100
+        burst: 200
+        nodelay: true
+        key: remote_addr
+        rejected_code: 429
       openid-connect:
         client_id: shift-gateway
         client_secret: "${{MCP_OAUTH_CLIENT_SECRET}}"
@@ -300,6 +309,15 @@ routes:
     name: agent-chat
     priority: 10
     plugins:
+      # A ceiling per client address against floods; generous, because a
+      # whole ward may share one address. The costly calls have their own,
+      # per-organization and per-user limits in the backend and the agent.
+      limit-req:
+        rate: 100
+        burst: 200
+        nodelay: true
+        key: remote_addr
+        rejected_code: 429
       openid-connect:
         client_id: shift-gateway
         client_secret: "${{MCP_OAUTH_CLIENT_SECRET}}"

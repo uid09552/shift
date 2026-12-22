@@ -56,7 +56,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
 import time
+from collections import deque
 import uuid
 from datetime import date as _date
 from functools import wraps
@@ -67,6 +69,7 @@ from werkzeug.utils import secure_filename
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from shift_agent import build_info, telemetry
+from shift_agent.config import settings
 from shift_agent.agent.auth import (
     reset_forwarded_token,
     set_forwarded_token,
@@ -215,6 +218,38 @@ def require_auth(f: Callable) -> Callable:
     return decorated
 
 
+# Per user, when they last called an endpoint that costs a model or solver call.
+# In this process only.
+_recent_calls: dict[str, deque[float]] = {}
+_recent_calls_lock = threading.Lock()
+
+
+def rate_limited(f: Callable) -> Callable:
+    """Refuses a user's calls beyond ``model_calls_per_minute`` with 429.
+    Goes below ``require_auth``, whose claims name the user."""
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        limit = settings.model_calls_per_minute
+        if limit > 0:
+            now = time.monotonic()
+            with _recent_calls_lock:
+                calls = _recent_calls.setdefault(request.auth_claims["sub"], deque())  # type: ignore[attr-defined]
+                while calls and now - calls[0] >= 60:
+                    calls.popleft()
+                if len(calls) >= limit:
+                    wait = int(60 - (now - calls[0])) + 1
+                    return (
+                        jsonify({"error": "Too many requests — try again shortly"}),
+                        429,
+                        {"Retry-After": str(wait)},
+                    )
+                calls.append(now)
+        return f(*args, **kwargs)
+
+    return decorated
+
+
 # ---------------------------------------------------------------------------
 # Flask app factory
 # ---------------------------------------------------------------------------
@@ -326,6 +361,7 @@ def create_app(knowledge_path: str | None = None) -> Flask:
     # ---- Chat endpoint (auth-protected) ----
     @app.route("/api/v1/chat", methods=["POST"])
     @require_auth
+    @rate_limited
     def chat():
         """Send one user message and get the agent's reply.
 
@@ -354,6 +390,7 @@ def create_app(knowledge_path: str | None = None) -> Flask:
     # ---- Plan verification (auth-protected) ----
     @app.route("/api/v1/plan/validate", methods=["POST"])
     @require_auth
+    @rate_limited
     def validate_plan():
         """Check a proposed shift plan against the rules it was solved under.
 
@@ -417,6 +454,7 @@ def create_app(knowledge_path: str | None = None) -> Flask:
     # ---- Plan repair (auth-protected) ----
     @app.route("/api/v1/plan/fix", methods=["POST"])
     @require_auth
+    @rate_limited
     def fix_plan():
         """Fix a proposed shift plan and save the result.
 
@@ -636,6 +674,7 @@ def create_app(knowledge_path: str | None = None) -> Flask:
     # ---- Roster file upload (auth-protected) ----
     @app.route("/api/v1/chat/upload", methods=["POST"])
     @require_auth
+    @rate_limited
     def chat_upload():
         """Attach a roster document to the conversation and have it read.
 
