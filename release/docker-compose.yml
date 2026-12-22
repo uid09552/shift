@@ -106,6 +106,9 @@ services:
       - --optimizer-url
       - http://planner:5000
     environment:
+      # Only tokens the realm issued under its public URL, to these clients.
+      SHIFT_AUTH__ISSUER: ${PUBLIC_URL:-http://localhost}/auth/realms/shift
+      SHIFT_AUTH__CLIENTS: shift-gateway
       SHIFT_BROKER__PASSWORD: ${NATS_PASSWORD:?is not set - run 'make init'}
     depends_on:
       postgres:
@@ -170,6 +173,8 @@ services:
     env_file:
       - agent.env
     environment:
+      KEYCLOAK_ISSUER: ${PUBLIC_URL:-http://localhost}/auth/realms/shift
+      KEYCLOAK_ALLOWED_CLIENTS: shift-gateway
       # The agent has no backend tools of its own: it discovers and calls them
       # on the "mcp" service over streamable HTTP, forwarding the chat
       # request's access token so each call runs as the signed-in user.
@@ -195,6 +200,8 @@ services:
     env_file:
       - agent.env
     environment:
+      KEYCLOAK_ISSUER: ${PUBLIC_URL:-http://localhost}/auth/realms/shift
+      KEYCLOAK_ALLOWED_CLIENTS: shift-gateway
       # OAuth2 client credentials for the standalone MCP server's own
       # incoming-client auth — emptied here (unlike agent.env's real values,
       # used by "agent"): the OIDC library requires an HTTPS issuer URL, which

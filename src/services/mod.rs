@@ -1,5 +1,6 @@
 pub mod audit_log;
 pub mod ownership;
+pub mod rate_limit;
 pub mod spreadsheet_limits;
 pub mod employee;
 pub mod shift;

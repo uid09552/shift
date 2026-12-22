@@ -74,6 +74,10 @@ ENV APP_VERSION=$APP_VERSION GIT_COMMIT=$GIT_COMMIT BUILD_DATE=$BUILD_DATE
 # Expose the REST API port (shift-agent api) and MCP HTTP port. Each
 # container built from this image runs exactly one of the two — the
 # "agent" and "mcp" services in docker-compose.yml override CMD.
+# Not root: the service only reads its own files. A home directory for the
+# libraries that keep a cache there.
+RUN useradd --system --uid 10001 --create-home shift
+USER 10001
 EXPOSE 8899
 EXPOSE 8900
 

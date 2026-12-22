@@ -107,8 +107,13 @@ def verify_keycloak_token(token: str) -> dict[str, Any] | None:
             token,
             signing_key.key,
             algorithms=["RS256"],
+            issuer=settings.keycloak_issuer,
             options={"verify_exp": True, "verify_aud": False},
         )
+        allowed = settings.keycloak_allowed_clients
+        if allowed and claims.get("azp") not in allowed:
+            logger.warning("Keycloak token was issued to a client that is not accepted")
+            return None
         return claims
     except PyJWTError as exc:
         logger.warning("Keycloak token verification failed: %s", exc)

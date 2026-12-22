@@ -101,6 +101,18 @@ class Settings:
     # token; derived from the realm URL when unset.
     keycloak_jwks_url: str | None = os.environ.get("KEYCLOAK_JWKS_URL") or None
 
+    # The `iss` of accepted tokens (the realm's public URL — not the internal
+    # one the keys are fetched from) and the clients (`azp`) they may be issued
+    # to, comma-separated. Unset = that check is off in the chat API.
+    keycloak_issuer: str | None = os.environ.get("KEYCLOAK_ISSUER") or None
+    keycloak_allowed_clients: tuple[str, ...] = tuple(
+        c.strip() for c in os.environ.get("KEYCLOAK_ALLOWED_CLIENTS", "").split(",") if c.strip()
+    )
+
+    # Calls one user may make per minute to the endpoints that use the language
+    # model or the solver (chat, chat upload, plan check, plan fix); 0 = no limit.
+    model_calls_per_minute: int = int(os.environ.get("SHIFT_AGENT_CALLS_PER_MINUTE", "20"))
+
     # Development only: the chat API and the MCP server accept calls without a
     # token. Never inferred from what else is or is not configured or reachable.
     auth_disabled: bool = os.environ.get("SHIFT_AUTH_DISABLED", "").lower() == "true"

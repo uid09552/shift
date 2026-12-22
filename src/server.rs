@@ -8,13 +8,13 @@ use axum::{
 };
 use serde_json::json;
 use std::net::SocketAddr;
-use tower_http::cors::CorsLayer;
 
 use crate::repository::{AppState, domain::PlanningTaskRepository};
 use crate::telemetry;
 use crate::services::{
     analysis::AnalysisService,
     audit_log::AuditLogService,
+    rate_limit,
     auth,
     capability::CapabilityService,
     confirmed_shift_plan::ConfirmedShiftPlanService,
@@ -70,6 +70,9 @@ pub async fn health_check(
 }
 
 pub fn create_router(state: AppState) -> Router {
+    // One count per organization across the routes that start a solver run.
+    let solver_limit = || middleware::from_fn_with_state(state.solver_limiter.clone(), rate_limit::limit_solver_runs);
+
     let api_v1 = Router::new()
         // Self (current user from OIDC token)
         .route("/self", get(auth::get_self))
@@ -246,7 +249,7 @@ pub fn create_router(state: AppState) -> Router {
         .route("/call-ins", get(CallInService::list).put(CallInService::put))
         .route("/call-ins/:employee_id/:date", delete(CallInService::delete))
         // What-if scenarios, stored apart from real proposals
-        .route("/planner/scenarios", post(ScenarioService::create))
+        .route("/planner/scenarios", post(ScenarioService::create).layer(solver_limit()))
         .route("/analysis/capacity-forecast", get(ForecastService::get))
         // Shift wish window (readable by everyone, writable by shift-admin only)
         .route(
@@ -256,7 +259,7 @@ pub fn create_router(state: AppState) -> Router {
         // Feature toggles: which optional modules the UI offers (readable by everyone, writable by shift-admin)
         .route("/feature-flags", get(FeatureService::get).put(FeatureService::put))
         // Planner
-        .route("/planner/plan", post(optimizer::trigger_plan))
+        .route("/planner/plan", post(optimizer::trigger_plan).layer(solver_limit()))
         .route("/planner/plan/:task_id/status", get(optimizer::get_plan_status))
         .route("/planner/plan/:task_id/stop", post(optimizer::stop_plan))
         .route("/planner/plan/:task_id/cancel", post(optimizer::cancel_plan))
@@ -350,9 +353,10 @@ pub fn create_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health_check))
         .nest("/api/v1", api_v1)
-        .layer(CorsLayer::permissive())
-        // Applied last, so it wraps CORS and auth and sees every request and
-        // its final status. No-op unless an OTLP endpoint is configured.
+        // No CORS layer: browsers reach the API from the gateway's own origin
+        // (`ng serve` proxies it), so no other origin is allowed to read it.
+        // Applied last, so it wraps auth and sees every request and its final
+        // status. No-op unless an OTLP endpoint is configured.
         .layer(middleware::from_fn(telemetry::http_trace_layer))
         .with_state(state)
 }

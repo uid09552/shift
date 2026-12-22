@@ -71,8 +71,8 @@ name), and `MCP_OAUTH_CLIENT_ID`/`_SECRET` blanked on `mcp` — see
 
 The identity provider is separate: `deploy/iam/docker-compose.yml` runs Keycloak
 26.2 with its own PostgreSQL, so the IdP can be cycled independently.
-`deploy/gateway/` holds the APISIX standalone config plus mkcert certificates for
-local HTTPS on `lvh.me`.
+`deploy/gateway/` holds the APISIX standalone config. No certificates are kept in
+the repository.
 
 # Registry
 

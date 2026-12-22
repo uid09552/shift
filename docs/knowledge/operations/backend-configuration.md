@@ -48,7 +48,20 @@ optimizer:
 # All settings
 
 **`server`** — `port` (8080), `listen` (`127.0.0.1`; use `0.0.0.0` in a
-container), `verbose` (false).
+container), `verbose` (false), `solver_runs_per_minute` (10; per organization,
+across `POST /planner/plan` and `/planner/scenarios`; beyond it 429 with
+`Retry-After`; `0` = no limit).
+
+**`auth`** — `jwks_url` (empty = derived from `keycloak`), `issuer` (the realm's
+public URL; only tokens saying so are accepted) and `clients` (comma-separated
+`azp` values). An empty `issuer` or `clients` is not checked, and the server says
+so at start-up; the Compose files set both. The agent and MCP server read
+`KEYCLOAK_ISSUER` and `KEYCLOAK_ALLOWED_CLIENTS`, and the agent
+`SHIFT_AGENT_CALLS_PER_MINUTE` (20 per user for chat, upload, plan check and
+plan fix).
+
+The API sends no CORS headers: a browser reaches it from the gateway's origin, or
+through `ng serve`'s proxy.
 
 **`database`** — `url`
 (`postgresql://shift_user:shift_password@localhost:5432/shift`), plus discrete

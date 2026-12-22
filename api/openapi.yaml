@@ -2832,6 +2832,8 @@ paths:
             schema:
               $ref: '#/components/schemas/ScenarioRequest'
       responses:
+        '429':
+          description: The organization started too many solver runs this minute; see Retry-After
         '200':
           description: The run's task
           content:
@@ -3491,6 +3493,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PlanRequest'
       responses:
+        '429':
+          description: The organization started too many solver runs this minute; see Retry-After
         '200':
           description: Optimization task started, task ID returned
           content:
