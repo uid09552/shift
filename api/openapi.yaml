@@ -5103,7 +5103,7 @@ paths:
       tags:
         - Audit Logs
       summary: List audit log events
-      description: 'Returns audit log events for the current tenant, most recent first. Events are recorded for employee add/remove, configuration changes (shifts, workstations, capabilities), and scheduler optimize requests. Supports optional filtering by action, entity type and id, actor, and a from_date/to_date range, plus pagination. A delete entry''s `changes` holds the deleted item''s name (`{"name": ...}`); other entries hold the new state.'
+      description: 'Planners and admins only. Returns audit log events for the current tenant, most recent first. Events are recorded for employee add/remove, configuration changes (shifts, workstations, capabilities), and scheduler optimize requests. Supports optional filtering by action, entity type and id, actor, and a from_date/to_date range, plus pagination. A delete entry''s `changes` holds the deleted item''s name (`{"name": ...}`); other entries hold the new state.'
       operationId: listAuditLogs
       parameters:
         - name: action
@@ -5165,6 +5165,8 @@ paths:
                 $ref: '#/components/schemas/PaginatedAuditLogsResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -5173,7 +5175,7 @@ paths:
       tags:
         - Audit Logs
       summary: What the audit log can be filtered by
-      description: The distinct actions, entity types and actors in the tenant's audit log, sorted — the values a filter can usefully offer.
+      description: Planners and admins only. The distinct actions, entity types and actors in the tenant's audit log, sorted — the values a filter can usefully offer.
       operationId: getAuditLogFacets
       responses:
         '200':
@@ -5192,6 +5194,8 @@ paths:
                   actors:
                     type: array
                     items: { type: string }
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -5205,7 +5209,7 @@ paths:
         access token's claims and is overlaid by the gateway's user info where the
         request passed the gateway, so a direct caller (the MCP server, an MCP
         client) learns it too. `employee_id` is the caller's employee in their
-        tenant, matched by e-mail or username the way shift swaps identify the
+        tenant, matched by verified e-mail or username the way shift swaps identify the
         requester; null when nothing matches. Any role may call it; it never
         returns another user's data. Use it before answering anything personal
         ("when do I work next week?") or permission-dependent.
@@ -5259,9 +5263,9 @@ paths:
 
 
         An account whose username or e-mail already exists in the realm is joined to
-        the organization instead of being created again — staff who already have a
-        login should be addable without going into Keycloak. A user who is already a
-        member is a 409.
+        the organization instead of being created again. A user who is already a
+        member is a 409, and so is an account of another organization: the shift
+        roles are realm-wide and would apply there too.
 
 
         `shift-admin` only.
@@ -5284,7 +5288,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          description: The user is already a member of this organization
+          description: The user is already a member of this organization, or belongs to another one
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
@@ -5295,6 +5299,7 @@ paths:
       summary: Remove a user from the caller's organization
       description: >
         Takes the shift roles off the user and removes them from the organization.
+        An account that also belongs to another organization keeps its roles.
         The Keycloak account itself stays: it may belong to another organization,
         and deleting logins is Keycloak's job.
 
@@ -5342,7 +5347,8 @@ paths:
       description: >
         Sets the user's shift roles to exactly the ones listed: roles that are not
         named are taken away. Only `shift-admin`, `shift-planner` and `shift-viewer`
-        may be named; any other role name is rejected rather than ignored.
+        may be named; any other role name is rejected rather than ignored. An
+        account that also belongs to another organization is a 409.
 
 
         An admin cannot take `shift-admin` off their own account — that would lock
@@ -5377,6 +5383,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The account also belongs to another organization
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 

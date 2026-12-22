@@ -1289,6 +1289,7 @@ export const en = {
   'notifications.swapsPending': '{count} swap request(s) await your decision',
   'notifications.title': 'Notification',
   'notifications.empty': 'No audit log events yet.',
+  'notifications.none': 'Nothing new.',
   'notifications.by': 'by {actor}',
   'notifications.action': 'Action',
   'notifications.actor': 'Actor',

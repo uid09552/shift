@@ -531,6 +531,11 @@ backend/
 - Three realm roles: `shift-admin`, `shift-planner`, `shift-viewer`
 - `shift-admin` alone may add users to their own organization and assign roles
   (`/users`, backed by the Keycloak Admin API — see `services/keycloak.rs`)
+- A login is an employee by its **verified** e-mail or its username
+  (`UserContext::identifiers`); an unverified address never counts, since users can
+  edit their own. Accounts an admin creates here start with a verified address
+- Shift roles are realm-wide, so an account that also belongs to another organization
+  cannot be added and its roles cannot be changed here (409)
 - An admin cannot take `shift-admin` off themselves or remove themselves from the
   organization — that would lock the last admin out
 
@@ -613,7 +618,8 @@ Base URL: `http://localhost:8080/api/v1`
 - `GET /audit-logs` - Who changed what: filter by `actor` (any part, case-insensitive),
   `action`, `entity_type` + `entity_id` (one item's history) and date range. A
   delete's `changes` holds `{"name": …}` of what was deleted; creates and updates
-  hold the new state, so the Audit log page diffs against the item's previous entry
+  hold the new state, so the Audit log page diffs against the item's previous entry.
+  Planners and admins only: it names absences and draft months a viewer may not see
 - `GET /audit-logs/facets` - The actions, item types and actors on record
 - `GET/POST /saved-views` (+ `PUT/DELETE …/{id}`), `PUT /saved-views/preferences` -
   The caller's saved views of a page (self-service; sharing: planners/admins)
@@ -919,6 +925,10 @@ adding a handler, query, import or token check. The repository is public: exploi
 stay out of commits and issues until a fix is released.
 
 ## Docker Deployment
+
+`make init` in `deploy/` or `release/` creates the `.env` files and fills empty secrets
+with random ones (`release/init-secrets.sh`). No secret has a default: Compose refuses
+to start without it, and the gateway's route file reads them as `${{NAME}}`.
 
 Docker files are in `deploy/`:
 - `Dockerfile.backend` - Rust backend container

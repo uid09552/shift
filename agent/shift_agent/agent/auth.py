@@ -118,8 +118,8 @@ def verify_keycloak_token(token: str) -> dict[str, Any] | None:
 
     client = _get_jwks_client()
     if client is None:
-        logger.warning("JWKS client unavailable — falling back to anonymous")
-        return {"sub": "anonymous", "preferred_username": "anonymous"}
+        logger.error("JWKS client unavailable — refusing the token")
+        return None
 
     try:
         signing_key = client.get_signing_key_from_jwt(token)

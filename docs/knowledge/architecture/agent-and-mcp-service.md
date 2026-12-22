@@ -204,7 +204,7 @@ curl -X POST http://localhost:8899/api/v1/chat \
 
 ```json
 {
-  "session_id": "default",
+  "session_id": "3f0c1f0e-7f0b-4a55-9a43-0a7a4d1f6b1e",
   "reply": "...",
   "ui_action": {"action": "navigate", "path": "/planner-settings"}
 }

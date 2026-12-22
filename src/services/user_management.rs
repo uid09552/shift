@@ -14,6 +14,10 @@
 //!   request's tenant, never from the request body, and a user that is not a member
 //!   of it is a 404 here even though the account exists in the realm. An admin of
 //!   one hospital can neither see nor touch another hospital's staff.
+//!
+//! Shift roles are realm roles and so apply in every organization the account
+//! belongs to. An account shared with another organization is therefore off limits
+//! for role changes here; only the realm administrator can make them.
 
 use axum::{
     extract::{Path, State},
@@ -113,9 +117,9 @@ impl UserManagementService {
     /// Adds a user to the caller's organization and gives them their roles.
     ///
     /// An account whose username or e-mail already exists in the realm is *joined*
-    /// to the organization rather than rejected: staff who already have a login for
-    /// another organization (or a leftover account) should be addable without an
-    /// admin having to go into Keycloak.
+    /// to the organization rather than rejected, so a leftover account can be added
+    /// without an admin having to go into Keycloak. One that belongs to another
+    /// organization is refused: the roles given here would apply there too.
     pub async fn create_user(
         tenant: TenantContext,
         roles: RoleContext,
@@ -144,6 +148,7 @@ impl UserManagementService {
                 if keycloak.is_organization_member(&org.id, &user.id).await? {
                     return Err(AppError::Duplicate);
                 }
+                require_unshared(&keycloak, &org, &user.id).await?;
                 (user.id, false)
             }
             None => {
@@ -204,6 +209,7 @@ impl UserManagementService {
         require_member(&keycloak, &org, &user_id).await?;
 
         let requested = resolve_roles(&body.roles)?;
+        require_unshared(&keycloak, &org, &user_id).await?;
 
         // Taking `shift-admin` off yourself locks the last admin out of this screen
         // — and out of the wish window with it. Someone else has to do it.
@@ -246,6 +252,7 @@ impl UserManagementService {
     /// Removes a member from the caller's organization, and with them the shift
     /// roles that only made sense inside it. The realm account itself stays: it may
     /// be a member of another organization, and deleting logins is Keycloak's job.
+    /// If it is, its roles stay as well: they are what it works with there.
     pub async fn remove_user(
         tenant: TenantContext,
         roles: RoleContext,
@@ -265,16 +272,18 @@ impl UserManagementService {
 
         let user = load_user(&keycloak, &user_id).await?;
 
-        let catalogue = role_catalogue(&keycloak).await?;
-        let held: Vec<Role> = keycloak
-            .user_realm_roles(&user_id)
-            .await?
-            .iter()
-            .filter_map(|r| known_role(&r.name))
-            .collect();
-        keycloak
-            .remove_realm_roles(&user_id, &pick_roles(&catalogue, &held))
-            .await?;
+        if !keycloak.belongs_to_another_organization(&org.id, &user_id).await? {
+            let catalogue = role_catalogue(&keycloak).await?;
+            let held: Vec<Role> = keycloak
+                .user_realm_roles(&user_id)
+                .await?
+                .iter()
+                .filter_map(|r| known_role(&r.name))
+                .collect();
+            keycloak
+                .remove_realm_roles(&user_id, &pick_roles(&catalogue, &held))
+                .await?;
+        }
         keycloak.remove_organization_member(&org.id, &user_id).await?;
 
         audit(&state, &tenant, actor, "user.remove_from_organization", &user).await;
@@ -319,6 +328,23 @@ async fn require_member(
         Ok(())
     } else {
         Err(AppError::NotFound)
+    }
+}
+
+/// Refuses to change the roles of an account another organization uses too.
+async fn require_unshared(
+    keycloak: &KeycloakAdmin,
+    org: &Organization,
+    user_id: &str,
+) -> Result<(), AppError> {
+    if keycloak.belongs_to_another_organization(&org.id, user_id).await? {
+        Err(AppError::Conflict(
+            "This account also belongs to another organization, and its roles apply in both. \
+             Ask the Keycloak administrator to change it."
+                .into(),
+        ))
+    } else {
+        Ok(())
     }
 }
 

@@ -14,7 +14,7 @@ use crate::errors::AppError;
 use crate::repository::domain::{AuditLogFilter, AuditLogRepository};
 use crate::repository::AppState;
 use crate::services::auth::UserInfo;
-use crate::services::tenant::TenantContext;
+use crate::services::tenant::{RoleContext, TenantContext};
 
 /// Best-effort identity of the caller, decoded from the same `X-Userinfo` header APISIX's
 /// openid-connect plugin sets (see `crate::services::auth::get_self`). Resolves to `None`
@@ -107,6 +107,17 @@ fn parse_query_date(s: &str, end_of_day: bool) -> Result<NaiveDateTime, AppError
     Ok(NaiveDateTime::new(date, time))
 }
 
+/// The log holds what the rest of the API keeps from a `shift-viewer` — draft
+/// months, absences with their type, user management — so it takes the same roles
+/// as the audit tab of the Analytics page.
+fn require_auditor(roles: &RoleContext) -> Result<(), AppError> {
+    if roles.can_write() {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden("Only planners and admins may read the audit log".into()))
+    }
+}
+
 /// Largest page `GET /audit-logs` returns.
 const MAX_PAGE: i32 = 500;
 
@@ -116,11 +127,14 @@ impl AuditLogService {
     /// GET /audit-logs
     /// Lists audit log events for the current tenant, most recent first. Supports optional
     /// filtering by action, entity type and id, actor (substring), and a from_date/to_date range.
+    /// Planners and admins only.
     pub async fn list_audit_logs(
         tenant: TenantContext,
+        roles: RoleContext,
         Query(q): Query<ListAuditLogsQuery>,
         State(state): State<AppState>,
     ) -> Result<Json<Value>, AppError> {
+        require_auditor(&roles)?;
         // An empty filter field — what a cleared form control sends — means "any".
         let given = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
         let filter = AuditLogFilter {
@@ -146,11 +160,13 @@ impl AuditLogService {
 
     /// GET /audit-logs/facets
     /// The actions, entity types and actors that occur in the tenant's audit log, sorted —
-    /// what a filter can usefully offer.
+    /// what a filter can usefully offer. Planners and admins only.
     pub async fn audit_facets(
         tenant: TenantContext,
+        roles: RoleContext,
         State(state): State<AppState>,
     ) -> Result<Json<Value>, AppError> {
+        require_auditor(&roles)?;
         let facets = state.audit_log_repo.audit_facets(&tenant.0).await?;
         Ok(Json(serde_json::to_value(facets).unwrap()))
     }

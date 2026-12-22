@@ -43,6 +43,7 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Callable, Literal
@@ -96,7 +97,7 @@ class Layout:
 @dataclass
 class Upload:
     upload_id: str
-    session_id: str
+    conversation: str
     document: ParsedDocument
     created_at: float
     layout: Layout | None = None
@@ -106,22 +107,20 @@ class Upload:
 class UploadStore:
     """Staged uploads, bounded and expiring.
 
-    Keyed by ``upload_id`` rather than by session, so one conversation can hold
-    more than one file. What keeps a session out of another's upload is that the
-    id is random and only ever appears in the history of the session it was
-    staged for — the model cannot reach an upload it was never told about. The
-    ``session_id`` is recorded for logging and for narrowing a stale-upload
-    report, not as an access check.
+    Keyed by ``upload_id`` rather than by conversation, so one conversation can
+    hold more than one file. An upload is only handed out to the conversation it
+    was staged for (tenant, user and session — see server.py), so knowing or
+    guessing another one's id is not enough to read it.
     """
 
     def __init__(self) -> None:
         self._items: OrderedDict[str, Upload] = OrderedDict()
         self._lock = threading.Lock()
 
-    def add(self, session_id: str, document: ParsedDocument) -> Upload:
+    def add(self, conversation: str, document: ParsedDocument) -> Upload:
         upload = Upload(
             upload_id=uuid.uuid4().hex[:12],
-            session_id=session_id,
+            conversation=conversation,
             document=document,
             created_at=time.time(),
         )
@@ -132,12 +131,13 @@ class UploadStore:
                 self._items.popitem(last=False)
         return upload
 
-    def get(self, upload_id: str) -> Upload | None:
+    def get(self, upload_id: str, conversation: str | None) -> Upload | None:
         with self._lock:
             self._expire()
             upload = self._items.get(upload_id)
-            if upload is not None:
-                self._items.move_to_end(upload_id)
+            if upload is None or upload.conversation != conversation:
+                return None
+            self._items.move_to_end(upload_id)
             return upload
 
     def _expire(self) -> None:
@@ -145,6 +145,10 @@ class UploadStore:
         for key in [k for k, v in self._items.items() if v.created_at < cutoff]:
             del self._items[key]
 
+
+# The conversation the current request belongs to; server.py sets it for the
+# duration of a turn, the tools below read it back.
+current_conversation: ContextVar[str | None] = ContextVar("current_conversation", default=None)
 
 # One store for the process, like the graph and its checkpointer.
 store = UploadStore()
@@ -399,7 +403,7 @@ def build_roster_tools(call_mcp: Callable[[str, dict], str]) -> list[StructuredT
     """
 
     def _load(upload_id: str) -> Upload:
-        upload = store.get(upload_id)
+        upload = store.get(upload_id, current_conversation.get())
         if upload is None:
             raise ValueError(
                 f"No upload '{upload_id}' — it may have expired. Ask the user to attach the file again."

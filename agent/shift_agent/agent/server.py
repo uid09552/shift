@@ -59,6 +59,7 @@ import asyncio
 import json
 import logging
 import time
+import uuid
 from datetime import date as _date
 from functools import wraps
 from typing import Any, Callable
@@ -163,6 +164,31 @@ def _request_token() -> str | None:
     return None
 
 
+# Longest session id a client may send; the UI's is a 36-character UUID.
+MAX_SESSION_ID_LENGTH = 128
+
+
+def _session_id(value: object) -> str | None:
+    """The client's session id, a new one when it sent none, None if unusable."""
+    if value is None or value == "":
+        return str(uuid.uuid4())
+    if not isinstance(value, str) or len(value) > MAX_SESSION_ID_LENGTH:
+        return None
+    return value
+
+
+def _conversation_id(claims: dict, session_id: str) -> str:
+    """The key a conversation is stored under: tenant, user and session.
+
+    The session id alone is chosen by the client, so it only tells apart the
+    conversations of one user. Tenant and user come from the verified token; the
+    tenant is the claim's first entry, as in the backend (tenant.rs).
+    """
+    tenants = claims.get("tenant")
+    tenant = next((t for t in tenants if isinstance(t, str)), None) if isinstance(tenants, list) else None
+    return json.dumps([tenant, claims["sub"], session_id])
+
+
 def require_auth(f: Callable) -> Callable:
     """Decorator that validates the caller's token against Keycloak. In dev
     mode (no Keycloak configured), passes through."""
@@ -180,6 +206,11 @@ def require_auth(f: Callable) -> Callable:
 
         if claims is None:
             return jsonify({"error": "Unauthorized — invalid or expired token"}), 401
+
+        # Everything kept between requests is kept per user, so a token that
+        # does not say who that is cannot be served.
+        if not claims.get("sub"):
+            return jsonify({"error": "Unauthorized — the token names no user (sub)"}), 401
 
         # Attach claims to the request context for downstream use
         request.auth_claims = claims  # type: ignore[attr-defined]
@@ -233,6 +264,8 @@ def create_app(knowledge_path: str | None = None) -> Flask:
         # session needs a token like any other — the MCP server verifies bearer
         # tokens against Keycloak and answers 401 without one.
         reset_token = set_forwarded_token(_request_token())
+        conversation = _conversation_id(request.auth_claims, session_id)  # type: ignore[attr-defined]
+        reset_conversation = roster.current_conversation.set(conversation)
         started = time.perf_counter()
         try:
             # One span over the whole turn: the LLM calls and MCP tool calls it
@@ -249,7 +282,7 @@ def create_app(knowledge_path: str | None = None) -> Flask:
                     telemetry.record_chat(time.perf_counter() - started, "unavailable")
                     return jsonify({"error": "Agent backend unavailable"}), 503
 
-                config = {"configurable": {"thread_id": session_id}}
+                config = {"configurable": {"thread_id": conversation}}
 
                 try:
                     result = graph.invoke(
@@ -266,6 +299,7 @@ def create_app(knowledge_path: str | None = None) -> Flask:
                 )
                 telemetry.record_chat(time.perf_counter() - started, "ok")
         finally:
+            roster.current_conversation.reset(reset_conversation)
             reset_forwarded_token(reset_token)
 
         messages = result["messages"]
@@ -302,6 +336,9 @@ def create_app(knowledge_path: str | None = None) -> Flask:
         Body: { "message": str, "session_id": str (optional) }
         Response: { "session_id": str, "reply": str, "ui_action": ... }
 
+        Without a session_id a new conversation starts; send the returned one
+        to continue it. A conversation belongs to the user who started it.
+
         Requires Authorization: Bearer <keycloak-token> when Keycloak is
         configured (see auth.py).
         """
@@ -310,9 +347,11 @@ def create_app(knowledge_path: str | None = None) -> Flask:
 
         data = request.get_json(silent=True) or {}
         message = data.get("message")
-        session_id = data.get("session_id") or "default"
+        session_id = _session_id(data.get("session_id"))
         if not message or not isinstance(message, str):
             return jsonify({"error": "Missing 'message' (string)"}), 400
+        if session_id is None:
+            return jsonify({"error": "Invalid 'session_id'"}), 400
 
         return _run_turn(message, session_id)
 
@@ -621,7 +660,9 @@ def create_app(knowledge_path: str | None = None) -> Flask:
                          + ", ".join(SUPPORTED_EXTENSIONS),
             }), 400
 
-        session_id = request.form.get("session_id") or "default"
+        session_id = _session_id(request.form.get("session_id"))
+        if session_id is None:
+            return jsonify({"error": "Invalid 'session_id'"}), 400
         note = (request.form.get("message") or "").strip()
 
         data = upload.read()
@@ -643,7 +684,9 @@ def create_app(knowledge_path: str | None = None) -> Flask:
             logger.exception("Failed to parse upload %s", filename)
             return jsonify({"error": "The file could not be read."}), 400
 
-        staged = roster.store.add(session_id, document)
+        staged = roster.store.add(
+            _conversation_id(request.auth_claims, session_id), document  # type: ignore[attr-defined]
+        )
         logger.info(
             "Roster upload %s staged for session %s — %s, %d sheet(s)",
             staged.upload_id,

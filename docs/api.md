@@ -56,11 +56,11 @@ summary below is the product contract for the API.
 | `/users` and `/users/{id}/roles` | ❌ | ❌ | ✅ |
 | `/planner/*` | ❌ | ✅ | ✅ |
 | `/planner-settings` | ✅ read only | ✅ read/write | ✅ read/write |
-| `/audit-logs` | ✅ read | ✅ read | ✅ read |
+| `/audit-logs` | ❌ | ✅ read | ✅ read |
 
 The grant model is intentionally simple:
 
-- `shift-viewer`: read access everywhere, plus writes only on `shift-wishes`,
+- `shift-viewer`: read access except where the table says ❌, plus writes only on `shift-wishes`,
   `shift-swaps`, `leave-requests`, `open-shifts` (volunteering) and
   `notification-preferences` for the caller's own employee record.
 - `shift-planner`: all write operations except the admin-only actions.
@@ -159,7 +159,8 @@ date — a soft reward for the optimizer, never a guarantee.
 
 `shift-planner` and `shift-admin` manage anyone's wishes. A `shift-viewer` may
 only manage their own — the employee's e-mail must match the `email` or
-`preferred_username` claim of their token. The wish window below applies on top
+`preferred_username` claim of their token; the e-mail counts only while
+Keycloak reports it as verified. The wish window below applies on top
 of that, to everyone.
 
 ## Shift swaps
@@ -560,7 +561,7 @@ people work today" or "who is on nights" without joining three more lists — se
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/audit-logs` | Read the tenant's audit trail |
+| `GET` | `/audit-logs` | Read the tenant's audit trail (planners and admins) |
 
 Write-only from the inside: entries are recorded by services, never accepted
 over the API.

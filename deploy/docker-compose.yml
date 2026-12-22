@@ -2,6 +2,7 @@
 # Includes: Backend API, Planner, Agent, UI, Gateway (APISIX)
 #
 # Usage:
+#   make init    # once: creates .env and iam/.env with random secrets
 #   docker-compose up -d
 #   make up
 
@@ -80,7 +81,7 @@ services:
       SHIFT_KEYCLOAK__URL: ${SHIFT_KEYCLOAK__URL:-http://keycloak:8080/auth}
       SHIFT_KEYCLOAK__REALM: ${SHIFT_KEYCLOAK__REALM:-shift}
       SHIFT_KEYCLOAK__CLIENT_ID: ${SHIFT_KEYCLOAK__CLIENT_ID:-shift-gateway}
-      SHIFT_KEYCLOAK__CLIENT_SECRET: ${MCP_OAUTH_CLIENT_SECRET:-shift-gateway-secret}
+      SHIFT_KEYCLOAK__CLIENT_SECRET: ${MCP_OAUTH_CLIENT_SECRET:?is not set - run 'make init'}
       # The agent, asked for the rule warnings a planner sees on a shift swap.
       SHIFT_AGENT__URL: ${SHIFT_AGENT__URL:-http://agent:8899}
       # Notification e-mails. Off while SHIFT_SMTP__HOST is empty.
@@ -217,6 +218,8 @@ services:
       # OTLP endpoint and headers come from .env with everything else; only
       # the service name is per-service. See docs/observability.md.
       OTEL_SERVICE_NAME: shift-agent
+      # The gateway's alone; .env holds it for compose.
+      GATEWAY_SESSION_SECRET: ""
     ports:
       - "8899:8899"
     depends_on:
@@ -261,6 +264,7 @@ services:
       # Reported separately from the agent so the two show up as distinct
       # services in the trace. See docs/observability.md.
       OTEL_SERVICE_NAME: shift-mcp
+      GATEWAY_SESSION_SECRET: ""
     ports:
       - "8900:8900"
     depends_on:
@@ -326,6 +330,9 @@ services:
       - ./gateway/apisix_conf/config-standalone.yaml:/usr/local/apisix/conf/config.yaml:ro
     environment:
       - APISIX_STAND_ALONE=true
+      # Read by apisix-standalone.yaml as ${{NAME}}.
+      - MCP_OAUTH_CLIENT_SECRET=${MCP_OAUTH_CLIENT_SECRET:?is not set - run 'make init'}
+      - GATEWAY_SESSION_SECRET=${GATEWAY_SESSION_SECRET:?is not set - run 'make init'}
     ports:
       - "9180:9180/tcp"
       - "80:9080/tcp"

@@ -438,11 +438,15 @@ curl -X POST http://localhost:8899/api/v1/chat \
 
 ```json
 {
-  "session_id": "default",
+  "session_id": "3f0c1f0e-7f0b-4a55-9a43-0a7a4d1f6b1e",
   "reply": "...",
   "ui_action": {"action": "navigate", "path": "/planner-settings"}
 }
 ```
+
+Send the returned `session_id` with the next message to continue; without one a new
+conversation starts. A conversation belongs to the user who started it: it is kept
+per tenant, user and session, so another user's id leads nowhere.
 
 Attaching a roster file is the same conversation, over multipart:
 
@@ -450,7 +454,7 @@ Attaching a roster file is the same conversation, over multipart:
 curl -X POST http://localhost:8899/api/v1/chat/upload \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@dienstplan_september.xlsx" \
-  -F "session_id=default" \
+  -F "session_id=3f0c1f0e-7f0b-4a55-9a43-0a7a4d1f6b1e" \
   -F "message=this is September"
 ```
 

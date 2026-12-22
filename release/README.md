@@ -9,6 +9,7 @@ pushing images see [`../deploy/Makefile`](../deploy/Makefile).
 | File | Purpose |
 | --- | --- |
 | `docker-compose.yml` | The application stack; every image reference is `${..._IMAGE}` |
+| `init-secrets.sh` | What `make init` runs: creates the env files, fills empty secrets |
 | `.env.example` | Compose configuration template — images, ports, credentials |
 | `agent.env.example` | Runtime configuration for the agent + MCP server |
 | `nats/nats.conf` | NATS server config — JetStream + 10MB `max_payload` |
@@ -47,10 +48,10 @@ Pin real tags instead of `:latest` in `.env` for reproducible deployments.
 ```bash
 docker network create backend      # once — both networks are external
 docker network create dev_backend
-make init                 # creates .env, agent.env and iam/.env from templates
+make init                 # creates .env, agent.env and iam/.env with random secrets
 $EDITOR .env              # set the database password and the ports
 $EDITOR agent.env         # set the LLM provider and API key
-$EDITOR iam/.env          # set the Keycloak credentials and client secret
+$EDITOR iam/.env          # look up the generated Keycloak passwords
 docker login registry.gitlab.com   # only if the registry project is private
 make pull
 make up                   # application stack
@@ -112,14 +113,13 @@ APISIX is the only service published to the host (ports `HTTP_PORT`/
 
 ## Values that are not in `.env`
 
-APISIX's standalone YAML has no environment-variable interpolation, so three
-things must be edited directly in
-`gateway/apisix_conf/apisix-standalone.yaml` when going to production:
+`redirect_uri:` and `post_logout_redirect_uri:` in
+`gateway/apisix_conf/apisix-standalone.yaml` are literals: edit them so that they
+sit under `PUBLIC_URL`. The secrets there are not: `${{MCP_OAUTH_CLIENT_SECRET}}` and
+`${{GATEWAY_SESSION_SECRET}}` come from `.env`.
 
-1. `client_secret:` — must equal `MCP_OAUTH_CLIENT_SECRET` in both `iam/.env`
-   and `agent.env`.
-2. `redirect_uri:` / `post_logout_redirect_uri:` — must sit under `PUBLIC_URL`.
-3. `session.secret:` — signs the gateway session cookies; change it.
+Upgrading a stack that still uses the old published client secret? See
+"Upgrading a stack that ran on the old defaults" in `docs/deployment.md`.
 
 `PUBLIC_URL` also becomes Keycloak's issuer, so it must be exactly how the
 browser reaches the stack. If you use a port other than 80, add that port to

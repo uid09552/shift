@@ -57,6 +57,7 @@ ui-serve:
 # PostgreSQL and NATS only — what `make serve` needs. The credentials match
 # config.yaml's default database URL.
 db-up:
+	@$(MAKE) -s -C deploy init
 	docker compose -f deploy/docker-compose.yml up -d postgres nats
 
 .PHONY: db-down

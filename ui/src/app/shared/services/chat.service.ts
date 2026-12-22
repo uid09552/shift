@@ -34,6 +34,11 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const SESSION_ID_KEY = 'shift-agent-chat-session-id';
 
+/** Ends the chat on this device: the next person signing in starts a new one. */
+export function forgetChatSession(): void {
+  localStorage.removeItem(SESSION_ID_KEY);
+}
+
 @Injectable({
   providedIn: 'root',
 })

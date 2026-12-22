@@ -34,7 +34,7 @@ pub struct ShiftWishService;
 /// 2. **Whose wish it is.** `shift-planner` and `shift-admin` write anyone's;
 ///    everyone else — in practice `shift-viewer`, the only other role that reaches
 ///    these handlers — only their own, matched by the employee's e-mail address
-///    against the caller's `email` / `preferred_username` token claims.
+///    against the caller's verified `email` or `preferred_username` token claim.
 async fn authorize_wish_for_employee(
     tenant: &TenantContext,
     roles: &RoleContext,

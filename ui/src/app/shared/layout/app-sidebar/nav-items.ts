@@ -35,7 +35,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { name: "nav.users", path: "/users", pro: false, adminOnly: true },
       { name: "nav.features", path: "/features", pro: false, adminOnly: true },
       { name: "nav.notifications", path: "/notifications", pro: false },
-      { name: "nav.auditLog", path: "/audit-log", pro: false }
+      { name: "nav.auditLog", path: "/audit-log", pro: false, plannerOnly: true }
     ],
   },
   {

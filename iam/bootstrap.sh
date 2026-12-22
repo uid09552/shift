@@ -12,7 +12,7 @@ APISIX_ADMIN_URL="${APISIX_ADMIN_URL:-http://localhost:9180}"
 ZITADEL_API_URL="${ZITADEL_API_URL:-http://localhost}"
 APISIX_API_KEY="${APISIX_API_KEY:-edd1c9f034335f136f87ad84b625c8f1}"
 ORG_NAME="${ORG_NAME:-planner}"; PROJECT_NAME="${PROJECT_NAME:-planner}"
-SESSION_SECRET="${SESSION_SECRET:-geheimgeheimgeheimgeheim12345678}"
+SESSION_SECRET="${SESSION_SECRET:-$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')}"
 REDIRECT_URI="${REDIRECT_URI:-http://localhost/callback}"
 POST_LOGOUT_URI="${POST_LOGOUT_URI:-http://localhost/}"
 

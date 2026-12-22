@@ -9,6 +9,10 @@
   [Automatic planning](/concepts/automatic-planning.md): night blocks, free
   Sundays, pattern weights, several proposals, explained conflicts, progress,
   stop and cancel.
+* **Revision**: [Audit log](/concepts/audit-log.md),
+  [Agent and MCP service](/architecture/agent-and-mcp-service.md) and
+  [Production checklist](/operations/production-checklist.md): the audit log is for
+  planners and admins, a chat belongs to its user, secrets are generated.
 
 ## 2026-10-31
 

@@ -290,7 +290,8 @@ export const routes: Routes = [
       {
         path:'audit-log',
         component:AuditLogComponent,
-        title:'title.auditLog'
+        title:'title.auditLog',
+        canActivate:[writerGuard],
       },
     ]
   },

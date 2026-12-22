@@ -38,7 +38,7 @@ no separate registry to keep in step.
 converts a `navigate` call into a `ui_action` in the chat response:
 
 ```json
-{"session_id": "default", "reply": "...", "ui_action": {"action": "navigate", "path": "/planner-settings"}}
+{"session_id": "3f0c1f0e-7f0b-4a55-9a43-0a7a4d1f6b1e", "reply": "...", "ui_action": {"action": "navigate", "path": "/planner-settings"}}
 ```
 
 Its destinations come from `KNOWN_PAGES` in `agent/shift_agent/mcp/server.py`,
