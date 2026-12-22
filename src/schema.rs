@@ -238,6 +238,15 @@ diesel::table! {
 }
 
 diesel::table! {
+    feature_settings (tenant_id) {
+        tenant_id -> Varchar,
+        disabled_features -> Array<Text>,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
     wish_settings (tenant_id) {
         tenant_id -> Varchar,
         mode -> Varchar,
@@ -604,6 +613,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     audit_logs,
     planner_settings,
     wish_settings,
+    feature_settings,
     rotation_patterns,
     employee_personal_limits,
     shift_swap_requests,

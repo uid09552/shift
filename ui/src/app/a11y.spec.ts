@@ -21,6 +21,7 @@ import { Component } from '@angular/core';
 import { ForecastComponent } from './pages/reports/forecast/forecast.component';
 import { MyShiftsComponent } from './pages/dashboard/my-shifts/my-shifts.component';
 import { ScenariosComponent } from './pages/planner/scenarios/scenarios.component';
+import { FeaturesComponent } from './pages/configuration/features/features.component';
 import { formatDate } from './pages/planner/kalender/roster-cell';
 
 /**
@@ -120,6 +121,16 @@ describe('Accessibility (axe)', () => {
     await expectAccessible(fixture.nativeElement, { contrast: true });
   });
 
+  it('Features, colour contrast included', async () => {
+    configure();
+    const fixture = TestBed.createComponent(FeaturesComponent);
+    fixture.detectChanges();
+    answer('/feature-flags', { available: ['leave', 'fairness'], disabled: ['fairness'] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="feature-leave"]')).not.toBeNull();
+    await expectAccessible(fixture.nativeElement, { contrast: true });
+  });
+
   it('Scheduler', async () => {
     configure();
     const fixture = TestBed.createComponent(SchedulerComponent);
@@ -207,6 +218,7 @@ describe('Accessibility (axe)', () => {
     answer('/workstations', [ward]);
     answer('/shifts', [shift]);
     answer('/capabilities', [{ id: 'c1', name: 'General care' }]);
+    answer('/feature-flags', { available: [], disabled: [] });
     fixture.detectChanges();
     await expectAccessible(fixture.nativeElement, { contrast: true });
   });

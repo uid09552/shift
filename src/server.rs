@@ -43,6 +43,7 @@ use crate::services::{
     unavailability::UnavailabilityService,
     user_management::UserManagementService,
     wish_settings::WishSettingsService,
+    features::FeatureService,
     personal_limits::PersonalLimitsService,
     roster_month::RosterMonthService,
     roster_notice::RosterNoticeService,
@@ -252,6 +253,8 @@ pub fn create_router(state: AppState) -> Router {
             "/wish-settings",
             get(WishSettingsService::get_wish_settings).put(WishSettingsService::update_wish_settings),
         )
+        // Feature toggles: which optional modules the UI offers (readable by everyone, writable by shift-admin)
+        .route("/feature-flags", get(FeatureService::get).put(FeatureService::put))
         // Planner
         .route("/planner/plan", post(optimizer::trigger_plan))
         .route("/planner/plan/:task_id/status", get(optimizer::get_plan_status))

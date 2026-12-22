@@ -25,7 +25,7 @@ tokens are in `ui/src/styles.css`: the accent is `brand-500` #006ce0 (hover
 corners are 4 / 8 / 12 / 16px and 20px for buttons, every `shadow-*` is none except
 `shadow-overlay` (dropdowns, popovers, modals), the font is Open Sans and
 letter-spacing is 0. Type styles and bands are utilities (`type-*`, `band-neutral`,
-`band-blue`). The header is Cloudscape's dark top navigation (`.top-nav`).
+`band-blue`). The header is Cloudscape's top navigation (`.top-nav`), white in light mode and `#0f141a` in dark.
 
 `npm run lint:design` (`ui/scripts/design-lint.mjs`, also run before every
 `npm run build`, so the image build in CI) fails on shadows, letter-spacing,

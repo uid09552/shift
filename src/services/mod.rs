@@ -33,6 +33,7 @@ pub mod forecast;
 pub mod staffing_rules;
 pub mod availability;
 pub mod wish_settings;
+pub mod features;
 pub mod auto_plan;
 pub mod wish_schedule;
 pub mod personal_limits;
