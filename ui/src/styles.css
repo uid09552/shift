@@ -321,12 +321,12 @@
 }
 
 @utility menu-item {
-  @apply relative flex items-center w-full gap-3 px-3 py-1.5 font-normal rounded-lg text-theme-sm transition-colors duration-[115ms];
+  @apply relative flex items-center w-full gap-3 px-3 py-1.5 font-normal rounded-sm text-theme-sm transition-colors duration-[115ms];
 }
 
 /* Cloudscape side navigation: the active link is marked by the accent colour and a 3px bar, not a fill. */
 @utility menu-item-active {
-  @apply font-bold text-brand-500 shadow-[inset_3px_0_0_var(--color-brand-500)] dark:bg-brand-500/[0.12] dark:text-brand-400 dark:shadow-[inset_3px_0_0_var(--color-brand-400)];
+  @apply font-bold text-brand-500 shadow-[inset_3px_0_0_var(--color-brand-500)] dark:text-brand-400 dark:shadow-[inset_3px_0_0_var(--color-brand-400)];
 }
 
 @utility menu-item-inactive {
@@ -364,10 +364,10 @@
 }
 
 @utility menu-dropdown-item {
-  @apply relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-theme-sm font-normal;
+  @apply relative flex items-center gap-3 rounded-sm px-3 py-1.5 text-theme-sm font-normal;
 }
 @utility menu-dropdown-item-active {
-  @apply font-medium text-brand-500 shadow-[inset_3px_0_0_var(--color-brand-500)] dark:bg-brand-500/[0.12] dark:text-brand-400;
+  @apply font-bold text-brand-500 shadow-[inset_3px_0_0_var(--color-brand-500)] dark:text-brand-400 dark:shadow-[inset_3px_0_0_var(--color-brand-400)];
 }
 
 @utility menu-dropdown-item-inactive {
@@ -1384,6 +1384,8 @@ textarea:disabled {
 button.rounded-lg.border.px-3,
 a.rounded-lg.border.px-3,
 button.rounded-lg.border.h-8:not(.w-8),
+button:is(.rounded-md, .rounded-lg):is(.px-2, .px-2\.5, .px-3, .px-3\.5, .px-4):not(.w-full, [role="menuitem"], [role="tab"], [role="option"]),
+a.rounded-md:is(.px-3, .px-4):not(.w-full),
 .top-nav-btn,
 .top-nav-user {
   border-radius: 20px;
