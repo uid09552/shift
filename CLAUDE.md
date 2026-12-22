@@ -909,6 +909,15 @@ Tests are located in the `tests/` directory. Run with:
 make test
 ```
 
+## Security reviews
+
+Two project skills (`.agents/skills`, linked from `.claude/skills`): `owasp-security`
+(OWASP Top 10:2025, ASVS 5.0, LLM and agent lists; from `agamm/claude-code-owasp`, pinned
+in `deploy/skills-lock.json`) for the workflow and report format, and `rust-web-security`
+for Axum, Diesel and this project's tenant and role rules. Use both when reviewing or
+adding a handler, query, import or token check. The repository is public: exploit details
+stay out of commits and issues until a fix is released.
+
 ## Docker Deployment
 
 Docker files are in `deploy/`:
