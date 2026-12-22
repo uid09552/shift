@@ -15,6 +15,9 @@
 # needs to share the "backend" / "dev_backend" networks so the gateway can
 # reach it.
 #
+# Only the gateway is reachable from other machines; every other published port
+# is bound to 127.0.0.1.
+#
 # Usage:
 #   docker network create backend        # once, both networks are external
 #   docker network create dev_backend
@@ -55,6 +58,8 @@ services:
 
   nats:
     image: ${NATS_IMAGE:-nats:2}
+    environment:
+      NATS_PASSWORD: ${NATS_PASSWORD:?is not set - run 'make init'}
     container_name: shift_nats
     # JetStream and the 10MB max_payload come from the config file — the
     # 1MB default made larger planner payloads fail with "maximum payload
@@ -86,7 +91,7 @@ services:
     image: ${BACKEND_IMAGE:-registry.gitlab.com/uid09552/shift/backend:latest}
     container_name: shift_backend
     ports:
-      - "${BACKEND_PORT:-8081}:8080"
+      - "127.0.0.1:${BACKEND_PORT:-8081}:8080"
     # The image's default CMD hard-codes the database URL; it is overridden
     # here so the credentials in .env are the single source of truth.
     command:
@@ -100,6 +105,8 @@ services:
       - nats
       - --optimizer-url
       - http://planner:5000
+    environment:
+      SHIFT_BROKER__PASSWORD: ${NATS_PASSWORD:?is not set - run 'make init'}
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,6 +120,8 @@ services:
   planner:
     image: ${PLANNER_IMAGE:-registry.gitlab.com/uid09552/shift/planner:latest}
     container_name: shift_planner
+    environment:
+      NATS_PASSWORD: ${NATS_PASSWORD:?is not set - run 'make init'}
     depends_on:
       - nats
     networks:
@@ -136,7 +145,7 @@ services:
     image: ${UI_IMAGE:-registry.gitlab.com/uid09552/shift/ui:latest}
     container_name: shift_planner_ui
     ports:
-      - "${UI_PORT:-8082}:80"
+      - "127.0.0.1:${UI_PORT:-8082}:80"
     depends_on:
       - backend
     networks:
@@ -157,7 +166,7 @@ services:
     container_name: shift_agent
     command: ["shift-agent", "api", "--host", "0.0.0.0", "--port", "8899"]
     ports:
-      - "${AGENT_PORT:-8899}:8899"
+      - "127.0.0.1:${AGENT_PORT:-8899}:8899"
     env_file:
       - agent.env
     environment:

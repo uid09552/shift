@@ -82,7 +82,7 @@ services:
     # Direct access to the admin console without going through the gateway.
     # Comment out to keep Keycloak internal-only.
     ports:
-      - "${KEYCLOAK_HTTP_PORT:-8080}:8080"
+      - "127.0.0.1:${KEYCLOAK_HTTP_PORT:-8080}:8080"
     networks:
       - backend
       - dev_backend

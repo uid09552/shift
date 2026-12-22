@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::services::ownership;
 use crate::errors::AppError;
 use crate::repository::AppState;
 use crate::repository::domain::{ChangeSource, ConfirmedShiftPlan, ConfirmedShiftPlanRepository};
@@ -241,6 +242,10 @@ impl ConfirmedShiftPlanService {
             ));
         }
 
+        ownership::employee_in_path(&state, &tenant.0, employee_id).await?;
+        ownership::shift(&state, &tenant.0, shift_id).await?;
+        ownership::workstation(&state, &tenant.0, workstation_id).await?;
+
         if let Some(ws) = workstation_id {
             refuse_if_closed(&state, &tenant.0, ws, date).await?;
         }
@@ -362,6 +367,9 @@ impl ConfirmedShiftPlanService {
                 ));
             }
         }
+
+        ownership::shift(&state, &tenant.0, shift_id.flatten()).await?;
+        ownership::workstation(&state, &tenant.0, workstation_id.flatten()).await?;
 
         // Only a move onto a workstation is checked: an entry already sitting at
         // a station that closed later can still be edited (marked absent, say).

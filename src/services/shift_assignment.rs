@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::services::ownership;
 use crate::errors::AppError;
 use crate::repository::AppState;
 use crate::repository::domain::{
@@ -180,6 +181,9 @@ impl ShiftAssignmentService {
 
         let date = NaiveDate::parse_from_str(date_str, "%Y-%m-%d")
             .map_err(|_| AppError::Validation("Invalid 'date' format, use YYYY-MM-DD".into()))?;
+
+        ownership::employee_in_path(&state, &tenant.0, employee_id).await?;
+        ownership::shift(&state, &tenant.0, shift_id).await?;
 
         let assignment = EmployeeShiftAssignment {
             id: Uuid::new_v4(), // Will be replaced by DB-generated ID

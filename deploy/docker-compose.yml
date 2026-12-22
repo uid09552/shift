@@ -1,6 +1,9 @@
 # Shift Backend - Complete deployment configuration
 # Includes: Backend API, Planner, Agent, UI, Gateway (APISIX)
 #
+# Only the gateway is reachable from other machines; every other published port
+# is bound to 127.0.0.1.
+#
 # Usage:
 #   make init    # once: creates .env and iam/.env with random secrets
 #   docker-compose up -d
@@ -20,7 +23,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -35,6 +38,8 @@ services:
 
   nats:
     image: nats:2
+    environment:
+      NATS_PASSWORD: ${NATS_PASSWORD:?is not set - run 'make init'}
     container_name: shift_nats
     # JetStream and the 10MB max_payload come from the config file — the
     # 1MB default made larger planner payloads fail with "maximum payload
@@ -43,8 +48,8 @@ services:
     volumes:
       - ./nats/nats.conf:/etc/nats/nats.conf:ro
     ports:
-      - "4222:4222"
-      - "8222:8222"
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
     networks:
       - backend
       - dev_backend
@@ -65,6 +70,7 @@ services:
     image: shift-backend:local
     container_name: shift_deploy_backend
     environment:
+      SHIFT_BROKER__PASSWORD: ${NATS_PASSWORD:?is not set - run 'make init'}
       # OpenTelemetry. Set OTEL_EXPORTER_OTLP_ENDPOINT in deploy/.env to turn
       # tracing and metrics on; leaving it empty keeps them off. See
       # docs/observability.md.
@@ -93,7 +99,7 @@ services:
       SHIFT_SMTP__TLS: ${SHIFT_SMTP__TLS:-starttls}
       SHIFT_SMTP__APP_URL: ${SHIFT_SMTP__APP_URL:-}
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,6 +121,7 @@ services:
     image: shift-planner:local
     container_name: shift_deploy_planner
     environment:
+      NATS_PASSWORD: ${NATS_PASSWORD:?is not set - run 'make init'}
       # Same OTLP endpoint as the backend; the traceparent the backend puts in
       # the NATS payload makes a solve show up under the request that asked
       # for it. See docs/observability.md.
@@ -174,7 +181,7 @@ services:
     image: shift-ui:local
     container_name: shift_planner_ui
     ports:
-      - "8888:80"
+      - "127.0.0.1:8888:80"
     depends_on:
       - backend
     extra_hosts:
@@ -220,8 +227,9 @@ services:
       OTEL_SERVICE_NAME: shift-agent
       # The gateway's alone; .env holds it for compose.
       GATEWAY_SESSION_SECRET: ""
+      NATS_PASSWORD: ""
     ports:
-      - "8899:8899"
+      - "127.0.0.1:8899:8899"
     depends_on:
       - backend
       - mcp
@@ -265,8 +273,9 @@ services:
       # services in the trace. See docs/observability.md.
       OTEL_SERVICE_NAME: shift-mcp
       GATEWAY_SESSION_SECRET: ""
+      NATS_PASSWORD: ""
     ports:
-      - "8900:8900"
+      - "127.0.0.1:8900:8900"
     depends_on:
       - backend
       - planner-api
@@ -292,7 +301,7 @@ services:
       EXECUTIONS_DATA_MAX_AGE: "168"
       WEBHOOK_URL: http://localhost:5678/
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678"
     volumes:
       - n8n_data:/home/node/.n8n
     networks:
@@ -334,11 +343,11 @@ services:
       - MCP_OAUTH_CLIENT_SECRET=${MCP_OAUTH_CLIENT_SECRET:?is not set - run 'make init'}
       - GATEWAY_SESSION_SECRET=${GATEWAY_SESSION_SECRET:?is not set - run 'make init'}
     ports:
-      - "9180:9180/tcp"
+      - "127.0.0.1:9180:9180/tcp"
       - "80:9080/tcp"
-      - "9091:9091/tcp"
+      - "127.0.0.1:9091:9091/tcp"
       - "443:9443/tcp"
-      - "9092:9092/tcp"
+      - "127.0.0.1:9092:9092/tcp"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:

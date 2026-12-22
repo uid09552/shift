@@ -3,11 +3,9 @@ Shift Agent REST API — Flask-based HTTP interface, meant to sit behind the
 website so the frontend chat widget can talk to the agent.
 
 Keycloak auth:
-  - If KEYCLOAK_JWKS_URL (or KEYCLOAK_REALM_URL) is configured, every
-    POST /api/v1/chat request MUST include an Authorization: Bearer <token>
-    header. The token is verified against Keycloak's JWKS endpoint.
-  - If neither is set (dev mode), the endpoint accepts requests without
-    authentication.
+  - Every POST /api/v1/chat request MUST carry a token, verified against
+    Keycloak's JWKS endpoint. When it cannot be verified it is refused.
+  - SHIFT_AUTH_DISABLED=true (development only) accepts requests without one.
 
 Token forwarding:
   - The request's own X-Access-Token (set by APISIX's openid-connect plugin
@@ -190,8 +188,8 @@ def _conversation_id(claims: dict, session_id: str) -> str:
 
 
 def require_auth(f: Callable) -> Callable:
-    """Decorator that validates the caller's token against Keycloak. In dev
-    mode (no Keycloak configured), passes through."""
+    """Decorator that validates the caller's token against Keycloak. With
+    SHIFT_AUTH_DISABLED=true, passes through."""
 
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -200,8 +198,6 @@ def require_auth(f: Callable) -> Callable:
         if token is None:
             return jsonify({"error": "Unauthorized — missing Authorization header"}), 401
 
-        # Always call verify_keycloak_token — in dev mode it returns
-        # anonymous claims even for None/empty tokens.
         claims = verify_keycloak_token(token)
 
         if claims is None:

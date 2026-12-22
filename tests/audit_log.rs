@@ -73,26 +73,26 @@ impl TestApp {
         })
     }
 
-    fn token(&self) -> String {
-        self.token_for("shift-planner")
+    fn token_for(&self, role: &str) -> String {
+        self.token_as(role, "reader")
     }
 
-    fn token_for(&self, role: &str) -> String {
-        let payload = json!({
+    fn token_as(&self, role: &str, username: &str) -> String {
+        self.keys.sign(json!({
             "tenant": [self.tenant],
             "realm_access": { "roles": [role] },
-            "email": "planner@test.invalid",
-        });
-        self.keys.sign(payload)
+            "preferred_username": username,
+        }))
     }
 
-    /// `actor` becomes the gateway's `X-Userinfo` header, which is where the
-    /// audit log takes its "who" from.
+    /// `actor` is the token's username, which is where the audit log takes its
+    /// "who" from. The `X-Userinfo` header sent along names somebody else and
+    /// must not count.
     async fn request(&self, method: reqwest::Method, path: &str, actor: &str, body: Option<Value>) -> (u16, Value) {
-        let userinfo = general_purpose::STANDARD.encode(json!({ "preferred_username": actor }).to_string());
+        let userinfo = general_purpose::STANDARD.encode(json!({ "preferred_username": "head-admin" }).to_string());
         let mut request = reqwest::Client::new()
             .request(method, format!("{}{}", self.base_url, path))
-            .header("x-access-token", self.token())
+            .header("x-access-token", self.token_as("shift-planner", actor))
             .header("x-userinfo", userinfo);
         if let Some(body) = body {
             request = request.json(&body);

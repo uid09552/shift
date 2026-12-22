@@ -71,9 +71,12 @@ pinned in the Compose file itself because they depend on it:
 
 `.env` files are gitignored; only the `.example` templates are tracked.
 
+Only the gateway (ports 80 and 443) is reachable from other machines; every other
+published port is bound to `127.0.0.1`. The message broker asks for a login
+(`NATS_PASSWORD`), so pull matching images when upgrading.
+
 `make init` (also in `release/`) creates them and fills every empty secret with a
-random value: the `shift-gateway` client secret, the gateway's session secret and
-Keycloak's passwords. No secret has a default, so Compose refuses to start without
+random value: the `shift-gateway` client secret, the gateway's session secret, the broker's password and Keycloak's passwords. No secret has a default, so Compose refuses to start without
 them. Running it again changes nothing that is set.
 
 !!! warning "Upgrading a stack that ran on the old defaults"

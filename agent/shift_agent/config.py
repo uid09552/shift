@@ -97,9 +97,13 @@ class Settings:
     keycloak_realm_url: str = os.environ.get(
         "KEYCLOAK_REALM_URL", "http://localhost/auth/realms/shift"
     )
-    # When set, the chat API (server.py) validates the incoming Authorization:
-    # Bearer token against Keycloak's JWKS endpoint. Unset = no auth (dev mode).
+    # Where the chat API (server.py) gets the keys to verify the incoming
+    # token; derived from the realm URL when unset.
     keycloak_jwks_url: str | None = os.environ.get("KEYCLOAK_JWKS_URL") or None
+
+    # Development only: the chat API and the MCP server accept calls without a
+    # token. Never inferred from what else is or is not configured or reachable.
+    auth_disabled: bool = os.environ.get("SHIFT_AUTH_DISABLED", "").lower() == "true"
 
     # mcp_server.py's own incoming-client auth (MultiAuth: OIDCProxy + JWTVerifier).
     mcp_base_url: str = os.environ.get("MCP_BASE_URL", "http://localhost:8900")

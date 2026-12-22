@@ -83,37 +83,15 @@ def _get_jwks_client() -> PyJWKClient | None:
         return None
 
 
-def _is_dev_mode() -> bool:
-    """Return True when Keycloak auth is not explicitly configured.
-
-    Dev mode is active when:
-    - ``KEYCLOAK_JWKS_URL`` is not set, AND
-    - ``KEYCLOAK_REALM_URL`` is either unset or still at its default value
-      (``http://localhost/auth/realms/shift``).
-
-    The default realm URL is a reasonable guess for local development, but
-    without an explicit opt-in (setting ``KEYCLOAK_JWKS_URL``) we treat it
-    as dev mode so the agent works out of the box with zero config.
-    """
-    if settings.keycloak_jwks_url:
-        return False
-    # If the realm URL is still the default, treat as dev mode
-    realm_url = settings.keycloak_realm_url
-    if not realm_url or realm_url == "http://localhost/auth/realms/shift":
-        return True
-    return False
-
-
 def verify_keycloak_token(token: str) -> dict[str, Any] | None:
     """Verify a Keycloak-issued bearer token and return its decoded claims.
 
     Returns the claims dict on success, or None if the token is invalid /
-    expired / untrusted. When no Keycloak auth is configured (dev mode),
-    returns a minimal claims dict with a ``sub`` of ``"anonymous"`` so the
-    caller can still proceed.
+    expired / untrusted, or when it cannot be checked. Only with
+    ``SHIFT_AUTH_DISABLED=true`` (development) is anyone let in, as
+    ``"anonymous"``.
     """
-    # Dev mode: no JWKS configured — accept any token or no token
-    if _is_dev_mode():
+    if settings.auth_disabled:
         return {"sub": "anonymous", "preferred_username": "anonymous"}
 
     client = _get_jwks_client()

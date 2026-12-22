@@ -5,6 +5,7 @@ from a NATS queue and publishes results back on 'scheduling.results'.
 
 import asyncio
 import json
+import os
 import logging
 
 import nats
@@ -250,7 +251,10 @@ async def start_server(queue_name: str, broker_url: str, stream_name: str):
     """Start the scheduler server and subscribe to NATS JetStream queue."""
     nc = None
     try:
-        nc = await nats.connect(broker_url)
+        # The login comes from the environment so it is in no command line or log.
+        password = os.environ.get("NATS_PASSWORD")
+        login = {"user": os.environ.get("NATS_USER", "shift"), "password": password} if password else {}
+        nc = await nats.connect(broker_url, **login)
         logger.info(f"Connected to NATS broker at {broker_url}")
 
         js = nc.jetstream()

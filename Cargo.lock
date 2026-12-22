@@ -3048,6 +3048,7 @@ dependencies = [
  "opentelemetry-otlp",
  "opentelemetry-semantic-conventions",
  "opentelemetry_sdk",
+ "quick-xml",
  "r2d2",
  "reqwest",
  "rust_xlsxwriter",
@@ -3064,6 +3065,7 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "uuid",
+ "zip",
 ]
 
 [[package]]

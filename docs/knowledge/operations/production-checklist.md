@@ -20,11 +20,14 @@ sources:
 
 - [ ] **`tenant.dev_mode` is off.** With it on, every unauthenticated request
       operates on one configured tenant — no authentication, no separation.
-- [ ] **The backend is reachable only through APISIX.** It decodes the JWT payload
-      without verifying the signature, trusting the gateway to have done so.
-      Published directly, the `tenant` claim is forgeable and any caller can read
-      any hospital's roster. This is the single most load-bearing item on the
-      list — see [Tenant isolation](/architecture/tenant-isolation.md).
+- [ ] **Only the gateway is published.** The Compose files bind every other port
+      (database, broker, backend, UI, agent, MCP, n8n, Keycloak, gateway admin
+      ports) to `127.0.0.1`. Keep it that way: the planner's REST API has no
+      sign-in, and the broker's monitoring port has none either.
+- [ ] **The broker asks for a login.** `nats.conf` takes `NATS_PASSWORD` from
+      `.env`; planning input, birth dates included, passes through NATS.
+- [ ] **`SHIFT_AUTH_DISABLED` is unset.** It switches off sign-in for the agent and
+      the MCP server, for development only.
 - [ ] **TLS terminated at the gateway.** The mkcert certificates in
       `deploy/gateway/mkcert/` are for local development on `lvh.me` only.
 - [ ] **Database credentials changed** from the `shift_user`/`shift_password` and

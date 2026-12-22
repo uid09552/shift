@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::services::ownership;
 use crate::errors::AppError;
 use crate::repository::AppState;
 use crate::repository::domain::{ChangeSource, ConfirmedShiftPlan, ConfirmedShiftPlanRepository, Unavailability, UnavailabilityRepository};
@@ -97,6 +98,9 @@ impl UnavailabilityService {
             .get("is_soft_preference")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
+
+        ownership::employee(&state, &tenant.0, employee_id).await?;
+        ownership::shift(&state, &tenant.0, shift_id).await?;
 
         // A hard unavailability is mirrored into the roster, which follows the
         // month's status: ask first, so a refusal leaves both untouched.

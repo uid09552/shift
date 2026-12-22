@@ -12,7 +12,7 @@ pushing images see [`../deploy/Makefile`](../deploy/Makefile).
 | `init-secrets.sh` | What `make init` runs: creates the env files, fills empty secrets |
 | `.env.example` | Compose configuration template — images, ports, credentials |
 | `agent.env.example` | Runtime configuration for the agent + MCP server |
-| `nats/nats.conf` | NATS server config — JetStream + 10MB `max_payload` |
+| `nats/nats.conf` | NATS server config — JetStream, 10MB `max_payload`, login with `NATS_PASSWORD` |
 | `gateway/apisix_conf/apisix-standalone.yaml` | APISIX route table (OIDC, upstreams) |
 | `gateway/apisix_conf/config-standalone.yaml` | APISIX node config (standalone/YAML mode, no etcd) |
 | `iam/docker-compose.yml` | **Keycloak, deployed separately** — its own compose project |
@@ -61,6 +61,13 @@ make iam-up               # Keycloak, separate compose project
 Then open <http://localhost/> — it redirects to `/planner/` and the gateway
 sends you through Keycloak login (default realm user `admin` / the password in
 `KEYCLOAK_REALM_ADMIN_PASSWORD`).
+
+Only the gateway is reachable from other machines. The other published ports
+(backend, UI, agent, Keycloak) are bound to `127.0.0.1`.
+
+!!! note "Upgrading"
+    Run `make init` and `docker compose pull` together: the broker now asks for a
+    login, and images older than this compose file cannot sign in to it.
 
 ## Keycloak is deployed separately
 

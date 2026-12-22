@@ -54,7 +54,10 @@ container), `verbose` (false).
 (`postgresql://shift_user:shift_password@localhost:5432/shift`), plus discrete
 `user`, `password`, `host`, `port`, `database`.
 
-**`broker`** — `host` (`127.0.0.1`), `port` (4222). Without a reachable broker the
+**`broker`** — `host` (`127.0.0.1`), `port` (4222), and `user` (`shift`) and
+`password` for a NATS server that asks for a login, as the Compose files' does;
+set the password as `SHIFT_BROKER__PASSWORD`, not in the file. `make serve` takes
+it from `deploy/.env`. The planner reads `NATS_USER` / `NATS_PASSWORD`. Without a reachable broker the
 API still serves, but `POST /planner/plan` fails — there is nowhere to publish the
 job.
 

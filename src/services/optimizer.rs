@@ -1358,6 +1358,16 @@ pub async fn take_as_plan(
         )));
     }
 
+    // The proposal is editable, so what it names is checked like any request.
+    crate::services::ownership::roster(
+        &state,
+        &tenant.0,
+        employee_ids.clone(),
+        new_plans.iter().filter_map(|p| p.shift_id).collect::<Vec<_>>(),
+        new_plans.iter().filter_map(|p| p.workstation_id).collect::<Vec<_>>(),
+    )
+    .await?;
+
     let ctx = change.ctx(&state, &tenant.0, ChangeSource::TakeAsPlan).await?;
     let changes = state.confirmed_shift_plan_repo
         .count_period_changes(&tenant.0, &employee_ids, from_date, to_date, &new_plans, ctx.today)
