@@ -76,6 +76,10 @@
             [class.text-red-800]="task.status === 'error'"
             [class.dark:bg-red-900/30]="task.status === 'error'"
             [class.dark:text-red-400]="task.status === 'error'"
+            [class.bg-gray-100]="task.status === 'cancelled'"
+            [class.text-gray-700]="task.status === 'cancelled'"
+            [class.dark:bg-white/10]="task.status === 'cancelled'"
+            [class.dark:text-gray-300]="task.status === 'cancelled'"
           >
             {{ taskStatusKey(task.status) | t }}
           </span>
@@ -91,6 +95,12 @@
             <button (click)="viewRun(task.result_id!)"
               class="rounded-lg border border-brand-200 px-3 py-1 text-xs font-medium text-brand-600 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-400 dark:hover:bg-brand-500/10">
               {{ 'scheduler.view' | t }}
+            </button>
+          }
+          @if (task.status === 'scheduled') {
+            <button (click)="store.cancelRun(task.id)" [disabled]="store.steering" data-testid="job-cancel"
+              class="rounded-[20px] border-2 border-brand-500 px-3 py-1 text-xs font-bold text-brand-500 transition hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50 dark:border-brand-400 dark:text-brand-400 dark:hover:bg-gray-800">
+              {{ 'scheduler.progress.cancel' | t }}
             </button>
           }
           <button (click)="deleteEntry(task)" [disabled]="store.deletingResultId === task.id"

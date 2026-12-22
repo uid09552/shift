@@ -187,7 +187,9 @@ backend/
 - Can have unavailability periods
 - Contracted weekly working hours — their own, or the tenant default
   (`default_weekly_working_hours` in planner settings, 40 h). Prorated to any
-  period as × days ÷ 7
+  period as × days ÷ 7. Recorded absences and approved leave count as worked: each
+  Monday to Friday lowers the target by a fifth of the week (`absence_days`;
+  `domain.rs::period_target_hours`). Hours are net of breaks
 
 ### Shifts
 - Defined work periods (e.g., Early, Late, Night shift)
@@ -270,8 +272,8 @@ backend/
   1/2/3 months ahead. `services/auto_plan.rs` ticks every 60 s over all tenants,
   claims a run day with one conditional `UPDATE` (restart- and multi-instance-safe)
   and starts a normal plan run with source `auto`
-- The range starts after the last confirmed day that has a shift (at least
-  tomorrow). The finished plan becomes the roster **only if clean**: solver status
+- The range starts at the first day after the run day without a confirmed shift and
+  stops before the next planned day, so it fills gaps and leaves planned days alone. The finished plan becomes the roster **only if clean**: solver status
   optimal/feasible with an empty `message`, every month it touches `draft`, nobody
   planned on a recorded sick/day-off/holiday/unknown absence, no closed workstation.
   Otherwise it stays a proposal and the settings page says why. It writes through
@@ -280,6 +282,22 @@ backend/
 - Restart- and crash-safe: the claim is in the database, so a restart on the run day starts nothing again (several instances at once: one wins). A crash between claim and start leaves `running`; the tick fails it after 3 h (`fail_stale_auto_plan_runs`) and the next run day is unaffected. Each tick runs through `guarded_tick`, so a panic in one is logged and the next minute still ticks
 - A plan result is stored for the tenant of its task (`find_planning_task`), not
   the server's default tenant
+
+### Steering a calculation
+- While a run solves, the planner reports phase, seats short and time on NATS
+  `scheduling.progress` (kept in memory, `AppState.plan_progress`); the scheduler
+  shows it with **Use current plan** (`/planner/plan/{id}/stop`: keeps the best plan
+  so far) and **Cancel calculation** (`/cancel`: task `cancelled`, a late result is
+  ignored). Commands go out on `scheduling.control`
+- The planner pulls one job at a time and keeps it alive while solving; the backend
+  stores a result once, however often it arrives
+- **Several proposals**: `proposals` (1–3) on a plan request → balanced, most wishes,
+  fairest. Same coverage, shared time limit; each is a result of its own, linked by
+  `proposal_group`, the balanced one is the latest. The scheduler opens them on
+  Compare
+- An infeasible result names what cannot all hold in `conflicts` (locks, hard minimums,
+  demand curves, hard skill-mix and pairing rules); the Proposal tab lists them with a
+  link to the setting
 
 ### Plan-quality KPIs
 - The solver puts `kpis` in every result it solves (`optimizer._kpis`): seat
@@ -588,6 +606,8 @@ Base URL: `http://localhost:8080/api/v1`
   First-run checklist
 - `GET /workstation-demand`, `GET/PUT /workstations/{id}/demand` - Staffing demand by hour
 - `GET/PUT /call-ins`, `DELETE /call-ins/{employee_id}/{date}` - Call-ins on on-call duties
+- `POST /planner/plan` (`proposals`: 1–3), `GET /planner/plan/{id}/status` (with `progress`),
+  `POST /planner/plan/{id}/stop` and `/cancel` - Run, watch and end a calculation
 - `POST /planner/scenarios` - What-if scenario run (result `source: scenario`, kept apart);
   `GET /planner/optimized-shifts?scenarios=true` lists them
 - `GET /analysis/capacity-forecast?from=YYYY-MM&months=6` - Capacity forecast (planner/admin)
@@ -708,7 +728,7 @@ The system integrates with a Python-based optimization service for shift schedul
 - **Skill-based assignment** — employees only assigned to workstations matching their skills
 - **Shift availability** — employees can only work shifts they are available for
 - **Unavailability** — respects employee date-specific unavailability
-- **Night shift recovery** — employees get 2 days off after a night shift
+- **Night shift recovery** — employees get 2 days off after a block of nights (`max_consecutive_nights`, 1)
 - **Workstation priority** — high-priority workstations are staffed first
 - **Workload balancing** — penalizes uneven shift distribution across employees
 - **Max 5 shifts/week** — prevents over-scheduling
@@ -755,6 +775,12 @@ tool posts to it and waits, which a queue cannot offer. In
 
 **Configurable Constraints**:
 - `night_shift_recovery_days`: int (default 2, 0=disabled)
+- `max_consecutive_nights`: int (default 1, 1–7) — longest block of night shifts; the
+  recovery days follow its last night. A planner setting
+- `isolated_day_weight`, `backward_rotation_weight`, `split_weekend_weight`: int
+  (default 0 = off) — soft costs of single days, of starting earlier than the day
+  before, and of half weekends; counted in `kpis`. Planner settings
+- `proposals`: int (default 1, 1–3) — plans to return (`alternatives`), per run
 - `min_rest_hours`: float (default 11.0, 0=disabled)
 - `max_consecutive_days`: int (default 6, 0=disabled)
 - `max_working_days_per_week`: int (default 5, 0=disabled)
@@ -777,7 +803,9 @@ tool posts to it and waits, which a queue cannot offer. In
 - `labor_law_profile`: "none" | "arbzg_de" (default "none") — a legal rule set
   the solver holds as hard rules, stricter-of with the settings above:
   ArbZG (10 h/day net of `break_minutes`, 48 h/week average over
-  `labor_law_averaging_weeks` (24) incl. `history`, 11 h rest), JArbSchG for
+  `labor_law_averaging_weeks` (24) incl. `history`, 11 h rest,
+  `min_free_sundays_per_year` (15) free Sundays, a replacement rest day for a worked
+  Sunday or weekday holiday), JArbSchG for
   employees under 18 (`date_of_birth`) and MuSchG for `maternity_protection`
   (no 20:00–06:00, Sundays or holidays). Rules live in
   `planner/shift_planner/legal.py`, copied byte-for-byte to
@@ -797,7 +825,7 @@ tool posts to it and waits, which a queue cannot offer. In
   budget (at least 2 s) stops and hands the rest on; `kpis.solver_seconds_coverage` /
   `solver_seconds_objective` show where the time went
 - `solver_time_limit_seconds`: float (default 120.0)
-- `solver_num_workers`: int (default 8)
+- `solver_num_workers`: int (default 0 = one per CPU; never more than there are CPUs)
 
 Alongside `constraints`, the input carries `locked_assignments` —
 `{employee_id, date, shift_id, workstation_id}` rows the solver must keep. They
@@ -810,9 +838,12 @@ the confirmed roster on the period's days in published or locked months
 it unless coverage needs a change (see *Stable re-planning*).
 
 It also carries `history` — `{employee_id, date, shift_id}` rows of the confirmed
-roster in the 14 days before the period (filled by the backend). Read-only: they
+roster before the period (filled by the backend: 14 days, back to the first of the
+period's month, or the labor-law averaging window). Read-only: they
 carry recovery days, minimum rest and running streaks across the period start,
-so a night on the 31st still blocks the 1st. The agent's plan check follows them.
+so a night on the 31st still blocks the 1st, and the monthly personal limits count
+the whole calendar month together with `later_shifts` (the confirmed roster after the
+period, to the end of its last month). The agent's plan check follows them.
 
 ### NATS JetStream
 Used for asynchronous task processing:

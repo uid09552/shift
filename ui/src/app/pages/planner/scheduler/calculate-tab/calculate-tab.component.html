@@ -80,6 +80,16 @@
     <span class="text-xs font-medium text-gray-600 dark:text-gray-400">{{ 'scheduler.matchMonthlyHours' | t }}</span>
   </label>
 
+  <!-- How many proposals -->
+  <label class="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 dark:border-gray-700" [title]="'scheduler.proposals.title' | t">
+    <span class="text-xs font-medium text-gray-600 dark:text-gray-400">{{ 'scheduler.proposals.label' | t }}</span>
+    <select [(ngModel)]="inputs.proposals" data-testid="scheduler-proposals" class="border-0 bg-transparent py-0 text-sm font-medium text-gray-700 focus:ring-0 dark:text-gray-300">
+      <option [ngValue]="1">{{ 'scheduler.proposals.one' | t }}</option>
+      <option [ngValue]="2">{{ 'scheduler.proposals.two' | t }}</option>
+      <option [ngValue]="3">{{ 'scheduler.proposals.three' | t }}</option>
+    </select>
+  </label>
+
   <!-- Employee selector -->
   <div class="relative">
     <button (click)="showEmployeeDropdown = !showEmployeeDropdown" class="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">

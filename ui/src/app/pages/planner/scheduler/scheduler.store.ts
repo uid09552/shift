@@ -5,6 +5,7 @@ import { catchError, startWith, switchMap, takeWhile } from 'rxjs/operators';
 import {
   OptimizedShiftResultResponse,
   PlannerService,
+  PlanProgress,
   PlanningTaskItem,
 } from '../../../shared/services/planner.service';
 import { Employee, EmployeeService } from '../../../shared/services/employee.service';
@@ -93,6 +94,10 @@ export class SchedulerStore implements OnDestroy {
   readonly inputs = new PlanInputs();
   isPlanning = false;
   planningTaskId: string | null = null;
+  /** What the planner last reported about the run; null while it waits in the queue. */
+  progress: PlanProgress | null = null;
+  /** A stop or cancel is on its way. */
+  steering = false;
 
   // ── Compare: which two plans, kept between visits to the tab ─────
   compareAId: string | null = null;
@@ -325,12 +330,14 @@ export class SchedulerStore implements OnDestroy {
     }
     this.isPlanning = true;
     this.planningTaskId = null;
+    this.progress = null;
+    this.steering = false;
     this.error = null;
     this.pollSub?.unsubscribe();
 
     const { startDate, endDate } = this.inputs.dates();
     const monthlyWeight = this.inputs.enableMonthlyHoursTarget ? this.inputs.monthlyHoursTargetWeight : undefined;
-    this.planner.triggerPlan(this.inputs.selectedEmployeeIds, startDate, endDate, monthlyWeight).subscribe({
+    this.planner.triggerPlan(this.inputs.selectedEmployeeIds, startDate, endDate, monthlyWeight, Number(this.inputs.proposals)).subscribe({
       next: (response) => {
         this.planningTaskId = response.task_id;
         this.pollTask(response.task_id);
@@ -343,36 +350,98 @@ export class SchedulerStore implements OnDestroy {
   }
 
   private pollTask(taskId: string): void {
-    this.pollSub = interval(4000)
+    this.pollSub = interval(2000)
       .pipe(
         switchMap(() => this.planner.getPlanStatus(taskId)),
         takeWhile((s) => s.status === 'running', true),
       )
       .subscribe({
         next: (status) => {
+          if (status.status === 'running') {
+            this.progress = status.progress ?? null;
+            return;
+          }
+          this.endPlanning();
           if (status.status === 'completed' && status.result_id) {
-            this.isPlanning = false;
-            this.planningTaskId = null;
             this.planner.getOptimizedShift(status.result_id).subscribe({
-              next: (result) => {
-                this.latestResult = result;
-                this.setResult(result);
-                this.loadAllResults();
-                this.setTab('proposal'); // the new plan is what everyone wants to see next
-              },
+              next: (result) => this.showNewResult(result),
               error: () => { this.error = 'scheduler.error.loadResult'; },
             });
           } else if (status.status === 'failed') {
-            this.isPlanning = false;
-            this.planningTaskId = null;
-            this.error = 'scheduler.error.optimizationFailed';
+            // The planner's own words when it gave some; `t` leaves them as they are.
+            this.error = status.error_message || 'scheduler.error.optimizationFailed';
           }
         },
         error: () => {
-          this.isPlanning = false;
+          this.endPlanning();
           this.error = 'scheduler.error.checkStatus';
         },
       });
+  }
+
+  private endPlanning(): void {
+    this.isPlanning = false;
+    this.planningTaskId = null;
+    this.progress = null;
+    this.steering = false;
+  }
+
+  /** A finished run: on the Compare tab when it returned several proposals, else on the Proposal tab. */
+  private showNewResult(result: OptimizedShiftResultResponse): void {
+    this.latestResult = result;
+    this.setResult(result);
+    this.loadAllResults();
+    if (result.result.proposal_group) {
+      this.compareAId = result.id;
+      this.compareBId = null; // the Compare tab picks another proposal of the run
+      this.setTab('compare');
+    } else {
+      this.setTab('proposal'); // the new plan is what everyone wants to see next
+    }
+  }
+
+  /** Ends the search; the best plan so far then arrives like any finished run. */
+  useCurrentPlan(): void {
+    const taskId = this.planningTaskId;
+    if (!taskId || this.steering) return;
+    this.steering = true;
+    this.planner.stopPlan(taskId).subscribe({
+      error: () => {
+        this.steering = false;
+        this.error = 'scheduler.error.stopFailed';
+      },
+    });
+  }
+
+  /** Discards a run: the one this page started, or any still open on the Runs tab. */
+  cancelRun(taskId = this.planningTaskId): void {
+    if (!taskId || this.steering) return;
+    this.steering = true;
+    this.planner.cancelPlan(taskId).subscribe({
+      next: () => {
+        if (taskId === this.planningTaskId) {
+          this.pollSub?.unsubscribe();
+          this.endPlanning();
+        }
+        this.steering = false;
+        this.startTaskListPolling();
+      },
+      error: () => {
+        this.steering = false;
+        this.error = 'scheduler.error.cancelFailed';
+        this.startTaskListPolling(); // it may have finished meanwhile
+      },
+    });
+  }
+
+  /** The proposals of the same run as `result`, the balanced one first; itself alone without a group. */
+  proposalsOf(result: OptimizedShiftResultResponse | undefined): OptimizedShiftResultResponse[] {
+    const group = result?.result.proposal_group;
+    if (!group) return result ? [result] : [];
+    const order = ['balanced', 'wishes', 'fairest'];
+    return this.allResults
+      .filter((r) => r.result.proposal_group === group)
+      .sort((a, b) => order.indexOf(a.result.proposal ?? '') - order.indexOf(b.result.proposal ?? ''));
   }
 
   // ── Take as plan ─────────────────────────────────────────────────
@@ -475,6 +544,8 @@ export class SchedulerStore implements OnDestroy {
     const { start_date, end_date } = result.result.planning_period;
     const label = `${created} · ${this.formatDateLabel(start_date)} – ${this.formatDateLabel(end_date)}`;
     const scenario = result.result.source === 'scenario' ? result.result.scenario?.name : null;
+    const proposal = result.result.proposal;
+    if (proposal) return `${this.translations.t(`scheduler.proposal.${proposal}`)} · ${label}`;
     return scenario ? `${this.translations.t('scheduler.compare.scenario', { name: scenario })} · ${label}` : label;
   }
 

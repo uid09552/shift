@@ -19,10 +19,18 @@ sources:
 `infeasible` means the [hard constraints](/solver/constraint-model.md) cannot all
 be satisfied at once. No roster exists. This is an **answer, not a crash**.
 
-**It never means "short-staffed."** Minimum staffing is a soft objective, so a
+**By default it never means "short-staffed."** Minimum staffing is a soft
+objective unless `min_staffing_mode` is `hard`, so a
 ward with too few people returns a thin roster, not an infeasible one. That
 excludes headcount from the search immediately and leaves nine hard constraints
 to check.
+
+# Read the conflicts first
+
+An infeasible result names what cannot all hold in `conflicts`: locked
+assignments, hard minimums, demand curves and hard skill-mix or pairing rules,
+each with its date and people. The optimizer page lists them on the Proposal tab
+with a link to the setting. Only when the list is empty go on below.
 
 # Start here
 

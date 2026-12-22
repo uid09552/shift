@@ -70,12 +70,15 @@ export interface DemandRow {
 
 /**
  * Per hour, how many bars at the workstation are on duty at the hour's middle
- * — the same rule the optimizer covers a curve with.
+ * — the same rule the optimizer covers a curve with. Whoever is on call from home
+ * (`onCallShifts`) is not on the ward and does not count.
  */
-export function demandRow(workstationId: string, name: string, need: number[], rows: GanttRow[]): DemandRow {
+export function demandRow(
+  workstationId: string, name: string, need: number[], rows: GanttRow[], onCallShifts: ReadonlySet<string> = new Set(),
+): DemandRow {
   const have = need.map((_, h) =>
     rows.reduce(
-      (n, row) => n + row.bars.filter((b) => b.workstationId === workstationId && b.startHour <= h + 0.5 && h + 0.5 < b.endHour).length,
+      (n, row) => n + row.bars.filter((b) => b.workstationId === workstationId && !onCallShifts.has(b.shiftId ?? '') && b.startHour <= h + 0.5 && h + 0.5 < b.endHour).length,
       0,
     ),
   );
@@ -413,10 +416,11 @@ export class DayViewComponent implements OnInit, OnDestroy {
 
     // Demand curves for this weekday (0 = Monday), against everyone planned.
     const weekday = (this.selectedDate.getDay() + 6) % 7;
+    const onCall = new Set([...shiftById.values()].filter((s) => s.duty_type === 'on_call').map((s) => s.id));
     this.demandRows = this.demand.flatMap((d) => {
       const curve = d.weekdays.find((w) => w.weekday === weekday);
       const ws = workstationById.get(d.workstation_id);
-      return curve && ws ? [demandRow(ws.id, ws.name, curve.hours, this.allRows)] : [];
+      return curve && ws ? [demandRow(ws.id, ws.name, curve.hours, this.allRows, onCall)] : [];
     });
   }
 

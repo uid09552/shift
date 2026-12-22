@@ -156,7 +156,7 @@ export interface AuditActivity {
 export interface PlanKpis {
   seats_required: number;
   seats_short: number;
-  /** Share of required seats filled, 0–100. */
+  /** Share of the required seats filled — or of the demand curves' hours, whichever is lower; 0–100. */
   coverage_pct: number;
   wishes_total: number;
   wishes_met: number;
@@ -170,6 +170,12 @@ export interface PlanKpis {
   /** Max minus min per employee. */
   fairness_spread: { nights: number; weekend_days: number; shifts: number };
   solver_seconds?: number;
+  /** Share of the demand curves' person-hours covered; null without a curve. */
+  demand_coverage_pct?: number | null;
+  /** Pattern counts: single days, changes to an earlier shift, weekends worked on one day only. */
+  isolated_days?: number;
+  backward_changes?: number;
+  split_weekends?: number;
 }
 
 /** One planning task and how it ended — never the plan itself. */
@@ -178,7 +184,7 @@ export interface PlanningRun {
   created_at: string;
   finished_at: string | null;
   source: 'manual' | 'auto';
-  status: 'scheduled' | 'done' | 'error';
+  status: 'scheduled' | 'done' | 'error' | 'cancelled';
   error_message: string | null;
   result_id: string | null;
   period_start: string | null;

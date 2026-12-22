@@ -17,7 +17,7 @@ sources:
     last_modified: 2026-07-31
 ---
 
-Two subjects, one stream. Constants live in `src/services/optimizer.rs`:
+Two subjects carry the work, on one stream; two more steer it. Constants live in `src/services/optimizer.rs`:
 
 ```rust
 pub const NATS_SCHEDULING_SUBJECT: &str = "scheduling";
@@ -28,6 +28,8 @@ pub const NATS_RESULTS_SUBJECT: &str = "scheduling.results";
 |---|---|---|
 | `scheduling` | Backend → optimizer | The `TaskDTO` / `SchedulingInput` — see [Optimizer contract](/interfaces/optimizer-contract.md) |
 | `scheduling.results` | Optimizer → backend | The solver output |
+| `scheduling.progress` | Optimizer → backend | Phase, seats short and seconds of a running solve; plain publish, kept in memory only |
+| `scheduling.control` | Backend → optimizer | `{job_id, action}`: `stop` keeps the best plan so far, `cancel` discards the run |
 
 Stream: **`SCHEDULING`**, created over subject `scheduling` by `broker::connect`.
 Default NATS ports: 4222 client, 8222 monitoring.
@@ -37,8 +39,9 @@ Default NATS ports: 4222 client, 8222 monitoring.
 **Publish.** `POST /api/v1/planner/plan` inserts a `planning_tasks` row as
 `scheduled`, publishes the payload, and returns `{ task_id }` immediately.
 
-**Consume.** The optimizer's `nats_handler.py` subscribes, solves, and publishes
-on `scheduling.results`. Started with `cd planner && make nats`.
+**Consume.** The optimizer's `nats_handler.py` pulls one job at a time (durable
+consumer `shift-planner-pull`), keeps it alive while it solves, and publishes on
+`scheduling.results`. The backend stores a result once, however often it arrives. Started with `cd planner && make nats`.
 
 **Subscribe back.** `optimizer::start_result_subscriber` runs for the backend's
 process lifetime, consuming `scheduling.results`, storing each result in

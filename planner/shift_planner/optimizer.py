@@ -2470,7 +2470,10 @@ class ShiftPlanner:
             # Rising cost: someone's n-th duty costs their level at that point
             # (duties so far per contract hour) above the lowest level there
             # is. So a duty is always cheapest for whoever stands lowest —
-            # compared with everyone, not only with the two extremes.
+            # compared with everyone, not only with the two extremes. Shared
+            # out over the people, or the sum would outgrow every other goal
+            # with the size of the ward: next to a wish, one duty more than a
+            # colleague weighs little and a long lead a lot.
             floor = min(factor * before for _e, factor, before, _t in people)
             for e_idx, factor, before, terms in people:
                 most = len({d_idx for d_idx, s_idx, _w, _v in self.vars_by_emp[e_idx] if counts(d_idx, s_idx)})
@@ -2478,7 +2481,8 @@ class ShiftPlanner:
                 for n in range(1, most + 1):  # extra >= 1 + 2 + … + count
                     self.model.Add(extra >= n * sum(terms) - n * (n - 1) // 2)
                 level = factor * before - floor
-                self.obj_terms.append(-self.fairness_w * (level * sum(terms) + factor * extra))
+                per_duty, per_step = (round(self.fairness_w * x / len(people)) for x in (level, factor))
+                self.obj_terms.append(-(per_duty * sum(terms) + per_step * extra))
 
     # ---- Solving & output --------------------------------------------------
 

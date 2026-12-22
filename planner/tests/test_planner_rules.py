@@ -140,6 +140,18 @@ def test_fairness_works_between_fixed_extremes():
 # ---- published roster ------------------------------------------------------
 
 
+@pytest.mark.parametrize("nights_before,granted", [(6, True), (20, False)])
+def test_a_wish_outweighs_a_small_lead_in_duties_but_not_a_long_one(nights_before, granted):
+    # Twenty colleagues with five nights each: the goal must not grow with the ward.
+    team = [
+        person(f"p{i}", ["n"], weekly_working_hours=40, fairness_balance={"nights": nights_before if i == 0 else 5},
+               wishes=[{"date": MONDAY, "shift_id": "n"}] if i == 0 else [])
+        for i in range(20)
+    ]
+    result = run(MONDAY, 1, [night()], [ward("w", ["n"])], team, NO_BALANCE)
+    assert (count(result, "p0") == 1) is granted
+
+
 def test_a_published_shift_without_a_workstation_is_kept():
     published = [{"employee_id": "a", "date": MONDAY, "shift_id": "d", "workstation_id": None}]
     people = [person("a", ["d"]), person("b", ["d"], wishes=[{"date": MONDAY, "shift_id": "d"}])]

@@ -24,6 +24,7 @@ export interface PlannerSettings {
   priority_weights: PriorityWeights;
   monthly_hours_target_weight: number;
   solver_time_limit_seconds: number;
+  /** Parallel search threads, at most the server's CPUs; 0 = as many as it has. */
   solver_num_workers: number;
   updated_at: string;
   weekly_min_hours: number | null;
@@ -53,6 +54,14 @@ export interface PlannerSettings {
   fairness_horizon_months?: number;
   /** Weight of that long-term balance (2000, 0 = off). */
   fairness_weight?: number;
+  /** Night shifts in a row before the recovery days (1–7); 1 = recovery after every night. */
+  max_consecutive_nights: number;
+  /** Under a labor-law profile: Sundays a year that stay free (15; 0 = not checked). */
+  min_free_sundays_per_year: number;
+  /** Healthier patterns, each 0 = off: single days, a change to an earlier shift, half weekends. */
+  isolated_day_weight: number;
+  backward_rotation_weight: number;
+  split_weekend_weight: number;
   /** Legal rule set held as hard rules: none, or ArbZG with JArbSchG and MuSchG. */
   labor_law_profile: LaborLawProfile;
   /** Reference period of the 48 h weekly average, in weeks (24). */
