@@ -177,6 +177,20 @@ impl KeycloakAdmin {
         .await
     }
 
+    /// Whether the account is a member of any organization other than `org_id`.
+    /// Shift roles are realm roles, so changing them changes them in that other
+    /// organization as well. Anything but a readable answer is an error: the caller
+    /// must not go on as if the account were its own.
+    pub async fn belongs_to_another_organization(&self, org_id: &str, user_id: &str) -> Result<bool, AppError> {
+        let orgs: Vec<Organization> = self
+            .send(
+                self.http
+                    .get(self.admin_url(&format!("organizations/members/{user_id}/organizations"))),
+            )
+            .await?;
+        Ok(orgs.iter().any(|o| o.id != org_id))
+    }
+
     // ── Users ────────────────────────────────────────────────────────────────
 
     pub async fn get_user(&self, user_id: &str) -> Result<KeycloakUser, AppError> {
@@ -217,7 +231,10 @@ impl KeycloakAdmin {
         let mut body = serde_json::json!({
             "username": new_user.username,
             "enabled": new_user.enabled,
-            "emailVerified": false,
+            // The admin who adds a member vouches for the address: it is what links
+            // the login to the employee record (`UserContext::identifiers`).
+            // Keycloak clears this as soon as the user edits the address.
+            "emailVerified": new_user.email.is_some(),
         });
         if let Some(email) = &new_user.email {
             body["email"] = serde_json::Value::String(email.clone());

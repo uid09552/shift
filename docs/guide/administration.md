@@ -52,10 +52,10 @@ Press **Add User**.
 | **Roles** | Tick what they may do. New accounts start as **Viewer**, which is the right answer for most of the ward. |
 
 !!! tip "Someone who already has an account"
-    Type the username of a colleague who already works for another ward on the
-    same system and they are **added to your organisation**, not created a
-    second time. They keep their existing password and see both wards after
-    signing in.
+    Type the username of an account that belongs to no organisation yet and it
+    is **added to yours**, not created a second time; its password stays. An
+    account that already belongs to **another organisation** is refused, because
+    its roles would apply there too. Ask whoever runs Keycloak.
 
 ### After adding someone
 
@@ -84,6 +84,9 @@ Either give it a role or remove it.
     administrator on a ward could lock everybody out of this page — and out of
     the wish window with it. Ask another admin to do it for you.
 
+Someone who also belongs to another organisation keeps the roles they have: they
+apply in both, so only whoever runs Keycloak can change them.
+
 Accounts that have been switched off elsewhere (in the identity provider) show
 a grey **Disabled** tag. They keep their roles but cannot sign in.
 
@@ -94,7 +97,7 @@ a grey **Disabled** tag. They keep their roles but cannot sign in.
 Press **Remove** on their row and confirm.
 
 This takes the person **out of your organisation**: they immediately lose
-access to your ward's schedules and their roles here are withdrawn. The account
+access to your ward's schedules and their roles are withdrawn. The account
 itself is *not* deleted — if they work for another ward on the same system,
 they carry on there untouched.
 
@@ -114,7 +117,7 @@ Removing yourself is refused, for the same reason as demoting yourself.
 later: *"who changed this, and what did it look like before?"*
 
 Every change to staff, shifts, workstations, capabilities, settings and plans
-is recorded — newest first. Unlike the Users page, everyone may read it.
+is recorded — newest first. Planners and admins may read it.
 
 ### Narrowing it down
 

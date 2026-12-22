@@ -52,7 +52,8 @@ Overrides, in increasing priority:
 start one. **Real credentials belong there, never in `config.yaml`.**
 
 The default accounts (`admin` / `viewer`) are the ones the shipped Keycloak realm
-imports, see `deploy/iam/realm-shift.json`.
+imports, see `deploy/iam/realm-shift.json`. `make init` in `deploy/` generates their
+passwords into `deploy/iam/.env`; put them in `config.local.yaml`.
 
 ## Layout
 

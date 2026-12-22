@@ -80,13 +80,13 @@ pub(crate) fn actor_name(actor: &AuditActor, user: &UserContext) -> Option<Strin
         .or_else(|| user.subject.clone())
 }
 
-/// The employee the caller is, matched by e-mail (either token claim).
+/// The employee the caller is, matched by verified e-mail or username.
 pub(crate) async fn caller_employee(
     state: &AppState,
     tenant: &TenantContext,
     user: &UserContext,
 ) -> Result<Option<Employee>, AppError> {
-    for claim in [&user.email, &user.username].into_iter().flatten() {
+    for claim in user.identifiers() {
         if let Some(employee) = state.employee_repo.get_employee_by_email(&tenant.0, claim).await? {
             return Ok(Some(employee));
         }

@@ -27,13 +27,14 @@ LOGIN_TIMEOUT: 10s
 
 # ── Accounts ────────────────────────────────────────────────────────
 # One entry per role the tests sign in as. The names match the users the shipped
-# realm imports (deploy/iam/realm-shift.json).
+# realm imports (deploy/iam/realm-shift.json); their passwords are generated into
+# deploy/iam/.env — set them in config.local.yaml.
 USERS:
   admin:
     username: admin
-    password: admin
+    password: ""
   viewer:
     username: viewer
-    password: viewer
+    password: ""
     # The employee record the account is matched to (shift wishes, swaps).
     email: anna.mueller1@klinik.de

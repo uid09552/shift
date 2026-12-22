@@ -131,20 +131,26 @@ pub struct UserContext {
     pub subject: Option<String>,
     pub username: Option<String>,
     pub email: Option<String>,
+    /// The `email_verified` claim. Users may edit their own address in Keycloak's
+    /// account console, which clears it — so an unverified address is only a
+    /// statement by the user, never proof of who they are.
+    pub email_verified: bool,
 }
 
 impl UserContext {
+    /// The claims that may identify the caller as an employee: a *verified* e-mail
+    /// address, and the username, which only an administrator can change.
+    pub fn identifiers(&self) -> impl Iterator<Item = &str> {
+        let email = self.email.as_deref().filter(|_| self.email_verified);
+        email.into_iter().chain(self.username.as_deref())
+    }
+
     /// Whether `email` identifies the caller. Employees are keyed by e-mail address,
     /// which Keycloak may carry either as the `email` claim or — when the realm logs
     /// in with e-mail addresses — as `preferred_username`. Both are compared
     /// case-insensitively, as e-mail local parts are treated case-insensitively here.
     pub fn matches_email(&self, email: &str) -> bool {
-        let matches = |claim: &Option<String>| {
-            claim
-                .as_deref()
-                .is_some_and(|c| c.eq_ignore_ascii_case(email))
-        };
-        matches(&self.email) || matches(&self.username)
+        self.identifiers().any(|claim| claim.eq_ignore_ascii_case(email))
     }
 }
 
@@ -313,6 +319,7 @@ fn user_from_claims(claims: &serde_json::Value) -> UserContext {
         subject: claim("sub"),
         username: claim("preferred_username"),
         email: claim("email"),
+        email_verified: claims.get("email_verified").and_then(|v| v.as_bool()).unwrap_or(false),
     }
 }
 
@@ -438,7 +445,8 @@ mod tests {
         let claims = serde_json::json!({
             "sub": "3a9e23b8-4a00-478c-99b7-eb68df54bc40",
             "preferred_username": "Nurse.Jane",
-            "email": "Jane@Hospital.Example"
+            "email": "Jane@Hospital.Example",
+            "email_verified": true
         });
         let user = user_from_claims(&claims);
 
@@ -446,6 +454,20 @@ mod tests {
         assert!(user.matches_email("jane@hospital.example"));
         assert!(user.matches_email("nurse.jane"));
         assert!(!user.matches_email("john@hospital.example"));
+    }
+
+    #[test]
+    fn an_unverified_email_identifies_nobody() {
+        for verified in [serde_json::json!(false), serde_json::json!("true"), serde_json::Value::Null] {
+            let user = user_from_claims(&serde_json::json!({
+                "preferred_username": "nurse.jane",
+                "email": "john@hospital.example",
+                "email_verified": verified
+            }));
+            assert!(!user.matches_email("john@hospital.example"));
+            assert!(user.matches_email("nurse.jane"), "the username still counts");
+            assert_eq!(user.email.as_deref(), Some("john@hospital.example"), "kept for display");
+        }
     }
 
     #[test]

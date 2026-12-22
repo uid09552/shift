@@ -3,6 +3,7 @@ import { DropdownComponent } from '../../ui/dropdown/dropdown.component';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { UserService, UserInfo } from '../../../services/user.service';
+import { forgetChatSession } from '../../../services/chat.service';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { clearSelection } from '../../../../pages/planner/employee-calendar/remembered-selection';
 
@@ -47,6 +48,8 @@ export class UserDropdownComponent implements OnInit {
   signOut() {
     // The next login opens the employee calendar on the user's own employee.
     clearSelection();
+    // …and with an assistant chat of their own.
+    forgetChatSession();
     // Offline copies of this person's shifts must not outlive the session.
     navigator.serviceWorker?.controller?.postMessage('clear-data');
     this.leaveTo('/logout');

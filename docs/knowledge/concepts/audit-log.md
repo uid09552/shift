@@ -41,7 +41,8 @@ so a client cannot forge or suppress an entry.
 |---|---|
 | `GET` | `/api/v1/audit-logs` |
 
-It is tenant-scoped like everything else.
+It is tenant-scoped like everything else, and for planners and admins only: it
+names absences and draft months that `shift-viewer` may not see.
 
 # What it is used for
 

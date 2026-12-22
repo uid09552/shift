@@ -9,6 +9,7 @@ import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { TranslationService } from '../../../i18n/translation.service';
 import { SwapNotificationService } from '../../../services/swap-notification.service';
 import { RosterNoticeNotificationService } from '../../../services/roster-notice-notification.service';
+import { UserService } from '../../../services/user.service';
 import { Observable, combineLatest, map } from 'rxjs';
 
 const MAX_NOTIFICATIONS = 10;
@@ -25,6 +26,8 @@ export class NotificationDropdownComponent {
   /** What the badge counts: swaps to decide plus unseen changes to one's own shifts. */
   readonly attention$: Observable<number>;
 
+  /** Only planners and admins may read the audit log; others see their own notices. */
+  canReadAudit = false;
   logs: AuditLog[] = [];
   loading = false;
   loaded = false;
@@ -37,7 +40,9 @@ export class NotificationDropdownComponent {
     private translations: TranslationService,
     readonly swaps: SwapNotificationService,
     readonly changes: RosterNoticeNotificationService,
+    users: UserService,
   ) {
+    users.canPlan().subscribe((ok) => (this.canReadAudit = ok));
     // Two things are polled, so they show without opening the dropdown: shift
     // swaps awaiting a decision (planners only, a no-op for everyone else) and
     // changes to the caller's own published shifts they have not seen yet.
@@ -52,7 +57,7 @@ export class NotificationDropdownComponent {
   toggleDropdown(): void {
     this.isOpen = !this.isOpen;
     if (this.isOpen) {
-      this.loadLogs();
+      if (this.canReadAudit) this.loadLogs();
       this.swaps.refresh();
       this.changes.refresh();
     }

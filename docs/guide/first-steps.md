@@ -38,7 +38,7 @@ content in the middle, here showing one nurse's day](../assets/screenshots/dashb
 | Group | What lives there |
 |---|---|
 | **Dashboard** | *Overview* — the summary screen you land on |
-| **Configuration** | User Profiles, Shifts, Workstations, Capabilities, Planner Settings, Wish Window (admins only), Users (admins only), Audit log |
+| **Configuration** | User Profiles, Shifts, Workstations, Capabilities, Planner Settings, Wish Window (admins only), Users (admins only), Audit log (planners and admins) |
 | **Planner** | Schedule (day, week, month), Employee Calendar, Rotations, Schedule Optimizer, Fairness |
 | **Reports** | Ontology — who can work where; Analytics — staffing, hours, absences, changes, audit and planning runs over time (planners and admins) |
 

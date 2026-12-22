@@ -46,7 +46,7 @@ docker network create dev_backend
 Then:
 
 ```bash
-cp deploy/.env.example deploy/.env    # LLM keys, Keycloak URLs, secrets
+make -C deploy init                  # creates the .env files with random secrets; add the LLM keys
 cd deploy
 make up        # docker-compose up -d
 make ps
@@ -70,6 +70,25 @@ pinned in the Compose file itself because they depend on it:
   [Auth & Multi-Tenancy](auth.md#mcp-server-auth).
 
 `.env` files are gitignored; only the `.example` templates are tracked.
+
+`make init` (also in `release/`) creates them and fills every empty secret with a
+random value: the `shift-gateway` client secret, the gateway's session secret and
+Keycloak's passwords. No secret has a default, so Compose refuses to start without
+them. Running it again changes nothing that is set.
+
+!!! warning "Upgrading a stack that ran on the old defaults"
+    Keycloak imports the realm only once, so a new value in `.env` does not reach a
+    realm that exists. Rotate by hand:
+
+    1. Keycloak admin console → realm `shift` → Clients → `shift-gateway` →
+       Credentials → **Regenerate**, and set the new value as
+       `MCP_OAUTH_CLIENT_SECRET` in every `.env` file that has it.
+    2. Change the passwords of `admin` in the `master` realm and of the `admin` and
+       `viewer` users in the `shift` realm.
+    3. Run `make init` for the values still missing, then recreate the containers.
+    4. Users → each user whose username is not their e-mail address: check that
+       **Email verified** is on, or their own shifts, wishes and leave no longer
+       find them. See [Auth & Multi-Tenancy](auth.md#how-a-login-becomes-an-employee).
 
 Telemetry is wired the same way: set `OTEL_EXPORTER_OTLP_ENDPOINT` (plus
 headers and the `CI_*` resource attributes) in `deploy/.env` and every service

@@ -6,7 +6,7 @@
 # realm, users and sessions living here.
 #
 # Usage (from this directory):
-#   cp .env.example .env
+#   make -C .. init      # creates .env with random secrets
 #   docker compose up -d
 #
 # It joins the same EXTERNAL networks as the application stack, so the gateway
@@ -69,14 +69,14 @@ services:
       KC_LOG_LEVEL: ${KEYCLOAK_LOG_LEVEL:-info}
       KC_FEATURES: organization
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?is not set - run 'make init'}
       # Consumed by the realm import template (realm-shift.json.tpl).
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
-      MCP_OAUTH_CLIENT_SECRET: ${MCP_OAUTH_CLIENT_SECRET:-shift-gateway-secret}
+      MCP_OAUTH_CLIENT_SECRET: ${MCP_OAUTH_CLIENT_SECRET:?is not set - run 'make init'}
       KEYCLOAK_REALM_ADMIN_USER: ${KEYCLOAK_REALM_ADMIN_USER:-admin}
-      KEYCLOAK_REALM_ADMIN_PASSWORD: ${KEYCLOAK_REALM_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_REALM_ADMIN_PASSWORD: ${KEYCLOAK_REALM_ADMIN_PASSWORD:?is not set - run 'make init'}
     volumes:
-      - ./realm-shift.json.tpl:/opt/keycloak/data/import/realm-shift.json.tpl:ro
+      - ./realm-shift.json.tpl:/opt/keycloak/realm-shift.json.tpl:ro
       - ./docker-entrypoint.sh:/docker-entrypoint-wrapper.sh:ro
     entrypoint: ["/bin/bash", "/docker-entrypoint-wrapper.sh"]
     # Direct access to the admin console without going through the gateway.

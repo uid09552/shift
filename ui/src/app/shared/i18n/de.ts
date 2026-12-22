@@ -1288,6 +1288,7 @@ export const de: Record<TranslationKey, string> = {
   'notifications.swapsPending': '{count} Tauschanfrage(n) warten auf Ihre Entscheidung',
   'notifications.title': 'Benachrichtigungen',
   'notifications.empty': 'Noch keine Audit-Log-Einträge.',
+  'notifications.none': 'Nichts Neues.',
   'notifications.by': 'von {actor}',
   'notifications.action': 'Aktion',
   'notifications.actor': 'Benutzer',
