@@ -2,6 +2,7 @@
 Data models for shift planning with validation using Pydantic.
 """
 
+import datetime as dt
 from datetime import date, time
 from typing import Dict, List, Literal, Optional
 
@@ -189,6 +190,13 @@ class Employee(BaseModel):
     skills: List[str] = Field(default_factory=list)
     available_shifts: List[str] = Field(default_factory=list)
     unavailability: List[date] = Field(default_factory=list)
+    # The absences among them (leave, sickness, …) that count towards the
+    # contract: each Monday–Friday lowers the hours target by a fifth of the
+    # week. A standing rule such as "never on Mondays" does not belong here.
+    absence_days: List[date] = Field(default_factory=list)
+    # Calendar year → Sundays worked in it outside the period, per the
+    # confirmed roster (labor_law_profile "arbzg_de": free Sundays).
+    sundays_worked: Dict[str, int] = Field(default_factory=dict)
     # Contracted hours per week, already resolved against the tenant default by
     # the backend. The period target is weekly × days / 7; 0 = no target.
     weekly_working_hours: float = Field(default=0.0, ge=0, le=168)
@@ -326,6 +334,10 @@ class ConstraintConfig(BaseModel):
     # Night-shift recovery: number of days off after a night shift (0 = disabled)
     night_shift_recovery_days: int = Field(default=2, ge=0, le=7)
 
+    # Longest block of night shifts in a row. 1 = the recovery days follow every
+    # single night; above that they follow the last night of the block.
+    max_consecutive_nights: int = Field(default=1, ge=1, le=7)
+
     # Minimum rest hours between shifts on consecutive days (0 = disabled)
     min_rest_hours: float = Field(default=11.0, ge=0, le=24)
 
@@ -422,6 +434,20 @@ class ConstraintConfig(BaseModel):
     labor_law_profile: Literal["none", "arbzg_de"] = "none"
     # Reference period of the 48 h weekly average, in weeks (ArbZG §3).
     labor_law_averaging_weeks: int = Field(default=24, ge=1, le=52)
+    # Sundays a year that stay free under "arbzg_de" (ArbZG §11; a collective
+    # agreement may allow fewer). 0 = off.
+    min_free_sundays_per_year: int = Field(default=15, ge=0, le=52)
+
+    # Healthier patterns, soft and off at 0. Cost of a single working day
+    # between days off or a single day off between working days; of starting
+    # earlier than the day before; of working only half a weekend.
+    isolated_day_weight: int = Field(default=0, ge=0)
+    backward_rotation_weight: int = Field(default=0, ge=0)
+    split_weekend_weight: int = Field(default=0, ge=0)
+
+    # Plans to return: 2 or 3 share coverage and hard rules but weigh wishes or
+    # fairness higher (`alternatives` of the result). They share the time limit.
+    proposals: int = Field(default=1, ge=1, le=3)
 
     # Share of an on-call duty's span counted towards hours targets and the
     # hour balance (0 = only call-ins count, as the law does).
@@ -439,8 +465,9 @@ class ConstraintConfig(BaseModel):
     # Solver time limit in seconds
     solver_time_limit_seconds: float = Field(default=120.0, gt=0)
 
-    # Number of parallel solver workers
-    solver_num_workers: int = Field(default=8, ge=1, le=64)
+    # Number of parallel solver workers; 0 = one per available CPU. Never more
+    # than there are CPUs: extra workers only take turns.
+    solver_num_workers: int = Field(default=0, ge=0, le=64)
 
 
 class SkillMixRule(BaseModel):
@@ -483,6 +510,9 @@ class SchedulingInput(BaseModel):
     locked_assignments: List[LockedAssignment] = Field(default_factory=list)
     # The confirmed roster just before the period — see HistoryShift.
     history: List[HistoryShift] = Field(default_factory=list)
+    # The confirmed roster after the period, to the end of its last month:
+    # read only for the personal limits, which count per calendar month.
+    later_shifts: List[HistoryShift] = Field(default_factory=list)
     # Public holidays in and just before the period. Each runs on its shift's
     # Sunday times and counts as a weekend day.
     holidays: List[date] = Field(default_factory=list)
@@ -551,6 +581,18 @@ class EmployeeDailyPlan(BaseModel):
     daily_plan: List[DailyPlanEntry] = Field(default_factory=list)
 
 
+class Conflict(BaseModel):
+    """One rule or decision that cannot hold together with the others."""
+
+    # locked_assignment | min_staffing | demand | skill_mix | pairing
+    rule: str
+    text: str
+    date: Optional[dt.date] = None
+    shift_id: Optional[str] = None
+    workstation_id: Optional[str] = None
+    employee_id: Optional[str] = None
+
+
 class SchedulingOutput(BaseModel):
     """Root model for scheduling output data."""
 
@@ -562,6 +604,13 @@ class SchedulingOutput(BaseModel):
     message: Optional[str] = None
     # Employee-days that differ from `published_roster`; None without one.
     changes_vs_published: Optional[int] = None
+    # Infeasible only: the locks, hard minimums and hard ward rules that cannot
+    # all hold — see explain.py.
+    conflicts: List[Conflict] = Field(default_factory=list)
+    # With `constraints.proposals` > 1: which priorities this plan was made
+    # with ("balanced", "wishes", "fairest"), and the other plans.
+    proposal: Optional[str] = None
+    alternatives: List["SchedulingOutput"] = Field(default_factory=list)
     # Plan-quality figures (coverage, wishes, rule breaks, fairness spread,
     # solver time); None for an infeasible run.
     kpis: Optional[dict] = None
@@ -688,8 +737,11 @@ def validate_output(output: dict, input_data: SchedulingInput) -> List[str]:
 
         for eid, ndates in night_dates.items():
             for nd in ndates:
+                in_block = cfg.max_consecutive_nights > 1 and nd + timedelta(days=1) in ndates
                 for offset in range(1, cfg.night_shift_recovery_days + 1):
                     check_date = nd + timedelta(days=offset)
+                    if in_block:
+                        break  # the recovery days follow the last night
                     check_key = (eid, check_date.strftime("%Y-%m-%d"))
                     if check_key in emp_assignments:
                         violations.append(
