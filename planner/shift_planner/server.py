@@ -48,7 +48,7 @@ def create_app() -> Flask:
             - equality_weight: int (default 50000, 0=disabled)
             - priority_weights: dict (default {"high":10000,"medium":1000,"low":100})
             - solver_time_limit_seconds: float (default 120.0)
-            - solver_num_workers: int (default 8)
+            - solver_num_workers: int (default 0 = one per CPU)
 
         Returns the scheduling result as JSON with status, objective_value,
         schedule, and employee_summary.

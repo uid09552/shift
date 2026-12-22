@@ -60,6 +60,35 @@ export interface TaskResultDto {
   source?: 'manual' | 'auto' | 'scenario';
   /** A what-if scenario's name and overrides: never taken as the roster. */
   scenario?: { name: string; overrides?: ScenarioOverrides } | null;
+  /** Why there is no plan: what cannot all hold at once. */
+  conflicts?: PlanConflict[];
+  /** The priorities this proposal follows, when its run returned several. */
+  proposal?: ProposalKind;
+  /** The run whose proposals belong together. */
+  proposal_group?: string;
+}
+
+export type ProposalKind = 'balanced' | 'wishes' | 'fairest';
+
+/** One rule or decision that cannot hold together with the others. */
+export interface PlanConflict {
+  rule: 'locked_assignment' | 'min_staffing' | 'demand' | 'skill_mix' | 'pairing' | string;
+  text: string;
+  date?: string | null;
+  shift_id?: string | null;
+  workstation_id?: string | null;
+  employee_id?: string | null;
+}
+
+/** How far a running calculation is, as the planner last reported. */
+export interface PlanProgress {
+  /** Filling the slots, or improving a plan that fills them. */
+  phase: 'coverage' | 'objective' | string;
+  /** Stopping now would return a plan. */
+  has_plan: boolean;
+  seats_short: number | null;
+  elapsed_seconds: number;
+  seconds_since_improvement: number | null;
 }
 
 /** What a what-if scenario changes about the real planning input. */
@@ -98,8 +127,11 @@ export interface PlanTaskResponse {
 
 export interface PlanTaskStatusResponse {
   task_id: string;
-  status: 'running' | 'completed' | 'failed';
+  status: 'running' | 'completed' | 'failed' | 'cancelled';
   result_id?: string;
+  error_message?: string;
+  /** Absent while the run waits in the queue. */
+  progress?: PlanProgress;
 }
 
 export interface PlanRequest {
@@ -107,6 +139,8 @@ export interface PlanRequest {
   end_date?: string;
   employee_ids?: string[];
   monthly_hours_target_weight?: number;
+  /** How many proposals to return, 1–3. */
+  proposals?: number;
 }
 
 // ── The solver's input, as POST /planner/prepare builds it ────────────────────
@@ -159,7 +193,7 @@ export interface PreparedPlan {
 
 export interface PlanningTaskItem {
   id: string;
-  status: 'scheduled' | 'done' | 'error';
+  status: 'scheduled' | 'done' | 'error' | 'cancelled';
   result_id?: string;
   error_message?: string;
   /** How the run was started: a planner (`manual`) or the schedule (`auto`). */
@@ -193,12 +227,13 @@ export class PlannerService {
    * POST /planner/plan
    * Triggers the scheduling optimizer asynchronously. Returns a task ID immediately.
    */
-  triggerPlan(employeeIds?: string[], startDate?: string, endDate?: string, monthlyHoursWeight?: number): Observable<PlanTaskResponse> {
+  triggerPlan(employeeIds?: string[], startDate?: string, endDate?: string, monthlyHoursWeight?: number, proposals = 1): Observable<PlanTaskResponse> {
     const body: PlanRequest = {};
     if (employeeIds && employeeIds.length > 0) body.employee_ids = employeeIds;
     if (startDate) body.start_date = startDate;
     if (endDate) body.end_date = endDate;
     if (monthlyHoursWeight && monthlyHoursWeight > 0) body.monthly_hours_target_weight = monthlyHoursWeight;
+    if (proposals > 1) body.proposals = proposals;
     return this.http.post<PlanTaskResponse>(`${this.apiUrl}/plan`, body);
   }
 
@@ -220,6 +255,16 @@ export class PlannerService {
    */
   getPlanStatus(taskId: string): Observable<PlanTaskStatusResponse> {
     return this.http.get<PlanTaskStatusResponse>(`${this.apiUrl}/plan/${taskId}/status`);
+  }
+
+  /** POST /planner/plan/:taskId/stop — ends the search and keeps the best plan so far. */
+  stopPlan(taskId: string): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/plan/${taskId}/stop`, null);
+  }
+
+  /** POST /planner/plan/:taskId/cancel — discards the run, waiting or running. */
+  cancelPlan(taskId: string): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/plan/${taskId}/cancel`, null);
   }
 
   /**

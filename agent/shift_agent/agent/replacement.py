@@ -41,6 +41,7 @@ from shift_agent.agent.validation import (
     ValidationError,
     _call_json,
     _minutes,
+    absence_weeks,
 )
 
 logger = logging.getLogger(__name__)
@@ -237,9 +238,10 @@ def _candidate(
     month_hours = sum(
         r.hours(plan.get(employee_id, d)[0], d) for d in worked if month_start <= d <= month_end
     )
-    # Their weekly hours prorated to the calendar month (× days / 7).
+    # Their weekly hours prorated to the calendar month (× days / 7),
     weekly = float(employee.get("weekly_working_hours") or 0)
-    target = weekly * ((month_end - month_start).days + 1) / 7.0
+    # less what their absences in it account for.
+    target = weekly * (((month_end - month_start).days + 1) / 7.0 - absence_weeks(employee, month_start, month_end))
     notes: list[str] = []
 
     # Rest since the end of their last shift before this one.

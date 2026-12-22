@@ -8,11 +8,13 @@ import json
 import logging
 
 import nats
-from nats.js.api import ConsumerConfig
+from nats.errors import TimeoutError as NatsTimeoutError
+from nats.js.api import AckPolicy, ConsumerConfig, DeliverPolicy
 from nats.js.errors import NotFoundError
 from pydantic import ValidationError
 
 from shift_planner import telemetry
+from shift_planner.control import SolveControl
 from shift_planner.models import SchedulingInput
 from shift_planner.optimizer import solve
 
@@ -21,11 +23,26 @@ logger = logging.getLogger(__name__)
 
 RESULTS_SUBJECT = "scheduling.results"
 
+# How far a running job is, every couple of seconds: {job_id, phase, has_plan,
+# seats_short, elapsed_seconds, seconds_since_improvement}. Plain NATS — a lost
+# message only means an older number on the screen.
+PROGRESS_SUBJECT = "scheduling.progress"
+
+# The backend steers a job by {job_id, action}: "stop" ends the search and
+# keeps the best plan so far, "cancel" drops the job, running or still queued.
+CONTROL_SUBJECT = "scheduling.control"
+
 # Durable, so the consumer remembers what it has acked across restarts. The
 # stream keeps messages after they are acked (limits retention), and an
 # ephemeral consumer starts from the first one every time — each restart
 # re-solved every job ever queued.
-DURABLE_NAME = "shift-planner"
+#
+# A *pull* consumer: a job is handed out when the planner asks for it. The push
+# consumer used before (OLD_DURABLE_NAME) delivered every queued job at once,
+# and those waiting behind a long solve ran into the ack wait and were
+# redelivered — solved up to three times over.
+DURABLE_NAME = "shift-planner-pull"
+OLD_DURABLE_NAME = "shift-planner"
 
 # A failing job is retried this often, then dropped. Unlimited (the default)
 # turns one job that always fails into a solver running forever.
@@ -36,15 +53,58 @@ MAX_DELIVER = 3
 # without this the job is redelivered mid-solve and solved again.
 PROGRESS_INTERVAL_SECONDS = 10
 
+# How long one request for the next job waits at the server before asking again.
+FETCH_TIMEOUT_SECONDS = 20
 
-async def _solve(msg, data: dict):
+
+class Jobs:
+    """The jobs this planner is solving, and those cancelled before their turn."""
+
+    # Enough for any real queue; keeps a long-running planner's memory flat.
+    MAX_CANCELLED = 1000
+
+    def __init__(self):
+        self._running: dict[str, SolveControl] = {}
+        self._cancelled: dict[str, None] = {}
+
+    def start(self, job_id: str, control: SolveControl) -> None:
+        self._running[job_id] = control
+
+    def finish(self, job_id: str) -> None:
+        self._running.pop(job_id, None)
+
+    def is_cancelled(self, job_id: str) -> bool:
+        return job_id in self._cancelled
+
+    def command(self, job_id: str, action: str) -> None:
+        if action not in ("stop", "cancel"):
+            logger.warning(f"Unknown control action '{action}' (job_id={job_id})")
+            return
+        if action == "cancel":
+            self._cancelled[job_id] = None
+            while len(self._cancelled) > self.MAX_CANCELLED:
+                self._cancelled.pop(next(iter(self._cancelled)))
+        control = self._running.get(job_id)
+        if control is not None:
+            logger.info(f"{action} requested (job_id={job_id})")
+            control.stop()
+
+    async def on_message(self, msg) -> None:
+        try:
+            data = json.loads(msg.data.decode())
+            self.command(str(data["job_id"]), data.get("action"))
+        except Exception as e:
+            logger.warning(f"Ignored a malformed control message: {e}")
+
+
+async def _solve(msg, data: dict, control: SolveControl):
     """Run the solver off the event loop, reporting progress while it runs.
 
     solve() blocks for as long as the solve takes. On the event loop that
     starves the NATS client — no PONGs, no reading the socket, no ack — and the
     server drops the connection (broken pipe) and redelivers the job.
     """
-    solving = asyncio.ensure_future(asyncio.to_thread(solve, data))
+    solving = asyncio.ensure_future(asyncio.to_thread(solve, data, control))
     while True:
         done, _ = await asyncio.wait({solving}, timeout=PROGRESS_INTERVAL_SECONDS)
         if done:
@@ -69,7 +129,34 @@ async def _ensure_stream(js, stream_name: str, subject: str):
         logger.info(f"Created JetStream stream '{stream_name}' for subject '{subject}'")
 
 
-async def handle_request(msg, nc):
+async def _ensure_consumer(js, stream_name: str, subject: str) -> None:
+    """The durable pull consumer. Taking over from the old push consumer it
+    starts after what that one had finished, so no job is lost or solved again."""
+    try:
+        await js.consumer_info(stream_name, DURABLE_NAME)
+    except NotFoundError:
+        config = ConsumerConfig(
+            durable_name=DURABLE_NAME,
+            filter_subject=subject,
+            ack_policy=AckPolicy.EXPLICIT,
+            max_deliver=MAX_DELIVER,
+        )
+        try:
+            old = await js.consumer_info(stream_name, OLD_DURABLE_NAME)
+            config.deliver_policy = DeliverPolicy.BY_START_SEQUENCE
+            config.opt_start_seq = (old.ack_floor.stream_seq if old.ack_floor else 0) + 1
+        except NotFoundError:
+            pass
+        await js.add_consumer(stream_name, config)
+        logger.info(f"Created pull consumer '{DURABLE_NAME}' on stream '{stream_name}'")
+    try:
+        await js.delete_consumer(stream_name, OLD_DURABLE_NAME)
+        logger.info(f"Removed the old push consumer '{OLD_DURABLE_NAME}'")
+    except NotFoundError:
+        pass
+
+
+async def handle_request(msg, nc, jobs: Jobs | None = None):
     """Handle incoming scheduling requests from NATS JetStream queue.
 
     The whole job runs inside a consumer span continuing the trace the backend
@@ -77,6 +164,7 @@ async def handle_request(msg, nc):
     headers), and the result is published with this planner's own traceparent
     so the backend can attach storing the result to the same trace.
     """
+    jobs = jobs if jobs is not None else Jobs()
     job_id = None
     try:
         data = json.loads(msg.data.decode())
@@ -85,6 +173,11 @@ async def handle_request(msg, nc):
 
         if job_id is None:
             logger.warning("Message has no job_id — skipping (legacy message)")
+            await msg.ack()
+            return
+
+        if jobs.is_cancelled(job_id):
+            logger.info(f"Skipped a cancelled job (job_id={job_id})")
             await msg.ack()
             return
 
@@ -115,7 +208,24 @@ async def handle_request(msg, nc):
                 await msg.ack()
                 return
 
-            result = await _solve(msg, data)
+            loop = asyncio.get_running_loop()
+
+            def publish_progress(state: dict) -> None:
+                """Called from the solver's threads."""
+                message = json.dumps({"job_id": job_id, **state}).encode()
+                asyncio.run_coroutine_threadsafe(nc.publish(PROGRESS_SUBJECT, message), loop)
+
+            control = SolveControl(publish_progress)
+            jobs.start(job_id, control)
+            try:
+                result = await _solve(msg, data, control)
+            finally:
+                jobs.finish(job_id)
+            if jobs.is_cancelled(job_id):
+                logger.info(f"Dropped the result of a cancelled job (job_id={job_id})")
+                telemetry.set_attributes(span, **{"planner.status": "cancelled"})
+                await msg.ack()
+                return
             logger.info(f"Solved scheduling request (job_id={job_id}) - status: {result.status}")
 
             result_payload = result.model_dump()
@@ -148,21 +258,23 @@ async def start_server(queue_name: str, broker_url: str, stream_name: str):
 
         await _ensure_stream(js, stream_name, queue_name)
 
-        sub = await js.subscribe(
-            subject=queue_name,
-            stream=stream_name,
-            durable=DURABLE_NAME,
-            config=ConsumerConfig(max_deliver=MAX_DELIVER),
-            manual_ack=True,
-        )
+        await _ensure_consumer(js, stream_name, queue_name)
+        jobs = Jobs()
+        await nc.subscribe(CONTROL_SUBJECT, cb=jobs.on_message)
+        sub = await js.pull_subscribe_bind(durable=DURABLE_NAME, stream=stream_name)
         logger.info(
-            f"Subscribed to JetStream subject '{queue_name}' on stream '{stream_name}'"
+            f"Pulling jobs from JetStream subject '{queue_name}' on stream '{stream_name}'"
         )
 
         logger.info("Scheduler server running. Waiting for requests...")
 
-        async for msg in sub.messages:
-            await handle_request(msg, nc)
+        while True:
+            try:
+                messages = await sub.fetch(1, timeout=FETCH_TIMEOUT_SECONDS)
+            except NatsTimeoutError:
+                continue  # nothing queued
+            for msg in messages:
+                await handle_request(msg, nc, jobs)
 
     except Exception as e:
         logger.error(f"Server error: {e}", exc_info=True)

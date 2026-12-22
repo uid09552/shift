@@ -31,6 +31,9 @@ export class PlanInputs {
   enableMonthlyHoursTarget = false;
   monthlyHoursTargetWeight = 1000;
 
+  /** How many proposals the run returns, each with other priorities (1–3). */
+  proposals = 1;
+
   /** Empty = everyone. */
   employeeIds: string[] = [];
 

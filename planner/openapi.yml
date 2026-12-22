@@ -320,10 +320,43 @@ components:
           description: Maximum solver wall-clock time in seconds.
         solver_num_workers:
           type: integer
-          minimum: 1
+          minimum: 0
           maximum: 64
-          default: 8
-          description: Number of parallel solver workers.
+          default: 0
+          description: Parallel solver workers, never more than there are CPUs. 0 = one per CPU.
+        max_consecutive_nights:
+          type: integer
+          minimum: 1
+          maximum: 7
+          default: 1
+          description: Longest block of night shifts in a row; the recovery days follow its last night. 1 = recovery after every night
+        min_free_sundays_per_year:
+          type: integer
+          minimum: 0
+          maximum: 52
+          default: 15
+          description: Under a labor-law profile, Sundays a calendar year that stay free (ArbZG §11); 0 = not checked
+        isolated_day_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of a single working day between days off, or a single day off between working days; 0 = off
+        backward_rotation_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of starting earlier than on the day before (late to early); 0 = off
+        split_weekend_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of working only one day of a weekend; 0 = off
+        proposals:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 1
+          description: Plans to return; the others come as `alternatives`.
 
     SchedulingInput:
       type: object
@@ -469,7 +502,29 @@ components:
             $ref: "#/components/schemas/EmployeeSummary"
         message:
           type: string
-          description: Present only when status is infeasible.
+          description: Why there is no plan, or what the plan had to leave open.
+        conflicts:
+          type: array
+          description: Infeasible only. The locks, hard minimums and hard ward rules that cannot all hold.
+          items:
+            type: object
+            required: [rule, text]
+            properties:
+              rule: { type: string, enum: [locked_assignment, min_staffing, demand, skill_mix, pairing] }
+              text: { type: string }
+              date: { type: string, format: date, nullable: true }
+              shift_id: { type: string, nullable: true }
+              workstation_id: { type: string, nullable: true }
+              employee_id: { type: string, nullable: true }
+        proposal:
+          type: string
+          nullable: true
+          enum: [balanced, wishes, fairest]
+        alternatives:
+          type: array
+          description: The other proposals when `constraints.proposals` > 1.
+          items:
+            $ref: "#/components/schemas/SchedulingOutput"
 
     # ------------------------------------------------------------------
     # Utility schemas

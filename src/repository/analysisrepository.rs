@@ -19,7 +19,7 @@ use crate::schema::shifts;
 use crate::schema::workstations;
 
 use super::domain::{month_start, 
-    effective_weekly_hours, period_target_hours,
+    absence_weeks, effective_weekly_hours, period_target_hours,
     AnalysisRepository, AnalyticsCapabilityDomain, AuditActivityGroupDomain, ChangeFactDomain, PlanningRunDomain, RosterEntry, AnalyticsClosureDomain, AnalyticsEmployeeDomain,
     AnalyticsMonthDomain, AnalyticsShiftDomain, AnalyticsWeekdayRuleDomain, AnalyticsWorkstationDomain,
     DailyStaffingDomain, EmployeeFairnessDomain, RosterFactDimsDomain, RosterFactRowsDomain,
@@ -524,7 +524,16 @@ impl AnalysisRepository for DieselAnalysisRepository {
                 .map_err(|_| AppError::Internal)?
                 .into_iter()
                 .collect();
+            let absent: Vec<(Uuid, NaiveDate)> = crate::schema::unavailabilities::table
+                .filter(crate::schema::unavailabilities::tenant_id.eq(&tenant_id))
+                .filter(crate::schema::unavailabilities::is_soft_preference.eq(false))
+                .filter(crate::schema::unavailabilities::shift_id.is_null())
+                .filter(crate::schema::unavailabilities::unavailable_date.between(from_date, to_date))
+                .select((crate::schema::unavailabilities::employee_id, crate::schema::unavailabilities::unavailable_date))
+                .load(&mut conn)
+                .map_err(|_| AppError::Internal)?;
             let mut rows = fairness(&staff, default_weekly, &plans, &times, &wishes, &holidays, &on_call, from_date, to_date);
+            credit_absences(&mut rows, &staff, default_weekly, &absent, from_date, to_date);
             add_lent_days(&mut rows, &plans, &homes);
             Ok(rows)
         })
@@ -934,6 +943,29 @@ fn roster_facts(input: RosterFactInput) -> RosterFactsDomain {
     }
 }
 
+/// Lowers the targets by what whole-day absences account for, as the solver does.
+fn credit_absences(
+    rows: &mut [EmployeeFairnessDomain],
+    staff: &[models::Employee],
+    default_weekly: f64,
+    absent: &[(Uuid, NaiveDate)],
+    from_date: NaiveDate,
+    to_date: NaiveDate,
+) {
+    let mut days_of: HashMap<Uuid, HashSet<NaiveDate>> = HashMap::new();
+    for (employee, day) in absent {
+        days_of.entry(*employee).or_default().insert(*day);
+    }
+    let weekly: HashMap<Uuid, f64> =
+        staff.iter().map(|e| (e.id, effective_weekly_hours(e.weekly_working_hours, default_weekly))).collect();
+    let days = (to_date - from_date).num_days() + 1;
+    for row in rows.iter_mut() {
+        if let (Some(absent), Some(&weekly)) = (days_of.get(&row.employee_id), weekly.get(&row.employee_id)) {
+            row.target_hours = period_target_hours(weekly, days, absence_weeks(absent, from_date, to_date));
+        }
+    }
+}
+
 /// Fills each row's home ward and counts the days worked on another workstation.
 /// `homes` holds non-pool employees with a home ward only.
 fn add_lent_days(rows: &mut [EmployeeFairnessDomain], plans: &[models::ConfirmedShiftPlan], homes: &HashMap<Uuid, Uuid>) {
@@ -972,7 +1004,7 @@ fn fairness(
     let mut rows: HashMap<Uuid, EmployeeFairnessDomain> = staff
         .iter()
         .map(|e| {
-            let target = period_target_hours(effective_weekly_hours(e.weekly_working_hours, default_weekly), days);
+            let target = period_target_hours(effective_weekly_hours(e.weekly_working_hours, default_weekly), days, 0.0);
             (e.id, EmployeeFairnessDomain {
                 employee_id: e.id,
                 employee_name: e.name.clone(),

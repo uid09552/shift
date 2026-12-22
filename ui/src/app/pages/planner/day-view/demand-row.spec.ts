@@ -20,4 +20,12 @@ describe('demandRow', () => {
     expect(d.have.slice(5, 23)).toEqual([0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
     expect(d.shortHours).toEqual(['10–12 (1/2)']);
   });
+
+  it('does not count someone on call from home', () => {
+    const need = Array(24).fill(0);
+    need[10] = 1;
+    const rows = [row([{ ws: 'w1', start: 6, end: 14 }])];
+    expect(demandRow('w1', 'ICU', need, rows).have[10]).toBe(1);
+    expect(demandRow('w1', 'ICU', need, rows, new Set(['s'])).shortHours).toEqual(['10–11 (0/1)']);
+  });
 });

@@ -63,6 +63,8 @@ MAX_CELLS = 500
 # settings page still gets validated against what the solver would have used.
 _DEFAULT_CONSTRAINTS = {
     "night_shift_recovery_days": 2,
+    "max_consecutive_nights": 1,
+    "min_free_sundays_per_year": legal.MIN_FREE_SUNDAYS,
     "min_rest_hours": 11.0,
     "max_consecutive_days": 6,
     "max_working_days_per_week": 5,
@@ -428,6 +430,26 @@ def compat_gap(employee: dict, workstation: dict, capabilities: dict, day: date 
 # ---------------------------------------------------------------------------
 
 
+def absence_weeks(employee: dict, start: date, end: date) -> float:
+    """Weeks of contract hours the employee's `absence_days` stand for, as the
+    solver credits them: a fifth of a week per absent Monday–Friday, never more
+    than the part of that week inside start … end."""
+    absent = set()
+    for raw in employee.get("absence_days") or []:
+        try:
+            absent.add(_parse_date(raw))
+        except (TypeError, ValueError):
+            continue
+    weeks: dict[date, int] = defaultdict(int)
+    for day in absent:
+        if start <= day <= end and day.weekday() < 5:
+            weeks[day - timedelta(days=day.weekday())] += 1
+    return sum(
+        min(away / 5, ((min(end, monday + timedelta(days=6)) - max(start, monday)).days + 1) / 7)
+        for monday, away in weeks.items()
+    )
+
+
 class _Validator:
     """One validation run: the rules, the plan, and the findings between them.
 
@@ -518,6 +540,16 @@ class _Validator:
         for a in self.history:
             self.history_by_emp_day[(a.employee_id, a.day)].append(a)
             self.history_days[a.employee_id].add(a.day)
+        # The confirmed roster after the period, to the end of its month
+        # (preparePlan's `later_shifts`): counted for the monthly limits only.
+        self.later: list[Assignment] = []
+        for row in rules.get("later_shifts") or []:
+            try:
+                day = _parse_date(row["date"])
+            except (KeyError, ValueError):
+                continue
+            if day > self.end and row.get("employee_id") and row.get("shift_id"):
+                self.later.append(Assignment(row["employee_id"], day, row["shift_id"], None))
 
     # -- naming ------------------------------------------------------------
 
@@ -552,6 +584,7 @@ class _Validator:
         self._check_staffing()
         self._check_skill_mix()
         self._check_recovery_days()
+        self._check_night_blocks()
         self._check_weekly_days()
         self._check_min_rest()
         self._check_consecutive_days()
@@ -845,10 +878,45 @@ class _Validator:
                             f"{ws_label} — {staffed_ws} of {ws_min} needed",
                         )
 
+    def _block_night(self, shift_id: str) -> bool:
+        """A night shift that may be worked several nights in a row, with the
+        recovery days after the last one (max_consecutive_nights > 1)."""
+        shift = self.shifts.get(shift_id) or {}
+        return bool(
+            (self.cfg["max_consecutive_nights"] or 1) > 1
+            and shift.get("is_night_shift") and legal.needs_rest(legal.duty_type(shift))
+        )
+
+    def _night_on(self, employee_id: str, day: date) -> bool:
+        rows = self.by_emp_day.get((employee_id, day)) or self.history_by_emp_day.get((employee_id, day), [])
+        return any(self._block_night(a.shift_id) for a in rows)
+
+    def _check_night_blocks(self) -> None:
+        """Hard: no more than max_consecutive_nights nights in a row, counting
+        a block already running at the period start."""
+        limit = self.cfg["max_consecutive_nights"] or 1
+        if limit <= 1:
+            return
+        for employee_id, worked in self.days_by_employee.items():
+            for day in sorted(worked):
+                if not self._night_on(employee_id, day):
+                    continue
+                run = 1
+                while self._night_on(employee_id, day - timedelta(days=run)):
+                    run += 1
+                if run > limit:
+                    self.findings.add(
+                        "max_consecutive_nights", SEVERITY_ERROR,
+                        "Too many night shifts in a row",
+                        f"At most {limit} night shifts in a row, then the recovery days.",
+                        f"{self._emp_name(employee_id)} — night {run} in a row on {day.isoformat()}",
+                        cells=[(employee_id, day)],
+                    )
+
     def _check_recovery_days(self) -> None:
         """Hard: forced rest after a shift — ``free_days_after_shift``, or the
         tenant's ``night_shift_recovery_days`` for night shifts, whichever is
-        larger."""
+        larger. Inside a block of nights it follows the last one."""
         night_recovery = self.cfg["night_shift_recovery_days"] or 0
         for a in [*self.history, *self.assignments]:
             shift = self.shifts.get(a.shift_id)
@@ -866,6 +934,9 @@ class _Validator:
                 following = a.day + timedelta(days=offset)
                 if following > self.end:
                     break
+                if self._block_night(a.shift_id) and self._night_on(a.employee_id, following):
+                    if offset == 1:
+                        break  # the block goes on: the next night owes the recovery
                 for other in self.by_emp_day.get((a.employee_id, following), []):
                     self.findings.add(
                         "recovery_day_violation", SEVERITY_ERROR,
@@ -923,12 +994,17 @@ class _Validator:
             for first in rows:
                 shift = self.shifts.get(first.shift_id)
                 first_time = self.shift_wt.get((first.shift_id, _weekday(day, self.holidays)))
-                if shift is None or first_time is None or shift.get("is_night_shift"):
+                if shift is None or first_time is None:
+                    continue
+                night = shift.get("is_night_shift")
+                if night and not self._block_night(first.shift_id):
                     continue
                 if not legal.needs_rest(legal.duty_type(shift)):
                     continue  # on call from home is rest time
-                end = _minutes(first_time["end_time"])
+                end = _minutes(first_time["end_time"]) + (24 * 60 if night else 0)
                 for second in next_rows:
+                    if night and not self._block_night(second.shift_id):
+                        continue  # a recovery day
                     second_time = self.shift_wt.get((second.shift_id, _weekday(following, self.holidays)))
                     if second_time is None:
                         continue
@@ -985,6 +1061,7 @@ class _Validator:
         )
         nights: dict[tuple[str, int, int], int] = defaultdict(int)
         weekends: dict[tuple[str, int, int], set[date]] = defaultdict(set)
+        on_call: dict[tuple[str, int, int], int] = defaultdict(int)
         for a in self.assignments:
             employee = self.employees.get(a.employee_id) or {}
             shift = self.shifts.get(a.shift_id) or {}
@@ -998,7 +1075,7 @@ class _Validator:
                         f"on {a.day.isoformat()}",
                     cells=[(a.employee_id, a.day)],
                 )
-                nights[(a.employee_id, a.day.year, a.day.month)] += 1
+            self._count_duty(a, nights, on_call)
             if _weekend_key(a.day, self.holidays) is not None:
                 saturday = _weekend_key(a.day, self.holidays)
                 weekends[(a.employee_id, saturday.year, saturday.month)].add(saturday)
@@ -1010,6 +1087,29 @@ class _Validator:
                     "not a rule).",
                     f"{self._emp_name(a.employee_id)} — {a.day.isoformat()}",
                     cells=[(a.employee_id, a.day)],
+                )
+        # The rest of the month, confirmed outside the period, counts too — for
+        # the months this plan adds something to, as in the solver.
+        earlier_nights: dict[tuple[str, int, int], int] = defaultdict(int)
+        earlier_on_call: dict[tuple[str, int, int], int] = defaultdict(int)
+        for a in [*self.history, *self.later]:
+            self._count_duty(a, earlier_nights, earlier_on_call)
+            saturday = _weekend_key(a.day, self.holidays)
+            key = (a.employee_id, saturday.year, saturday.month) if saturday else None
+            if key in weekends:
+                weekends[key].add(saturday)
+        for counts, earlier in ((nights, earlier_nights), (on_call, earlier_on_call)):
+            for key in counts:
+                counts[key] += earlier.get(key, 0)
+        for (employee_id, year, month), count in sorted(on_call.items()):
+            limit = (self.employees.get(employee_id) or {}).get("max_on_call_per_month")
+            if limit is not None and count > limit:
+                self.findings.add(
+                    "personal_max_on_call", over_severity,
+                    "More on-call duties in a month than the person's limit",
+                    "On-call duties per calendar month are capped per employee.",
+                    f"{self._emp_name(employee_id)} — {count} on-call duties in "
+                    f"{year}-{month:02d} (max {limit})",
                 )
         for (employee_id, year, month), count in sorted(nights.items()):
             limit = (self.employees.get(employee_id) or {}).get("max_nights_per_month")
@@ -1034,6 +1134,14 @@ class _Validator:
                     f"{year}-{month:02d} (max {limit})",
                     cells=self._worked(employee_id, [d for d in self.days if d.year == year and d.month == month and _weekend_key(d, self.holidays) is not None]),
                 )
+
+    def _count_duty(self, a: Assignment, nights: dict, on_call: dict) -> None:
+        shift = self.shifts.get(a.shift_id) or {}
+        key = (a.employee_id, a.day.year, a.day.month)
+        if legal.duty_type(shift) == "on_call":
+            on_call[key] += 1
+        elif shift.get("is_night_shift"):
+            nights[key] += 1
 
     def _check_preferences(self) -> None:
         """Soft: the days people asked to have off. Never a breach — the solver
@@ -1098,15 +1206,14 @@ class _Validator:
                 )
 
     def _check_hours(self) -> None:
-        """Soft: hours worked against the employee's contract hours, prorated
-        to the planning period the way the solver does it (weekly × days / 7)."""
+        """Soft: hours worked (net of breaks) against the employee's contract
+        hours, prorated to the planning period the way the solver does it:
+        weekly × days / 7, less what their absences account for."""
         if not self.days:
             return
         hours: dict[str, float] = defaultdict(float)
         for a in self.assignments:
-            weekday_time = self.shift_wt.get((a.shift_id, _weekday(a.day, self.holidays)))
-            if weekday_time is not None:
-                hours[a.employee_id] += _duration_hours(weekday_time)
+            hours[a.employee_id] += self._net_hours(a.shift_id, a.day) or 0.0
         self.hours_by_employee = dict(hours)
         for employee_id, employee in self.employees.items():
             if employee_id not in self.scope_ids:
@@ -1114,7 +1221,7 @@ class _Validator:
             weekly = employee.get("weekly_working_hours") or 0
             if weekly <= 0:
                 continue
-            target = weekly * len(self.days) / 7.0
+            target = weekly * (len(self.days) / 7.0 - absence_weeks(employee, self.start, self.end))
             actual = hours.get(employee_id, 0.0)
             deviation = actual - target
             # Two thresholds together: a relative one so small targets aren't
@@ -1206,6 +1313,7 @@ class _Validator:
                     cells=[(a.employee_id, a.day)],
                 )
         self._check_legal_rest()
+        self._check_legal_sundays()
         self._check_legal_hour_windows()
 
     def _check_legal_breaks(self) -> None:
@@ -1260,6 +1368,51 @@ class _Validator:
                             person.rest_statute,
                             cells=[(employee_id, day), (employee_id, following)],
                         )
+
+    def _check_legal_sundays(self) -> None:
+        """ArbZG §11: enough free Sundays in the year, and a replacement rest
+        day for every worked Sunday and weekday holiday whose deadline falls
+        into the period. On-call duties are rest time and count for neither."""
+        def working(rows: Iterable[Assignment]) -> dict[str, set[date]]:
+            days: dict[str, set[date]] = defaultdict(set)
+            for a in rows:
+                if legal.needs_rest(legal.duty_type(self.shifts.get(a.shift_id))):
+                    days[a.employee_id].add(a.day)
+            return days
+
+        planned, before = working(self.assignments), working(self.history)
+        min_free = self.cfg["min_free_sundays_per_year"] or 0
+        for employee_id in sorted(planned):
+            if employee_id not in self.employees:
+                continue
+            already = self.employees[employee_id].get("sundays_worked") or {}
+            sundays: dict[int, list[date]] = defaultdict(list)
+            for day in sorted(planned[employee_id]):
+                if day.weekday() == 6:
+                    sundays[day.year].append(day)
+            for year, worked in sundays.items():
+                total = len(worked) + int(already.get(str(year)) or 0)
+                most = legal.max_worked_sundays(year, min_free)
+                if min_free > 0 and total > most:
+                    self._legal(
+                        "legal_free_sundays", f"Fewer than {min_free} free Sundays in the year",
+                        f"At least {min_free} Sundays a year stay free, counting the confirmed roster.",
+                        f"{self._emp_name(employee_id)} — {total} Sundays worked in {year} (max {most})",
+                        legal.ARBZG_SUNDAY,
+                        cells=[(employee_id, d) for d in worked],
+                    )
+            for day in legal.missing_rest_days(
+                planned[employee_id] | before[employee_id], self.start, self.end, self.holidays,
+            ):
+                self._legal(
+                    "legal_replacement_rest", "No replacement rest day after a Sunday or holiday",
+                    "A worked Sunday is made up for by a free weekday within two weeks, a public "
+                    "holiday on a weekday within eight.",
+                    f"{self._emp_name(employee_id)} — worked {day.isoformat()}, no free weekday by "
+                    f"{legal.rest_day_deadline(day, self.holidays).isoformat()}",
+                    legal.ARBZG_SUNDAY,
+                    cells=[(employee_id, day)],
+                )
 
     def _check_legal_hour_windows(self) -> None:
         """The 48 h weekly average over the reference period (with history),

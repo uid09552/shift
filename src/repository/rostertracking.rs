@@ -69,12 +69,21 @@ pub fn snapshot(conn: &mut PgConnection, tenant_id: &str, cells: &[Cell]) -> Res
 }
 
 /// The cells whose entry differs between `before` and `after`, in `cells` order.
+///
+/// `settles_workstation`: a published shift without a workstation that keeps its
+/// shift and gets one is no change. Take as Plan counts this way, like the solver
+/// (`changes_vs_published`) and the scheduler page (`plan-changes.ts`); a person
+/// editing the roster by hand still causes a notice.
 pub fn changed_cells<'a>(
     cells: &'a [Cell],
     before: &'a HashMap<Cell, RosterEntry>,
     after: &'a HashMap<Cell, RosterEntry>,
+    settles_workstation: bool,
 ) -> impl Iterator<Item = &'a Cell> + 'a {
-    cells.iter().filter(move |c| before.get(c) != after.get(c))
+    cells.iter().filter(move |c| match (before.get(c), after.get(c)) {
+        (Some(b), Some(a)) if settles_workstation && b.shift_id.is_some() && b.workstation_id.is_none() => b.shift_id != a.shift_id,
+        (b, a) => b != a,
+    })
 }
 
 /// Checks the write against the month statuses of `cells` without writing anything.
@@ -117,7 +126,7 @@ pub fn guarded<T>(
         let after = snapshot(conn, tenant_id, &tracked)?;
 
         let as_json = |e: Option<&RosterEntry>| e.and_then(|e| serde_json::to_value(e).ok());
-        let notices: Vec<models::NewRosterChangeNotice> = changed_cells(&tracked, &before, &after)
+        let notices: Vec<models::NewRosterChangeNotice> = changed_cells(&tracked, &before, &after, ctx.source == super::domain::ChangeSource::TakeAsPlan)
             .map(|cell| models::NewRosterChangeNotice {
                 tenant_id: tenant_id.to_string(),
                 employee_id: cell.0,

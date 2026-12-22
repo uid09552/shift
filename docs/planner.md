@@ -203,7 +203,13 @@ through `PUT /api/v1/planner-settings` or the UI's planner settings page.
 | `keep_fixed_assignments` | `true` | Keep `fixed_shifts` (rotations) ahead of every other goal; `false` ignores them |
 | `personal_limits_mode` | `hard` | Employees' `max_nights_per_month` / `max_weekends_per_month`: caps (`hard`) or exceeded only to fill a short slot (`soft`) |
 | `solver_time_limit_seconds` | `120.0` | Wall-clock budget |
-| `solver_num_workers` | `8` | Parallel search workers |
+| `solver_num_workers` | `0` | Parallel search workers, never more than there are CPUs; `0` = one per CPU |
+| `max_consecutive_nights` | `1` | Longest block of night shifts; the recovery days follow its last night |
+| `min_free_sundays_per_year` | `15` | Free Sundays a year under `arbzg_de` (`0` = not checked) |
+| `isolated_day_weight` | `0` | Cost of a single working day or a single day off |
+| `backward_rotation_weight` | `0` | Cost of starting earlier than the day before |
+| `split_weekend_weight` | `0` | Cost of working only one day of a weekend |
+| `proposals` | `1` | Plans to return (1–3): balanced, most wishes, fairest. Set per run, not stored |
 
 The weights are on wildly different scales on purpose — `equality_weight` at
 50000 against `fatigue_weight` at 100 encodes a lexicographic-ish priority

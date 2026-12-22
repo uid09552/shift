@@ -62,6 +62,21 @@ pub struct ConstraintTask {
     /// Weight of the long-term duty balance (`employees[].fairness_balance`); 0 = off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fairness_weight: Option<i32>,
+    /// Nights in a row before the recovery days (1–7).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_consecutive_nights: Option<i16>,
+    /// Sundays a year that stay free under a labor-law profile.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_free_sundays_per_year: Option<i16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub isolated_day_weight: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backward_rotation_weight: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub split_weekend_weight: Option<i32>,
+    /// How many proposals the run returns (1–3), each with other priorities.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proposals: Option<u8>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -82,8 +97,12 @@ pub struct TaskDTO {
     // morning, a streak of working days already running.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<HistoryShiftTask>,
-    // Public holidays (YYYY-MM-DD) from HISTORY_DAYS before the period to its
-    // end. A holiday runs on its shifts' Sunday times and counts as a weekend day.
+    // The confirmed roster after the period, to the end of its last month: with
+    // `history` it uses up the monthly personal limits.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub later_shifts: Vec<HistoryShiftTask>,
+    // Public holidays (YYYY-MM-DD) from the first day of `history` to the last
+    // of `later_shifts`' month. A holiday runs on its shifts' Sunday times and counts as a weekend day.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub holidays: Vec<String>,
     // The confirmed roster of the period's days that lie in published or
@@ -309,6 +328,14 @@ pub struct EmployeeTask {
     /// The long-term duty balance; None when fairness_horizon_months is 0.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fairness_balance: Option<FairnessBalanceTask>,
+    /// Whole days recorded as absent — not what a standing availability rule
+    /// takes out. Each Monday to Friday lowers the hours target by a fifth of a week.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub absence_days: Vec<String>,
+    /// Year → Sundays worked in the confirmed roster outside the period; sent
+    /// under a labor-law profile (ArbZG §11).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub sundays_worked: std::collections::BTreeMap<String, i32>,
 }
 
 /// One shift on one day an employee's recurring availability rules out.

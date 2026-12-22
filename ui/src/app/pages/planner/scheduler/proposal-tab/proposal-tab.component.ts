@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { CalendarNavComponent } from '../../../../shared/components/ui/calendar-nav/calendar-nav.component';
 import {
@@ -37,6 +38,7 @@ import {
   rebuildSchedule,
   shiftColor,
 } from '../proposal-grid';
+import { PlanConflict } from '../../../../shared/services/planner.service';
 import { isoDate } from '../plan-inputs';
 import { RosterCell } from '../plan-changes';
 import { SCHEDULER_UNDO_SCOPE, SchedulerStore } from '../scheduler.store';
@@ -74,7 +76,7 @@ function monday(d: Date): Date {
 @Component({
   selector: 'app-scheduler-proposal-tab',
   standalone: true,
-  imports: [FormsModule, CalendarNavComponent, CalendarTableComponent, ModalComponent, SkeletonComponent, EmptyStateComponent, TranslatePipe],
+  imports: [FormsModule, RouterLink, CalendarNavComponent, CalendarTableComponent, ModalComponent, SkeletonComponent, EmptyStateComponent, TranslatePipe],
   templateUrl: './proposal-tab.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
@@ -107,6 +109,21 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
   private gridsChangesVersion = -1;
   private gridsShowChanges = true;
   private gridsReport: unknown = null;
+
+  /** The page where a rule that made the period unplannable is changed. A lock is a decision of the run itself. */
+  conflictLink(conflict: PlanConflict): { path: string; label: string } | null {
+    switch (conflict.rule) {
+      case 'min_staffing':
+        return { path: '/planner-settings', label: 'scheduler.conflicts.settings' };
+      case 'demand':
+        return { path: conflict.workstation_id ? `/workstations/${conflict.workstation_id}/edit` : '/workstations', label: 'scheduler.conflicts.workstations' };
+      case 'skill_mix':
+      case 'pairing':
+        return { path: '/staffing-rules', label: 'scheduler.conflicts.staffingRules' };
+      default:
+        return null;
+    }
+  }
 
   ngOnInit(): void {
     this.computeDays();

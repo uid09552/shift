@@ -21,10 +21,32 @@ pub fn effective_weekly_hours(own: Option<f64>, default: f64) -> f64 {
     own.unwrap_or(default)
 }
 
-/// Weekly hours prorated to a period of `days` days (× days / 7), rounded to
-/// 0.1 h; `None` for an employee with no target (0 hours).
-pub fn period_target_hours(weekly: f64, days: i64) -> Option<f64> {
-    (weekly > 0.0).then(|| (weekly * days as f64 / 7.0 * 10.0).round() / 10.0)
+/// Weekly hours prorated to a period of `days` days (× days / 7), less the
+/// weeks absences account for (`absence_weeks`), rounded to 0.1 h; `None` for an employee with no target (0 hours).
+pub fn period_target_hours(weekly: f64, days: i64, absence_weeks: f64) -> Option<f64> {
+    (weekly > 0.0).then(|| (weekly * (days as f64 / 7.0 - absence_weeks) * 10.0).round() / 10.0)
+}
+
+/// Weeks of contract hours that whole-day absences between `from` and `to`
+/// stand for: a fifth of a week per absent Monday to Friday, at most the part of
+/// that week inside the period. The solver credits absences the same way
+/// (`credit_tenths` in planner/shift_planner/optimizer.py).
+pub fn absence_weeks(absent: &std::collections::HashSet<NaiveDate>, from: NaiveDate, to: NaiveDate) -> f64 {
+    use chrono::{Datelike, Duration};
+    let mut per_week: std::collections::BTreeMap<NaiveDate, i64> = Default::default();
+    for day in absent.iter().filter(|d| (from..=to).contains(d)) {
+        let weekday = i64::from(day.weekday().num_days_from_monday());
+        if weekday < 5 {
+            *per_week.entry(*day - Duration::days(weekday)).or_default() += 1;
+        }
+    }
+    per_week
+        .into_iter()
+        .map(|(monday, away)| {
+            let inside = (to.min(monday + Duration::days(6)) - from.max(monday)).num_days() + 1;
+            (away as f64 / 5.0).min(inside as f64 / 7.0)
+        })
+        .sum()
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -799,8 +821,13 @@ pub trait PlanningTaskRepository {
     /// whose it is.
     async fn find_planning_task(&self, id: Uuid) -> Result<Option<PlanningTaskDomain>, AppError>;
     async fn list_planning_tasks(&self, tenant_id: &str) -> Result<Vec<PlanningTaskDomain>, AppError>;
-    async fn update_planning_task_done(&self, tenant_id: &str, id: Uuid, result_id: Uuid) -> Result<(), AppError>;
-    async fn update_planning_task_error(&self, tenant_id: &str, id: Uuid, error_message: String) -> Result<(), AppError>;
+    /// Completes a task that is still open. `false`, changing nothing, when it is
+    /// already done or was cancelled: a redelivered job answers twice.
+    async fn update_planning_task_done(&self, tenant_id: &str, id: Uuid, result_id: Uuid) -> Result<bool, AppError>;
+    /// Fails a task, unless it is already done or was cancelled (`false`).
+    async fn update_planning_task_error(&self, tenant_id: &str, id: Uuid, error_message: String) -> Result<bool, AppError>;
+    /// Cancels a task that has not finished; `false` when it has.
+    async fn cancel_planning_task(&self, tenant_id: &str, id: Uuid) -> Result<bool, AppError>;
     async fn delete_planning_task(&self, tenant_id: &str, id: Uuid) -> Result<(), AppError>;
     /// Set result_id = NULL on any task that references the given result, so the task
     /// no longer points to a deleted result.
@@ -907,6 +934,15 @@ pub struct PlannerSettingsDomain {
     pub change_weight: i32,
     pub fairness_horizon_months: i16,
     pub fairness_weight: i32,
+    /// Nights in a row before the recovery days; 1 = recovery after every night.
+    pub max_consecutive_nights: i16,
+    /// Under a labor-law profile: Sundays a year that stay free (ArbZG §11 asks 15).
+    pub min_free_sundays_per_year: i16,
+    /// Soft pattern goals, 0 = off: single working or free days, a change to an
+    /// earlier shift, only one day of a weekend worked.
+    pub isolated_day_weight: i32,
+    pub backward_rotation_weight: i32,
+    pub split_weekend_weight: i32,
     /// `none` or `arbzg_de`: the legal rule set applied as hard rules.
     pub labor_law_profile: String,
     /// Reference period, in weeks, of the 48 h average.
@@ -1022,6 +1058,16 @@ pub struct UpdatePlannerSettings {
     pub fairness_horizon_months: i16,
     #[serde(default = "default_fairness_weight")]
     pub fairness_weight: i32,
+    #[serde(default = "default_max_consecutive_nights")]
+    pub max_consecutive_nights: i16,
+    #[serde(default = "default_min_free_sundays_per_year")]
+    pub min_free_sundays_per_year: i16,
+    #[serde(default = "default_isolated_day_weight")]
+    pub isolated_day_weight: i32,
+    #[serde(default = "default_backward_rotation_weight")]
+    pub backward_rotation_weight: i32,
+    #[serde(default = "default_split_weekend_weight")]
+    pub split_weekend_weight: i32,
     #[serde(default = "default_labor_law_profile")]
     pub labor_law_profile: String,
     #[serde(default = "default_labor_law_averaging_weeks")]
@@ -1038,6 +1084,11 @@ pub struct UpdatePlannerSettings {
     pub auto_plan_range_count: i16,
 }
 
+fn default_max_consecutive_nights() -> i16 { 1 }
+fn default_min_free_sundays_per_year() -> i16 { 15 }
+fn default_isolated_day_weight() -> i32 { 0 }
+fn default_backward_rotation_weight() -> i32 { 0 }
+fn default_split_weekend_weight() -> i32 { 0 }
 fn default_labor_law_profile() -> String { "none".to_string() }
 fn default_labor_law_averaging_weeks() -> i16 { 24 }
 

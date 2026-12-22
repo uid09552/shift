@@ -26,6 +26,11 @@ What is modelled is a subset of the law, and not legal advice:
              working time, but a collective agreement may extend the day to
              24 h for it — modelled as that extension. Protected groups keep
              their own day limit.
+- ArbZG §11  work on a Sunday or public holiday: at least
+             `min_free_sundays_per_year` (15) Sundays a year stay free, and a
+             replacement rest day (a free Monday–Saturday that is no holiday)
+             follows within two weeks of a worked Sunday, eight weeks of a
+             worked weekday holiday. A shift counts for the day it starts on.
 - ArbZG §2   on-call from home (Rufbereitschaft, duty type `on_call`) is rest
              time: only the time actually called in counts as work, and it
              neither needs nor breaks the rest between two shifts.
@@ -54,6 +59,13 @@ MUSCHG_HOURS = "MuSchG §4"
 MUSCHG_NIGHT = "MuSchG §5"
 MUSCHG_SUNDAY = "MuSchG §6"
 ARBZG_STANDBY = "ArbZG §7"
+ARBZG_SUNDAY = "ArbZG §11"
+
+MIN_FREE_SUNDAYS = 15
+# Days after the worked day within which its replacement rest day has to fall:
+# the two and eight weeks of ArbZG §11 (3) include the worked day itself.
+SUNDAY_REST_WITHIN = 13
+HOLIDAY_REST_WITHIN = 55
 
 # A shift's duty type (`shifts[].duty_type`): regular work, on-site standby
 # (Bereitschaftsdienst) or on-call from home (Rufbereitschaft).
@@ -248,3 +260,62 @@ def needs_rest(duty: str) -> bool:
     """Whether the rest before and after this duty is checked. On-call time is
     rest time itself, so it neither needs nor breaks rest."""
     return duty != "on_call"
+
+
+def sundays_in_year(year: int) -> int:
+    first = date(year, 1, 1)
+    first_sunday = first + timedelta(days=(6 - first.weekday()) % 7)
+    return (date(year, 12, 31) - first_sunday).days // 7 + 1
+
+
+def max_worked_sundays(year: int, min_free: int) -> int:
+    """How many Sundays of `year` may be worked so that `min_free` stay free."""
+    return max(0, sundays_in_year(year) - min_free)
+
+
+def rest_day_deadline(day: date, holidays=()) -> date | None:
+    """Last day for the replacement rest day owed for working `day`, or None
+    when none is owed."""
+    if day.weekday() == 6:
+        return day + timedelta(days=SUNDAY_REST_WITHIN)
+    if day in holidays:
+        return day + timedelta(days=HOLIDAY_REST_WITHIN)
+    return None
+
+
+def is_rest_day_candidate(day: date, holidays=()) -> bool:
+    """Whether a free `day` can be a replacement rest day: Monday to Saturday,
+    and not a public holiday (that is free anyway)."""
+    return day.weekday() != 6 and day not in holidays
+
+
+def missing_rest_days(worked, first_deadline: date, last_deadline: date, holidays=()) -> list[date]:
+    """The worked Sundays and holidays without a replacement rest day, of those
+    whose deadline lies in first_deadline … last_deadline. `worked` holds every
+    day known to be worked; each free day replaces one worked day, the one with
+    the earliest deadline first."""
+    worked = set(worked)
+    owed = sorted(
+        (day, deadline) for day in worked
+        if (deadline := rest_day_deadline(day, holidays)) is not None and deadline <= last_deadline
+    )
+    missing = []
+    waiting: list[tuple[date, date]] = []  # (deadline, worked day) still without a rest day
+    today = owed[0][0] if owed else last_deadline
+    while today <= last_deadline and (owed or waiting):
+        for deadline, day in sorted(waiting):
+            if deadline < today:
+                waiting.remove((deadline, day))
+                if deadline >= first_deadline:
+                    missing.append(day)
+        if waiting and today not in worked and is_rest_day_candidate(today, holidays):
+            waiting.remove(min(waiting))
+        while owed and owed[0][0] == today:
+            day, deadline = owed.pop(0)
+            waiting.append((deadline, day))
+        if not waiting and owed:
+            today = owed[0][0]
+        else:
+            today += timedelta(days=1)
+    missing += [day for deadline, day in waiting if first_deadline <= deadline <= last_deadline]
+    return sorted(missing)

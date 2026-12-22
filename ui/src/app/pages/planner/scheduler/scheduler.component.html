@@ -36,6 +36,10 @@
     />
   </div>
 
+  @if (store.isPlanning) {
+    <app-scheduler-run-progress />
+  }
+
   <!-- Error / take-plan feedback -->
   @if (store.error || store.takePlanError) {
     <div class="flex items-center justify-center border-b border-gray-100 px-5 py-4 dark:border-white/[0.05] sm:px-6">

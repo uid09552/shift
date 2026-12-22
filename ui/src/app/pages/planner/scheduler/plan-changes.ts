@@ -32,10 +32,15 @@ export interface PlanChangeSummary {
 /** `YYYY-MM-DD` → its month `YYYY-MM`. */
 const monthOf = (date: string): string => date.slice(0, 7);
 
+/**
+ * A published shift without a workstation that keeps its shift and gets one is
+ * no change — the solver and the backend's dry run count the same way.
+ */
 const sameCell = (a: RosterCell | null, b: RosterCell | null): boolean =>
-  (a?.shiftId ?? null) === (b?.shiftId ?? null) &&
-  (a?.workstationId ?? null) === (b?.workstationId ?? null) &&
-  (a?.absence ?? null) === (b?.absence ?? null);
+  (!!a?.shiftId && !a.workstationId && a.shiftId === b?.shiftId) ||
+  ((a?.shiftId ?? null) === (b?.shiftId ?? null) &&
+    (a?.workstationId ?? null) === (b?.workstationId ?? null) &&
+    (a?.absence ?? null) === (b?.absence ?? null));
 
 function cellOfPlan(plan: ConfirmedShiftPlan): RosterCell {
   return {

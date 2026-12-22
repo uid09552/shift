@@ -3533,6 +3533,53 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /planner/plan/{task_id}/stop:
+    post:
+      tags:
+        - Planner
+      summary: Stop a running calculation and keep its best plan
+      description: >
+        Planners and admins. Ends the search of a running task; the best plan so far
+        is then stored like any finished run (keep polling the status). Refused with
+        409 while there is no plan yet, and once the task has ended.
+      operationId: stopPlan
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '202':
+          description: The planner was told to stop
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Task not found
+        '409':
+          description: No plan yet, or the task has ended
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /planner/plan/{task_id}/cancel:
+    post:
+      tags:
+        - Planner
+      summary: Cancel a waiting or running calculation
+      description: >
+        Planners and admins. Discards the run: no result is stored, and one that
+        arrives late is ignored. 409 once the task has ended.
+      operationId: cancelPlan
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204':
+          description: Cancelled
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Task not found
+        '409':
+          description: The task has ended
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /planner/prepare:
     post:
       tags:
@@ -5594,6 +5641,16 @@ components:
             Optional list of employee IDs to include in planning.
             If not provided or empty, all employees will be considered.
           example: ["550e8400-e29b-41d4-a716-446655440000", "660e8400-e29b-41d4-a716-446655440001"]
+        proposals:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 1
+          description: |
+            How many proposals the run returns: the balanced one (1), also one that
+            favours wishes (2), also the fairest (3). They fill the slots equally
+            well and share the time limit; each is stored as a result of its own,
+            linked by `proposal_group`.
 
     PlanResponse:
       type: object
@@ -5617,12 +5674,42 @@ components:
           format: uuid
         status:
           type: string
-          enum: [running, completed, failed]
+          enum: [running, completed, failed, cancelled]
           description: Current status of the optimization task
         result_id:
           type: string
           format: uuid
           description: ID of the stored OptimizedShiftResult (only present when status is "completed")
+        error_message:
+          type: string
+          description: Why the run failed (only present when status is "failed")
+        progress:
+          $ref: '#/components/schemas/PlanProgress'
+
+    PlanProgress:
+      type: object
+      description: >
+        How far a running calculation is, as the planner last reported. Absent while
+        the run waits in the queue, and after a backend restart until the next report.
+      required: [phase, has_plan, elapsed_seconds]
+      properties:
+        phase: { type: string, enum: [coverage, objective], description: Filling the slots, or improving a plan that fills them }
+        has_plan: { type: boolean, description: Stopping now would return a plan }
+        seats_short: { type: integer, nullable: true }
+        elapsed_seconds: { type: number }
+        seconds_since_improvement: { type: number, nullable: true }
+
+    PlanConflict:
+      type: object
+      description: One rule or decision that cannot hold together with the others.
+      required: [rule, text]
+      properties:
+        rule: { type: string, enum: [locked_assignment, min_staffing, demand, skill_mix, pairing] }
+        text: { type: string }
+        date: { type: string, format: date, nullable: true }
+        shift_id: { type: string, nullable: true }
+        workstation_id: { type: string, nullable: true }
+        employee_id: { type: string, nullable: true }
 
     PlanningTaskResponse:
       type: object
@@ -5639,7 +5726,7 @@ components:
         status:
           type: string
           description: Current status of the task
-          enum: [scheduled, done, error]
+          enum: [scheduled, done, error, cancelled]
           example: "scheduled"
         result_id:
           type: string
@@ -5749,9 +5836,9 @@ components:
           example: 120.0
         solver_num_workers:
           type: integer
-          minimum: 1
+          minimum: 0
           maximum: 64
-          description: Number of parallel solver worker threads
+          description: Parallel solver threads, never more than the solver host has CPUs; 0 = one per CPU
           example: 8
         updated_at:
           type: string
@@ -5869,6 +5956,33 @@ components:
             settings above; arbzg_de adds ArbZG (10 h/day, 48 h/week average, 11 h rest,
             breaks), JArbSchG for minors and MuSchG for maternity protection.
           example: none
+        max_consecutive_nights:
+          type: integer
+          minimum: 1
+          maximum: 7
+          default: 1
+          description: Longest block of night shifts in a row; the recovery days follow its last night. 1 = recovery after every night
+        min_free_sundays_per_year:
+          type: integer
+          minimum: 0
+          maximum: 52
+          default: 15
+          description: Under a labor-law profile, Sundays a calendar year that stay free (ArbZG §11); 0 = not checked
+        isolated_day_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of a single working day between days off, or a single day off between working days; 0 = off
+        backward_rotation_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of starting earlier than on the day before (late to early); 0 = off
+        split_weekend_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of working only one day of a weekend; 0 = off
         labor_law_averaging_weeks:
           type: integer
           minimum: 1
@@ -6022,8 +6136,9 @@ components:
           minimum: 0
         solver_num_workers:
           type: integer
-          minimum: 1
+          minimum: 0
           maximum: 64
+          description: Parallel solver threads, never more than the solver host has CPUs; 0 = one per CPU
         weekly_min_hours:
           type: number
           format: double
@@ -6099,6 +6214,33 @@ components:
           type: string
           enum: [none, arbzg_de]
           default: none
+        max_consecutive_nights:
+          type: integer
+          minimum: 1
+          maximum: 7
+          default: 1
+          description: Longest block of night shifts in a row; the recovery days follow its last night. 1 = recovery after every night
+        min_free_sundays_per_year:
+          type: integer
+          minimum: 0
+          maximum: 52
+          default: 15
+          description: Under a labor-law profile, Sundays a calendar year that stay free (ArbZG §11); 0 = not checked
+        isolated_day_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of a single working day between days off, or a single day off between working days; 0 = off
+        backward_rotation_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of starting earlier than on the day before (late to early); 0 = off
+        split_weekend_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of working only one day of a weekend; 0 = off
         labor_law_averaging_weeks:
           type: integer
           minimum: 1
@@ -6907,11 +7049,20 @@ components:
           items:
             $ref: '#/components/schemas/HistoryShiftTask'
           description: >
-            The confirmed roster (shifts worked) in the 14 days before the period.
+            The confirmed roster (shifts worked) before the period: 14 days, back to
+            the first of the period's first month, or the labor-law averaging
+            window, whichever is longest.
             Read-only for the optimizer: it carries rest rules across the period
             start — recovery days after a night on the last day, minimum rest
             before the first shift, and a streak of working days already running.
             Omitted when there is none.
+        later_shifts:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryShiftTask'
+          description: >
+            The confirmed roster after the period, to the end of its last month.
+            Read-only; counted by the personal limits per calendar month.
         holidays:
           type: array
           items:
@@ -7545,6 +7696,14 @@ components:
         id:
           type: string
           description: Employee identifier
+        absence_days:
+          type: array
+          items: { type: string, format: date }
+          description: Days among `unavailability` that are recorded absences or approved leave; each Monday to Friday lowers the hours target by a fifth of the week
+        sundays_worked:
+          type: object
+          additionalProperties: { type: integer }
+          description: Calendar year to Sundays worked in it outside the period (free Sundays under a labor-law profile)
         name:
           type: string
           description: Employee full name
@@ -7838,7 +7997,9 @@ components:
           format: double
         solver_num_workers:
           type: integer
-          minimum: 1
+          minimum: 0
+          maximum: 64
+          description: Parallel solver threads, never more than the solver host has CPUs; 0 = one per CPU
         weekly_min_hours:
           type: number
           format: double
@@ -7892,11 +8053,44 @@ components:
           type: string
           enum: [none, arbzg_de]
           description: Legal rule set the solver holds as hard rules (see planner/shift_planner/legal.py)
+        max_consecutive_nights:
+          type: integer
+          minimum: 1
+          maximum: 7
+          default: 1
+          description: Longest block of night shifts in a row; the recovery days follow its last night. 1 = recovery after every night
+        min_free_sundays_per_year:
+          type: integer
+          minimum: 0
+          maximum: 52
+          default: 15
+          description: Under a labor-law profile, Sundays a calendar year that stay free (ArbZG §11); 0 = not checked
+        isolated_day_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of a single working day between days off, or a single day off between working days; 0 = off
+        backward_rotation_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of starting earlier than on the day before (late to early); 0 = off
+        split_weekend_weight:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Cost of working only one day of a weekend; 0 = off
         labor_law_averaging_weeks:
           type: integer
           minimum: 1
           maximum: 52
           description: Reference period of the 48 h weekly average; history reaches back this far
+        proposals:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 1
+          description: Plans to return (`PlanRequest.proposals`)
 
     ShiftSwapStatus:
       type: string
@@ -8680,6 +8874,19 @@ components:
           nullable: true
           additionalProperties: true
           description: A what-if scenario's `name` and `overrides`. Such a result is never the latest proposal and never taken as the roster.
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanConflict'
+          description: Infeasible results only; the locks, hard minimums and hard ward rules that cannot all hold
+        proposal:
+          type: string
+          enum: [balanced, wishes, fairest]
+          description: The priorities this plan follows, when its run returned several
+        proposal_group:
+          type: string
+          format: uuid
+          description: The run (task id) whose proposals belong together
 
     EmployeeDailyPlan:
       type: object
@@ -9128,7 +9335,7 @@ components:
           enum: [manual, auto]
         status:
           type: string
-          enum: [scheduled, done, error]
+          enum: [scheduled, done, error, cancelled]
         error_message: { type: string, nullable: true }
         result_id: { type: string, format: uuid, nullable: true }
         period_start: { type: string, format: date, nullable: true }
@@ -9170,6 +9377,10 @@ components:
             weekend_days: { type: integer }
             shifts: { type: integer }
         solver_seconds: { type: number }
+        demand_coverage_pct: { type: number, nullable: true, description: Share of the demand curves' person-hours covered; null without a curve }
+        isolated_days: { type: integer }
+        backward_changes: { type: integer }
+        split_weekends: { type: integer }
 
     EmployeeFairness:
       type: object

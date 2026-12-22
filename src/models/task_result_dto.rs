@@ -29,6 +29,17 @@ pub struct TaskResultDto {
     /// real proposals. Never taken as the roster.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scenario: Option<serde_json::Value>,
+    /// Why there is no plan: the rules and locks that cannot all hold — rule,
+    /// message and, where they apply, date, shift, workstation and employee.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<serde_json::Value>,
+    /// Which priorities this proposal follows when a run returns several:
+    /// `balanced`, `wishes` or `fairest`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<String>,
+    /// The run (task id) whose proposals belong together; set by the backend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal_group: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
