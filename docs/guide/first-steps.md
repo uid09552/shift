@@ -62,7 +62,7 @@ and on every page, and it does not affect your colleagues or anything stored in
 the system. Names you typed in yourself, such as a shift called *Frühdienst*,
 stay exactly as you typed them.
 
-**Bottom right — the assistant.** The round speech-bubble button opens a chat
+**Top bar — the assistant.** The speech-bubble button opens a chat
 window where you can ask for things in ordinary sentences. See
 [The built-in assistant](assistant.md).
 

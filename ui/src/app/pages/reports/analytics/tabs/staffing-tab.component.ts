@@ -157,6 +157,8 @@ export class StaffingTabComponent extends TabBase {
       xAxis: { type: 'category', data: labels },
       yAxis: { type: 'value', minInterval: 1 },
       dataZoom: days.length > 62 ? [{ type: 'inside' }, { type: 'slider', height: 16, bottom: 0 }] : undefined,
+      // Room for the zoom slider below the dates, not under them.
+      ...(days.length > 62 ? { grid: { left: 8, right: 16, top: 32, bottom: 32, containLabel: true } } : {}),
       series: [
         {
           type: 'bar',

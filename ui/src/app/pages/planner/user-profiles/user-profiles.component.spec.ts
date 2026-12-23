@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { GlobalSearchService } from '../../../shared/services/global-search.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -41,6 +42,23 @@ describe('UserProfilesComponent', () => {
     create();
     expect(query('[data-testid="load-error"]')).not.toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Showing');
+  });
+
+  it('says the search matched nobody, not that there are no employees, and clears it', () => {
+    service.getEmployeeProfiles.and.returnValue(of({
+      data: [{ id: anna.id, name: anna.name, email: anna.email, weekly_working_hours: null, effective_weekly_working_hours: 40, available_shifts: [], capabilities: [] }],
+      total: 1,
+    } as unknown as PaginatedEmployeeResponse));
+    create();
+    TestBed.inject(GlobalSearchService).setSearchTerm('zzz');
+    fixture.detectChanges();
+    expect(query('[data-testid="no-results"]')?.textContent).toContain('No results for “zzz”');
+    expect(fixture.nativeElement.textContent).not.toContain('No employees yet');
+
+    (query('[data-testid="empty-state-action"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(query('[data-testid="no-results"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain(anna.name);
   });
 
   it("keeps the employee and shows the server's reason when a delete is refused", async () => {

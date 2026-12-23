@@ -18,8 +18,12 @@ describe('DemandEditorComponent', () => {
     expect(cell.getAttribute('aria-label')).toContain('08:00–09:00');
 
     const editor = fixture.componentInstance;
-    editor.set(0, 8, '150');
-    expect(editor.rows[0].hours[8]).toBe(99, 'bounded');
+    editor.set(0, 8, '-2');
+    fixture.detectChanges();
+    expect(editor.rows[0].hours[8]).toBe(-2, 'kept as typed');
+    expect(fixture.nativeElement.querySelector('[data-testid="number-error"]')).not.toBeNull();
+    editor.save();
+    http.expectNone((r) => r.method === 'PUT');
     editor.set(0, 8, '3');
     editor.copyMonday();
     expect(editor.rows[4].hours[8]).toBe(3);

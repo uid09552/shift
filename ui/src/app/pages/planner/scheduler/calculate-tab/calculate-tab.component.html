@@ -103,7 +103,9 @@
       </svg>
     </button>
     @if (showEmployeeDropdown) {
-      <div class="absolute right-0 z-10 mt-2 w-64 rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      <!-- Transparent backdrop: a click anywhere else closes the list. -->
+      <div class="fixed inset-0 z-30" (click)="showEmployeeDropdown = false" aria-hidden="true"></div>
+      <div appFitViewport class="absolute left-0 z-40 mt-2 w-64 rounded-lg border border-gray-200 bg-white shadow-overlay dark:border-gray-700 dark:bg-gray-800" data-testid="scheduler-employee-list">
         <div class="border-b border-gray-100 p-2 dark:border-gray-700">
           <div class="flex gap-2">
             <button (click)="selectAllEmployees()" class="flex-1 rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700">{{ 'scheduler.selectAll' | t }}</button>

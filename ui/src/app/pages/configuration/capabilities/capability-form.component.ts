@@ -10,6 +10,8 @@ import { LabelComponent } from '../../../shared/components/form/label/label.comp
 import { DirtyAware } from '../../../shared/guards/form.guards';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
+import { NumberErrorComponent } from '../../../shared/components/form/number/number-error.component';
+import { numberError, typedNumber } from '../../../shared/components/form/number/number-rules';
 
 interface CapabilityForm {
   name: string;
@@ -20,7 +22,7 @@ interface CapabilityForm {
 /** `/capabilities/new` and `/capabilities/:id/edit`. */
 @Component({
   selector: 'app-capability-form',
-  imports: [FormPageComponent, InputFieldComponent, LabelComponent, TranslatePipe],
+  imports: [NumberErrorComponent, FormPageComponent, InputFieldComponent, LabelComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-form-page
@@ -73,8 +75,10 @@ interface CapabilityForm {
             type="number"
             min="1"
             [value]="form.level"
+            [error]="!!levelError"
             (valueChange)="form.level = toLevel($event)"
           />
+          <app-number-error [error]="levelError" />
           <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ 'capabilities.levelHint' | t }}</p>
         </div>
       </div>
@@ -124,7 +128,11 @@ export class CapabilityFormComponent implements OnInit, DirtyAware {
   }
 
   toLevel(value: string | number): number {
-    return Math.max(1, Number(value) || 1);
+    return typedNumber(value, 1);
+  }
+
+  get levelError() {
+    return numberError(this.form.level, { min: 1 });
   }
 
   back(): void {

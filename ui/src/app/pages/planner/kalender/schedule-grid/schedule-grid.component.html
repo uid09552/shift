@@ -14,6 +14,15 @@
     [message]="(store.wishesOnly ? 'schedule.wishesLoadFailed' : 'schedule.plansLoadFailed') | t"
     (retry)="store.loadPeriod()"
   />
+} @else if (store.employees.length === 0 && store.allEmployees.length > 0 && store.searchTerm.trim()) {
+  <app-no-results [term]="store.searchTerm" />
+} @else if (store.employees.length === 0 && store.allEmployees.length > 0) {
+  <app-empty-state
+    icon="search"
+    [title]="'rosterTree.noMatch.title' | t"
+    [actionLabel]="'rosterTree.filter.clear' | t"
+    (action)="clearFilters()"
+  />
 } @else if (store.employees.length === 0) {
   <app-empty-state
     icon="people"
@@ -55,7 +64,7 @@
               scope="col"
               class="day-col sticky top-0 z-10 border-r border-gray-100 text-center text-xs font-semibold uppercase last:border-r-0 dark:border-white/[0.06]"
               [class.day-col-compact]="store.viewMode === 'month'"
-              [class.px-2]="store.viewMode === 'week'"
+              [class.px-1]="store.viewMode === 'week'"
               [class.py-4]="store.viewMode === 'week'"
               [class.py-3]="store.viewMode === 'month'"
               [class.px-0.5]="store.viewMode === 'month'"
@@ -168,7 +177,7 @@
               <td
                 class="day-col cell-container relative border-r border-gray-100 last:border-r-0 dark:border-white/[0.06]"
                 [class.day-col-compact]="store.viewMode === 'month'"
-                [class.px-2]="store.viewMode === 'week'"
+                [class.px-1]="store.viewMode === 'week'"
                 [class.py-2]="store.viewMode === 'week'"
                 [class.py-1.5]="store.viewMode === 'month'"
                 [class.px-0.5]="store.viewMode === 'month'"

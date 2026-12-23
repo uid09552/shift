@@ -28,6 +28,8 @@ export interface ContextMenuItem {
   separator?: boolean;
   /** `data-testid` of the item, for the e2e tests. */
   testId?: string;
+  /** Opens these as a sub menu in place of running an action. */
+  children?: ContextMenuItem[];
 }
 
 export interface ContextMenuState {

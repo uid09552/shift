@@ -38,6 +38,7 @@ import { ContextMenuService } from '../../../shared/components/ui/context-menu/c
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { datesBetween, formatDay, formatRange, isoDate } from './closure-dates';
+import { NoResultsComponent } from '../../../shared/components/ui/no-results/no-results.component';
 
 /**
  * Where a workstation stands today: planned as usual, inside a closure period,
@@ -55,7 +56,7 @@ type DeactivateMode = 'complete' | 'period';
 @Component({
   selector: 'app-workstations',
   standalone: true,
-  imports: [
+  imports: [NoResultsComponent, 
     SkeletonComponent,
     EmptyStateComponent,
     CommonModule,
@@ -162,6 +163,10 @@ type DeactivateMode = 'complete' | 'period';
                 <td colspan="7" class="p-0">
                   <app-load-error [message]="'workstations.loadFailed' | t" (retry)="loadData()" />
                 </td>
+              </tr>
+            } @else if (workstations.length === 0 && searchQuery.trim() && allWorkstations.length > 0) {
+              <tr>
+                <td colspan="7" class="p-0"><app-no-results [term]="searchQuery" /></td>
               </tr>
             } @else if (workstations.length === 0) {
               <tr>
@@ -387,7 +392,7 @@ export class WorkstationsComponent implements OnInit, OnDestroy {
   actionError: string | null = null;
 
   // Search
-  private searchQuery = '';
+  searchQuery = '';
   private searchSub!: Subscription;
 
   togglingId: string | null = null;

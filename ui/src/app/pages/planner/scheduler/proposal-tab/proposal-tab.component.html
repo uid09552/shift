@@ -172,6 +172,8 @@
       [actionLabel]="'scheduler.calculateNewPlan' | t"
       (action)="store.setTab('calculate')"
     />
+  } @else if (noSearchMatch) {
+    <app-no-results [term]="searchTerm" />
   } @else {
     <app-calendar-table
       [rows]="currentRows"

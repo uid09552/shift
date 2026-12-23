@@ -16,6 +16,7 @@ import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
 import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
+import { NoResultsComponent } from '../../../shared/components/ui/no-results/no-results.component';
 
 /**
  * One coloured bar on an employee's 24-hour track.
@@ -120,7 +121,7 @@ const LABEL_WIDTH = 220;
 @Component({
   selector: 'app-day-view',
   standalone: true,
-  imports: [EmptyStateComponent, SkeletonComponent, CommonModule, FormsModule, TranslatePipe],
+  imports: [NoResultsComponent, EmptyStateComponent, SkeletonComponent, CommonModule, FormsModule, TranslatePipe],
   templateUrl: './day-view.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './day-view.component.css',
@@ -150,7 +151,7 @@ export class DayViewComponent implements OnInit, OnDestroy {
   private baseLoaded = false;
 
   /** Every employee's row, before the search/only-scheduled filters. */
-  private allRows: GanttRow[] = [];
+  allRows: GanttRow[] = [];
   rows: GanttRow[] = [];
 
   readonly hours = Array.from({ length: 24 }, (_, i) => i);
@@ -168,7 +169,7 @@ export class DayViewComponent implements OnInit, OnDestroy {
   /** Position of the "now" marker in hours, or null when not viewing today. */
   nowHour: number | null = null;
 
-  private searchTerm = '';
+  searchTerm = '';
   private searchSub?: Subscription;
   private clockSub?: Subscription;
 

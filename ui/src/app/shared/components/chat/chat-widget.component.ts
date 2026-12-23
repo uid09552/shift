@@ -9,6 +9,7 @@ import {
   ChatService,
   MAX_UPLOAD_BYTES,
 } from '../../services/chat.service';
+import { TranslatePipe } from '../../i18n/translate.pipe';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -40,7 +41,7 @@ const markdown = new Marked({ gfm: true, breaks: true, renderer });
 @Component({
   selector: 'app-chat-widget',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './chat-widget.component.html',
 })

@@ -11,10 +11,11 @@ import { UserDropdownComponent } from '../../components/header/user-dropdown/use
 import { LanguageSwitcherComponent } from '../../components/common/language-switcher/language-switcher.component';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { CommandPaletteService, paletteShortcut } from '../../components/command-palette/command-palette.service';
+import { ChatWidgetComponent } from '../../components/chat/chat-widget.component';
 
 @Component({
   selector: 'app-header',
-  imports: [
+  imports: [ChatWidgetComponent, 
     CommonModule,
     FormsModule,
     RouterModule,

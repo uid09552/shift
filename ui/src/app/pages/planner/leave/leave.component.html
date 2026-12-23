@@ -275,7 +275,7 @@
               <label [for]="'limit-' + c.id" class="text-sm text-gray-800 dark:text-white/90">{{ c.name }}</label>
               <input [id]="'limit-' + c.id" type="number" min="0" step="1" [ngModel]="limitInputs[c.id] ?? ''" (ngModelChange)="limitInputs[c.id] = $event" [name]="'limit-' + c.id"
                 [placeholder]="'leave.limits.none' | t" [attr.data-testid]="'leave-limit-' + c.id"
-                class="h-9 w-28 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90 dark:placeholder:text-white/30" />
+                class="h-9 w-40 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90 dark:placeholder:text-white/30" />
             </li>
           }
         </ul>

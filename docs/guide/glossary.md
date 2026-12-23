@@ -11,7 +11,7 @@ Every term this application uses, in plain language. Sorted alphabetically.
   no night service has the night shift unticked.
 
 **Assistant**
-: The chat window in the bottom-right corner. Ask it for things in ordinary
+: The chat window behind the speech-bubble button in the top bar. Ask it for things in ordinary
   sentences. See [The built-in assistant](assistant.md).
 
 **Audit log**

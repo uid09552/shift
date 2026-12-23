@@ -22,6 +22,8 @@ import { LabelComponent } from '../../../shared/components/form/label/label.comp
 import { DirtyAware } from '../../../shared/guards/form.guards';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
+import { NumberErrorComponent } from '../../../shared/components/form/number/number-error.component';
+import { numberError, typedNumber } from '../../../shared/components/form/number/number-rules';
 
 interface LeaveEntry {
   id: string;
@@ -64,7 +66,7 @@ function noLimits(): PersonalLimits {
  */
 @Component({
   selector: 'app-employee-form',
-  imports: [
+  imports: [NumberErrorComponent, 
     CommonModule,
     FormsModule,
     RouterLink,
@@ -141,8 +143,10 @@ function noLimits(): PersonalLimits {
         [step]="0.5"
         [placeholder]="'userProfiles.weeklyHoursPlaceholder' | t: { hours: defaultWeeklyHours }"
         [value]="form.weeklyWorkingHours ?? ''"
+        [error]="!!weeklyHoursError"
         (valueChange)="onWeeklyWorkingHoursChange($event)"
       />
+      <app-number-error [error]="weeklyHoursError" />
       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ 'userProfiles.weeklyHoursHint' | t: { hours: defaultWeeklyHours } }}</p>
     </div>
 
@@ -212,10 +216,13 @@ function noLimits(): PersonalLimits {
               [placeholder]="'userProfiles.limits.noLimit' | t"
               [disabled]="form.limits.no_night_shifts"
               [ngModel]="form.limits.max_nights_per_month"
-              (ngModelChange)="form.limits.max_nights_per_month = limitValue($event, 31)"
+              (ngModelChange)="form.limits.max_nights_per_month = limitValue($event)"
+              [attr.aria-invalid]="!!limitError('max_nights_per_month')"
+              [class.!border-error-600]="limitError('max_nights_per_month')"
               [ngModelOptions]="{ standalone: true }"
               class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-1 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
             />
+            <app-number-error [error]="limitError('max_nights_per_month')" />
           </div>
           <div>
             <app-label for="limitMaxWeekends" className="mb-1.5">{{ 'userProfiles.limits.maxWeekends' | t }}</app-label>
@@ -227,10 +234,13 @@ function noLimits(): PersonalLimits {
               data-testid="personal-limits-max-weekends"
               [placeholder]="'userProfiles.limits.noLimit' | t"
               [ngModel]="form.limits.max_weekends_per_month"
-              (ngModelChange)="form.limits.max_weekends_per_month = limitValue($event, 5)"
+              (ngModelChange)="form.limits.max_weekends_per_month = limitValue($event)"
+              [attr.aria-invalid]="!!limitError('max_weekends_per_month')"
+              [class.!border-error-600]="limitError('max_weekends_per_month')"
               [ngModelOptions]="{ standalone: true }"
               class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-1 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
             />
+            <app-number-error [error]="limitError('max_weekends_per_month')" />
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ 'userProfiles.limits.weekendsHint' | t }}</p>
           </div>
           <div>
@@ -243,10 +253,13 @@ function noLimits(): PersonalLimits {
               data-testid="personal-limits-max-on-call"
               [placeholder]="'userProfiles.limits.noLimit' | t"
               [ngModel]="form.limits.max_on_call_per_month"
-              (ngModelChange)="form.limits.max_on_call_per_month = limitValue($event, 31)"
+              (ngModelChange)="form.limits.max_on_call_per_month = limitValue($event)"
+              [attr.aria-invalid]="!!limitError('max_on_call_per_month')"
+              [class.!border-error-600]="limitError('max_on_call_per_month')"
               [ngModelOptions]="{ standalone: true }"
               class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-1 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
             />
+            <app-number-error [error]="limitError('max_on_call_per_month')" />
           </div>
         </div>
 
@@ -280,10 +293,13 @@ function noLimits(): PersonalLimits {
               [disabled]="!!form.limits.is_pool || !form.limits.home_workstation_id"
               [placeholder]="'userProfiles.limits.noLimit' | t"
               [ngModel]="form.limits.max_lent_per_month"
-              (ngModelChange)="form.limits.max_lent_per_month = limitValue($event, 31)"
+              (ngModelChange)="form.limits.max_lent_per_month = limitValue($event)"
+              [attr.aria-invalid]="!!limitError('max_lent_per_month')"
+              [class.!border-error-600]="limitError('max_lent_per_month')"
               [ngModelOptions]="{ standalone: true }"
               class="h-8 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-1 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
             />
+            <app-number-error [error]="limitError('max_lent_per_month')" />
           </div>
           <label class="flex cursor-pointer items-start gap-2 pt-7 text-sm text-gray-700 dark:text-gray-300">
             <input
@@ -651,10 +667,28 @@ export class EmployeeFormComponent implements OnInit, DirtyAware {
   }
 
   /** An empty field is "no limit"; anything else is clamped to 0…max. */
-  limitValue(value: string | number | null, max: number): number | null {
-    if (value === null || value === '') return null;
-    const n = Math.round(Number(value));
-    return Number.isFinite(n) ? Math.min(Math.max(n, 0), max) : null;
+  limitValue(value: string | number | null): number | null {
+    return typedNumber(value, null);
+  }
+
+  /** What is wrong with a monthly limit; a limit that does not apply is never wrong. */
+  limitError(field: 'max_nights_per_month' | 'max_weekends_per_month' | 'max_on_call_per_month' | 'max_lent_per_month') {
+    const limits = this.form.limits;
+    if (field === 'max_nights_per_month' && limits.no_night_shifts) return null;
+    if (field === 'max_lent_per_month' && (limits.is_pool || !limits.home_workstation_id)) return null;
+    return numberError(limits[field], { min: 0, max: field === 'max_weekends_per_month' ? 5 : 31 });
+  }
+
+  get weeklyHoursError() {
+    return numberError(this.form.weeklyWorkingHours, { min: 0, max: 168, decimal: true });
+  }
+
+  private hasNumberError(): boolean {
+    if (this.weeklyHoursError) return true;
+    // The limits are only on the form, and only saved, for an existing employee.
+    if (!this.editingId || !this.loaded) return false;
+    const fields = ['max_nights_per_month', 'max_weekends_per_month', 'max_on_call_per_month', 'max_lent_per_month'] as const;
+    return fields.some((field) => !!this.limitError(field));
   }
 
   togglePreferredDayOff(day: number): void {
@@ -674,12 +708,7 @@ export class EmployeeFormComponent implements OnInit, DirtyAware {
 
   /** A cleared field means "follow the default"; 0 is kept as "no target". */
   onWeeklyWorkingHoursChange(value: string | number): void {
-    if (value === '' || value === null) {
-      this.form.weeklyWorkingHours = null;
-      return;
-    }
-    const hours = typeof value === 'string' ? parseFloat(value) : value;
-    this.form.weeklyWorkingHours = Number.isFinite(hours) ? Math.min(Math.max(hours, 0), 168) : null;
+    this.form.weeklyWorkingHours = typedNumber(value, null);
   }
 
   toggleCapability(capId: string, event: Event): void {
@@ -695,6 +724,10 @@ export class EmployeeFormComponent implements OnInit, DirtyAware {
     const email = this.form.email.trim();
     if (!name || !email) {
       this.error = this.translations.t(!name ? 'form.nameRequired' : 'form.emailRequired');
+      return;
+    }
+    if (this.hasNumberError()) {
+      this.error = this.translations.t('form.fixFields');
       return;
     }
     const basics = { name, email, weekly_working_hours: this.form.weeklyWorkingHours };
