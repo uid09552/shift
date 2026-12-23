@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DoCheck, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -25,6 +25,8 @@ import { UndoService } from '../../../../shared/services/undo.service';
 import { CellFix, PlanValidationService, ValidationFinding } from '../../../../shared/services/plan-validation.service';
 import { TranslatePipe } from '../../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../../shared/i18n/translation.service';
+import { ButtonComponent } from '../../../../shared/components/ui/button/button.component';
+import { Shift } from '../../../../shared/services/shift.service';
 import {
   AssignmentChange,
   AssignmentStatus,
@@ -36,7 +38,6 @@ import {
   filterGrid,
   findDailyPlanEntry,
   rebuildSchedule,
-  shiftColor,
 } from '../proposal-grid';
 import { PlanConflict } from '../../../../shared/services/planner.service';
 import { isoDate } from '../plan-inputs';
@@ -76,11 +77,11 @@ function monday(d: Date): Date {
 @Component({
   selector: 'app-scheduler-proposal-tab',
   standalone: true,
-  imports: [FormsModule, RouterLink, CalendarNavComponent, CalendarTableComponent, ModalComponent, SkeletonComponent, EmptyStateComponent, TranslatePipe],
+  imports: [FormsModule, RouterLink, CalendarNavComponent, CalendarTableComponent, ModalComponent, SkeletonComponent, EmptyStateComponent, ButtonComponent, TranslatePipe],
   templateUrl: './proposal-tab.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class ProposalTabComponent implements OnInit, OnDestroy {
+export class ProposalTabComponent implements OnInit, DoCheck, OnDestroy {
   readonly store = inject(SchedulerStore);
   private readonly search = inject(GlobalSearchService);
   private readonly contextMenu = inject(ContextMenuService);
@@ -109,6 +110,9 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
   private gridsChangesVersion = -1;
   private gridsShowChanges = true;
   private gridsReport: unknown = null;
+  private gridsShifts: Shift[] | null = null;
+  /** The plan the week on screen was chosen for. */
+  private shownResultId: string | null = null;
 
   /** The page where a rule that made the period unplannable is changed. A lock is a decision of the run itself. */
   conflictLink(conflict: PlanConflict): { path: string; label: string } | null {
@@ -130,6 +134,18 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
     this.searchSub = this.search.searchTerm.subscribe((term) => (this.searchTerm = term));
   }
 
+  /** A plan opens on the first week of its period, or on today's week while
+   * today lies inside it. Before the template reads the week. */
+  ngDoCheck(): void {
+    const result = this.store.selectedResult;
+    if (!result || result.id === this.shownResultId) return;
+    this.shownResultId = result.id;
+    const { start_date, end_date } = result.result.planning_period;
+    const today = isoDate(new Date());
+    this.weekStart = monday(today >= start_date && today <= end_date ? new Date() : new Date(`${start_date}T00:00:00`));
+    this.computeDays();
+  }
+
   ngOnDestroy(): void {
     this.searchSub?.unsubscribe();
   }
@@ -146,9 +162,11 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
       this.gridsVersion !== this.store.resultVersion ||
       this.gridsChangesVersion !== this.changes.version ||
       this.gridsShowChanges !== this.changes.show ||
-      this.gridsReport !== this.currentReport()
+      this.gridsReport !== this.currentReport() ||
+      this.gridsShifts !== this.store.shifts
     ) {
-      this.grids = buildProposalGrids(this.store.selectedResult);
+      this.gridsShifts = this.store.shifts;
+      this.grids = buildProposalGrids(this.store.selectedResult, this.store.shifts);
       if (this.changes.show) this.markChanges(this.grids);
       this.markIssues(this.grids);
       this.gridsReport = this.currentReport();
@@ -321,15 +339,11 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
     this.viewMode = mode;
   }
 
-  getShiftColor(index: number): string {
-    return shiftColor(index);
-  }
-
-  get uniqueShifts(): { id: string; name: string; colorIndex: number }[] {
+  get uniqueShifts(): { id: string; name: string; color: string }[] {
     const schedule = this.store.selectedResult?.result.schedule ?? [];
-    return [...this.allGrids.shiftColors].map(([id, colorIndex]) => {
+    return [...this.allGrids.shiftColors].map(([id, color]) => {
       const shift = schedule.flatMap((d) => d.shifts).find((s) => s.shift_id === id);
-      return { id, name: shift?.shift_name ?? id, colorIndex };
+      return { id, name: shift?.shift_name ?? id, color };
     });
   }
 
@@ -338,7 +352,11 @@ export class ProposalTabComponent implements OnInit, OnDestroy {
   }
 
   get status(): string {
-    return this.store.selectedResult?.result.status ?? 'N/A';
+    const status = this.store.selectedResult?.result.status;
+    if (!status) return 'N/A';
+    const key = `analytics.outcome.${status}`;
+    const label = this.translations.t(key);
+    return label === key ? status : label;
   }
 
   /** Open Check & fix and run the check, unless a report for this result is already there. */

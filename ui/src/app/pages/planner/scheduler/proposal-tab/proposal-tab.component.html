@@ -54,12 +54,7 @@
         {{ 'scheduler.viewEmployees' | t }}
       </button>
     </div>
-    <button
-      (click)="store.takeAsPlan()"
-      [disabled]="store.takingAsPlan"
-      class="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20"
-      [title]="'scheduler.takeAsPlanTitle' | t"
-    >
+    <app-button (btnClick)="store.takeAsPlan()" [disabled]="store.takingAsPlan" [title]="'scheduler.takeAsPlanTitle' | t">
       @if (store.takingAsPlan) {
         <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
           <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
@@ -77,18 +72,13 @@
         </svg>
         <span>{{ 'scheduler.takeAsPlan' | t }}</span>
       }
-    </button>
-        <button
-          type="button"
-          (click)="openCheck()"
-          class="flex items-center gap-2 rounded-lg border border-violet-300 bg-violet-50 px-4 py-2 text-sm font-medium text-violet-700 transition hover:bg-violet-100 dark:border-violet-700 dark:bg-violet-500/10 dark:text-violet-400 dark:hover:bg-violet-500/20"
-          [title]="'scheduler.verifyPlanTitle' | t"
-        >
+    </app-button>
+        <app-button variant="outline" (btnClick)="openCheck()" [title]="'scheduler.verifyPlanTitle' | t">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline>
           </svg>
           <span>{{ 'scheduler.verifyPlan' | t }}</span>
-        </button>
+        </app-button>
       </div>
     </div>
   }
@@ -98,9 +88,9 @@
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-brand-100 bg-brand-50 px-5 py-2.5 dark:border-brand-900/40 dark:bg-brand-500/10 sm:px-6">
       <span class="text-xs font-medium text-brand-700 dark:text-brand-300">{{ 'scheduler.selectedCount' | t: { label: editSelectedLabel } }}</span>
       <div class="flex items-center gap-2">
-        <button (click)="store.takeAsPlan([...editSelectedIds])" class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20">
+        <app-button variant="outline" size="sm" (btnClick)="store.takeAsPlan([...editSelectedIds])">
           {{ 'scheduler.takeAsPlan' | t }}
-        </button>
+        </app-button>
         <button (click)="confirmClearEmployees([...editSelectedIds])" class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-500/10">
           {{ 'scheduler.clearAssignments' | t }}
         </button>
@@ -208,7 +198,7 @@
   <div class="flex flex-wrap gap-3">
     @for (shift of uniqueShifts; track shift.id) {
       <div class="flex items-center gap-1.5">
-        <div class="h-3 w-3 rounded" [style.backgroundColor]="getShiftColor(shift.colorIndex)"></div>
+        <div class="h-3 w-3 rounded" [style.backgroundColor]="shift.color"></div>
         <span class="text-xs text-gray-600 dark:text-gray-400">{{ shift.name }}</span>
       </div>
     }
