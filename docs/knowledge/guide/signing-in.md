@@ -50,7 +50,7 @@ Roughly: **Configuration** describes the world, **Planner** works with it.
 **Top — the header.** Search box, light/dark toggle, notifications bell, your
 name. Click your name to sign out.
 
-**Bottom right — the assistant.** The round speech-bubble button. See
+**In the header — the assistant.** The speech-bubble button. See
 [Using the assistant](/guide/using-the-assistant.md).
 
 # Reading the dashboard

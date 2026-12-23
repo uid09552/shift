@@ -18,6 +18,8 @@ export const de: Record<TranslationKey, string> = {
   'form.discardMessage': 'Es gibt noch nicht gespeicherte Änderungen. Formular verlassen und verwerfen?',
   'form.discardConfirm': 'Verwerfen',
   'form.saveFailed': 'Speichern fehlgeschlagen: {message}',
+  'chat.open': 'Assistent öffnen',
+  'chat.close': 'Assistent schließen',
   'search.noResults': 'Keine Treffer für „{term}“',
   'search.clear': 'Suche leeren',
   'form.fixFields': 'Bitte die markierten Felder korrigieren.',

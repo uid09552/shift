@@ -1,10 +1,9 @@
 # The built-in assistant
 
-The round speech-bubble button in the bottom-right corner of every page opens
-a chat window. You can ask for things in ordinary sentences instead of hunting
+The speech-bubble button in the top bar of every page opens a chat window. You can ask for things in ordinary sentences instead of hunting
 through menus.
 
-![The assistant window, opened from the round button in the bottom right corner](../assets/screenshots/assistant.png)
+![The assistant window, opened from the speech-bubble button](../assets/screenshots/assistant.png)
 
 ## What it can do
 

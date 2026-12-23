@@ -19,6 +19,8 @@ export const en = {
   'form.discardMessage': 'You have changes that are not saved yet. Leave the form and discard them?',
   'form.discardConfirm': 'Discard',
   'form.saveFailed': 'Could not save: {message}',
+  'chat.open': 'Open assistant',
+  'chat.close': 'Close assistant',
   'search.noResults': 'No results for “{term}”',
   'search.clear': 'Clear search',
   'form.fixFields': 'Please correct the marked fields.',

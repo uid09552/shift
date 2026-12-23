@@ -13,7 +13,7 @@ sources:
     last_modified: 2026-08-01
 ---
 
-The round speech-bubble button in the bottom-right corner of every page opens a
+The speech-bubble button in the top bar of every page opens a
 chat window. Ask for things in ordinary sentences instead of hunting through
 menus.
 
