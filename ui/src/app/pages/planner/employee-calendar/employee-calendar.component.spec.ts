@@ -84,10 +84,10 @@ describe('EmployeeCalendarComponent', () => {
   const ownLookup = () => pending((u) => u.includes('/employees/email/'));
 
   /** The page with employees and identity answered; `url` is the address's employeeId. */
-  function openWith(self: object, url?: string) {
+  function openWith(self: object, url?: string, month?: string) {
     const providers: unknown[] = [provideRouter([]), provideHttpClient(), provideHttpClientTesting()];
     if (url) {
-      providers.push({ provide: ActivatedRoute, useValue: { queryParams: of({ employeeId: url }), snapshot: { paramMap: new Map() } } });
+      providers.push({ provide: ActivatedRoute, useValue: { queryParams: of({ employeeId: url, month }), snapshot: { paramMap: new Map() } } });
     }
     TestBed.configureTestingModule({ providers: providers as never[] });
     http = TestBed.inject(HttpTestingController);
@@ -99,6 +99,11 @@ describe('EmployeeCalendarComponent', () => {
     pending((u) => u.endsWith('/self')).forEach((r) => r.flush(self));
     fixture.detectChanges();
   }
+
+  it('opens on the month of the address', () => {
+    openWith({ sub: 'u1' }, 'e1', '2026-03');
+    expect([fixture.componentInstance.currentYear, fixture.componentInstance.currentMonth]).toEqual([2026, 2]);
+  });
 
   it('opens with the employee this account chose last, without looking up its own', () => {
     localStorage.setItem(STORED, JSON.stringify({ sub: 'u1', employeeId: 'e1' }));

@@ -28,7 +28,7 @@ export interface FilterOption {
 }
 
 type Panel = 'filters' | 'views' | null;
-type FilterKey = 'workstations' | 'capabilities' | 'employees';
+type FilterKey = 'workstations' | 'shifts' | 'capabilities' | 'employees';
 
 /**
  * The Schedule page's filter panel and saved-view picker. Views live on the
@@ -71,9 +71,9 @@ type FilterKey = 'workstations' | 'capabilities' | 'employees';
             role="dialog"
             [attr.aria-label]="'scheduleFilter.title' | t"
             data-testid="schedule-filter-panel"
-            class="absolute left-0 z-40 mt-2 w-[min(42rem,calc(100vw-2rem))] rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+            class="absolute left-0 z-40 mt-2 w-[min(52rem,calc(100vw-2rem))] rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
           >
-            <div class="grid gap-4 sm:grid-cols-3">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               @for (group of groups; track group.key) {
                 <fieldset class="min-w-0">
                   <legend class="mb-2 font-mono text-[11px] font-medium uppercase text-gray-500 dark:text-gray-400">
@@ -271,6 +271,7 @@ export class ScheduleViewsComponent implements OnInit {
   /** What the page shows now. */
   @Input({ required: true }) state!: ScheduleViewState;
   @Input() workstations: FilterOption[] = [];
+  @Input() shifts: FilterOption[] = [];
   @Input() capabilities: FilterOption[] = [];
   @Input() employees: FilterOption[] = [];
   /** Planners and admins may share a view with everyone. */
@@ -282,6 +283,7 @@ export class ScheduleViewsComponent implements OnInit {
 
   readonly groups: { key: FilterKey; label: string }[] = [
     { key: 'workstations', label: 'scheduleFilter.workstations' },
+    { key: 'shifts', label: 'scheduleFilter.shifts' },
     { key: 'capabilities', label: 'scheduleFilter.capabilities' },
     { key: 'employees', label: 'scheduleFilter.employees' },
   ];
@@ -334,7 +336,7 @@ export class ScheduleViewsComponent implements OnInit {
   }
 
   optionsFor(key: FilterKey): FilterOption[] {
-    const all = key === 'workstations' ? this.workstations : key === 'capabilities' ? this.capabilities : this.employees;
+    const all = this[key];
     const q = key === 'employees' ? this.employeeQuery.trim().toLowerCase() : '';
     return q ? all.filter((o) => o.name.toLowerCase().includes(q) || this.state.employees.includes(o.id)) : all;
   }

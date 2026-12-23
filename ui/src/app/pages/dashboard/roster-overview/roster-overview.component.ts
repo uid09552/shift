@@ -1,7 +1,7 @@
 import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, forkJoin, of, Subject, Subscription, switchMap, take } from 'rxjs';
 
 import { CalendarNavComponent } from '../../../shared/components/ui/calendar-nav/calendar-nav.component';
@@ -25,7 +25,7 @@ import {
 } from '../../../shared/services/workstation-unavailability.service';
 import { WorkstationService } from '../../../shared/services/workstation.service';
 import { DayInfo } from '../../planner/kalender/plan-groups';
-import { absenceLabelKey, formatDate, getMonday, isWeekend, normalizeDate, periodDays, shiftColor, shiftTint } from '../../planner/kalender/roster-cell';
+import { absenceLabelKey, formatDate, getMonday, isWeekend, normalizeDate, parseIsoDay, periodDays, shiftColor, shiftTint } from '../../planner/kalender/roster-cell';
 import { SetupBannerComponent } from '../overview/setup-banner.component';
 import { AssignSlotDialogComponent, OpenSlot } from './assign-slot-dialog.component';
 import {
@@ -109,6 +109,7 @@ export class RosterOverviewComponent implements OnInit, OnDestroy {
   saving = false;
   assignError: string | null = null;
 
+  private headerTerm = '';
   private anchor = normalizeDate(new Date());
   private baseLoaded = false;
   private plans = new Map<string, Map<string, ConfirmedShiftPlan>>();
@@ -132,15 +133,20 @@ export class RosterOverviewComponent implements OnInit, OnDestroy {
     private readonly globalSearch: GlobalSearchService,
     private readonly undo: UndoService,
     private readonly i18n: TranslationService,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
+    this.readAddress();
     this.computeDays();
     // switchMap: stepping quickly through weeks never shows an older answer.
     this.subs.add(this.period$.pipe(switchMap(() => this.fetchPeriod())).subscribe((answer) => this.showPeriod(answer)));
     // The header's "Filter this page" box fills the page's own search.
     this.subs.add(
       this.globalSearch.searchTerm.subscribe((term) => {
+        if (term === this.headerTerm) return;
+        this.headerTerm = term;
         this.filter.search = term;
         this.applyFilter();
       }),
@@ -151,6 +157,8 @@ export class RosterOverviewComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.subs.unsubscribe();
     this.undo.clear(UNDO_SCOPE);
+    // Pages filter people by the header's term; one that named a workstation would empty the next page.
+    if (this.headerTerm) this.globalSearch.setSearchTerm('');
   }
 
   // ── Loading ──────────────────────────────────────────────────────
@@ -230,7 +238,7 @@ export class RosterOverviewComponent implements OnInit, OnDestroy {
       isClosed: (id, date) => isClosedOn(this.closures.filter((c) => c.workstation_id === id), date),
       showStaffing: this.canPlan,
     });
-    this.applyFilter();
+    this.showRows();
   }
 
   // ── Period ───────────────────────────────────────────────────────
@@ -254,6 +262,7 @@ export class RosterOverviewComponent implements OnInit, OnDestroy {
   }
 
   private reload(): void {
+    this.writeAddress();
     this.computeDays();
     this.load();
   }
@@ -300,6 +309,11 @@ export class RosterOverviewComponent implements OnInit, OnDestroy {
   // ── Rows and filters ─────────────────────────────────────────────
 
   applyFilter(): void {
+    this.writeAddress();
+    this.showRows();
+  }
+
+  private showRows(): void {
     const scoped = scopeTree(this.tree, this.filter);
     this.figures = treeFigures(scoped, this.days);
     this.rows = filterTree(scoped, this.filter);
@@ -307,6 +321,71 @@ export class RosterOverviewComponent implements OnInit, OnDestroy {
 
   get filtered(): boolean {
     return (Object.keys(NO_FILTER) as (keyof TreeFilter)[]).some((k) => this.filter[k] !== NO_FILTER[k]);
+  }
+
+  // ── The address: period and filters, so Back from a detail view returns here ──
+
+  private readAddress(): void {
+    const p = this.route.snapshot.queryParamMap;
+    this.view = this.views.find((v) => v.view === p.get('view'))?.view ?? 'week';
+    this.anchor = parseIsoDay(p.get('date')) ?? this.anchor;
+    this.filter = {
+      stationId: p.get('station') ?? '',
+      shiftId: p.get('shift') ?? '',
+      capabilityId: p.get('capability') ?? '',
+      show: this.showModes.find((m) => m.mode === p.get('show'))?.mode ?? 'all',
+      search: p.get('q') ?? '',
+    };
+  }
+
+  private writeAddress(): void {
+    const f = this.filter;
+    const today = this.anchor.getTime() === normalizeDate(new Date()).getTime();
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        view: this.view === 'week' ? null : this.view,
+        date: today ? null : formatDate(this.anchor),
+        station: f.stationId || null,
+        shift: f.shiftId || null,
+        capability: f.capabilityId || null,
+        show: f.show === 'all' ? null : f.show,
+        q: f.search.trim() || null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  // ── Links to the detail views, which take over the period and the filters ──
+
+  /** The day a week or month elsewhere opens on: today when it is on screen, else the first day. */
+  private get focusDay(): DayInfo {
+    return this.days.find((d) => d.isToday) ?? this.days[0];
+  }
+
+  /** The Schedule by workstation, narrowed to this one. */
+  stationLink(station: Station): Params {
+    return this.scheduleLink('workstation', station.id, this.filter.shiftId);
+  }
+
+  /** The Schedule by shift, narrowed to this one; `day` picks the week. */
+  shiftLink(shift: Shift, day?: DayInfo): Params {
+    return this.scheduleLink('shift', this.filter.stationId, shift.id, day);
+  }
+
+  private scheduleLink(group: 'workstation' | 'shift', stationId: string, shiftId: string, day = this.focusDay): Params {
+    return {
+      group,
+      week: formatDate(getMonday(day.date)),
+      ...(stationId && stationId !== 'none' ? { workstations: stationId } : {}),
+      ...(shiftId ? { shifts: shiftId } : {}),
+      ...(this.filter.capabilityId ? { capabilities: this.filter.capabilityId } : {}),
+    };
+  }
+
+  personLink(employeeId: string): Params {
+    return { employeeId, month: this.iso(this.focusDay).substring(0, 7) };
   }
 
   clearFilter(): void {

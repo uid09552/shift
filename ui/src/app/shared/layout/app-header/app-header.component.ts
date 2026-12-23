@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { SidebarService } from '../../services/sidebar.service';
 import { GlobalSearchService } from '../../services/global-search.service';
@@ -44,6 +45,8 @@ export class AppHeaderComponent {
     readonly palette: CommandPaletteService,
   ) {
     this.isMobileOpen$ = this.sidebarService.isMobileOpen$;
+    // The box shows the term in force, also when a page clears it.
+    this.globalSearchService.searchTerm.pipe(takeUntilDestroyed()).subscribe((term) => (this.searchQuery = term));
   }
 
   handleToggle() {

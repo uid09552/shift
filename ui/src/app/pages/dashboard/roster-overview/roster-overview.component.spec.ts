@@ -1,12 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Route } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Route } from '@angular/router';
 
 import { routes } from '../../../app.routes';
 import { GlobalSearchService } from '../../../shared/services/global-search.service';
 import { UndoService } from '../../../shared/services/undo.service';
-import { formatDate } from '../../planner/kalender/roster-cell';
+import { formatDate, getMonday } from '../../planner/kalender/roster-cell';
 import { RosterOverviewComponent } from './roster-overview.component';
 
 describe('RosterOverviewComponent', () => {
@@ -30,8 +30,15 @@ describe('RosterOverviewComponent', () => {
     fixture.detectChanges();
   }
 
-  function open(role: string) {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+  function open(role: string, address: Record<string, string> = {}) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(address) } } },
+      ],
+    });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(RosterOverviewComponent);
     fixture.detectChanges();
@@ -83,6 +90,49 @@ describe('RosterOverviewComponent', () => {
     answerPeriod([row, { ...row, id: 'p2', employee_id: 'e2' }]);
     const cells = [...el('roster-station-w1')!.querySelectorAll('td')].map((c) => c.textContent!.trim());
     expect(cells.filter((c) => c === '2/2').length).toBe(1);
+  });
+
+  it('links workstation, shift and person to their own views, with period and filters', () => {
+    open('shift-planner', { capability: 'c1', show: 'all' });
+    answerPeriod([row]);
+    const page = fixture.componentInstance;
+    const week = formatDate(getMonday(new Date()));
+    const href = (testid: string) => {
+      const url = new URL(el(testid)!.getAttribute('href')!, 'http://x');
+      return [url.pathname, Object.fromEntries(url.searchParams)];
+    };
+    expect(href('roster-link-station-w1')).toEqual(['/kalender', { group: 'workstation', week, workstations: 'w1', capabilities: 'c1' }]);
+    expect(href('roster-link-shift-w1|s1')).toEqual(['/kalender', { group: 'shift', week, shifts: 's1', capabilities: 'c1' }]);
+
+    page.filter = { ...page.filter, capabilityId: '', stationId: 'w1', shiftId: 's1' };
+    page.applyFilter();
+    fixture.detectChanges();
+    expect(href('roster-link-station-w1')[1]).toEqual({ group: 'workstation', week, workstations: 'w1', shifts: 's1' });
+    expect(href('roster-link-shift-w1|s1')[1]).toEqual({ group: 'shift', week, workstations: 'w1', shifts: 's1' });
+    expect(href('roster-link-person-e1')).toEqual(['/employee-calendar', { employeeId: 'e1', month: today.substring(0, 7) }]);
+  });
+
+  it('opens with the period and filters of its address', () => {
+    open('shift-planner', { view: 'day', date: '2026-03-05', station: 'w1', q: 'early' });
+    expect(http.match((r) => r.url.endsWith('/confirmed-shift-plans') && r.params.get('from_date') === '2026-03-05').length).toBe(1);
+    expect(fixture.componentInstance.filter).toEqual({ stationId: 'w1', shiftId: '', capabilityId: '', show: 'all', search: 'early' });
+  });
+
+  it('shows the filters of its address in the dropdowns, although their options load later', async () => {
+    open('shift-planner', { station: 'w1', shift: 's1' });
+    answerPeriod();
+    await settle();
+    expect((el('roster-filter-station') as HTMLSelectElement).value).toBe('w1');
+    expect((el('roster-filter-shift') as HTMLSelectElement).value).toBe('s1');
+  });
+
+  it("clears the header's term when leaving, so it does not filter the next page", () => {
+    open('shift-planner');
+    answerPeriod();
+    const search = TestBed.inject(GlobalSearchService);
+    search.setSearchTerm('Ward');
+    fixture.destroy();
+    expect(search.currentTerm).toBe('');
   });
 
   it('tells a viewer nothing about gaps', () => {

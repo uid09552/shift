@@ -30,3 +30,14 @@ Roster Overview Should Name Gaps
 
 Roster Overview Should Not Name Gaps
     Element Should Not Exist    ${ROSTER_OVERVIEW_SHOW}
+
+Open First Roster Link
+    [Documentation]    Follows the first link of a kind (station, shift or person) and
+    ...                checks which page opens. Skipped when the roster has none.
+    [Arguments]    ${kind}    ${path}
+    Roster Overview Should Have Loaded
+    ${links}=    Set Variable    ${ROSTER_OVERVIEW_PAGE} >> css=[data-testid^="roster-link-${kind}-"]
+    ${count}=    Get Element Count    ${links}
+    Skip If    ${count} == 0    This week's roster shows no ${kind}.
+    Click    ${links} >> nth=0
+    Wait For Condition    Url    contains    ${path}    timeout=${TIMEOUT}

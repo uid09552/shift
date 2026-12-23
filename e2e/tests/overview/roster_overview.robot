@@ -28,3 +28,21 @@ Viewer Sees The Roster Without Gaps
     Open Roster Overview Page
     Roster Overview Should Have Loaded
     Roster Overview Should Not Name Gaps
+
+A Workstation Opens The Schedule By Workstation
+    [Tags]    navigation
+    Log In As    admin
+    Open Roster Overview Page
+    Open First Roster Link    station    kalender?group=workstation
+
+A Shift Opens The Schedule By Shift
+    [Tags]    navigation
+    Log In As    admin
+    Open Roster Overview Page
+    Open First Roster Link    shift    kalender?group=shift
+
+A Person Opens Their Calendar
+    [Tags]    navigation
+    Log In As    admin
+    Open Roster Overview Page
+    Open First Roster Link    person    employee-calendar?employeeId=

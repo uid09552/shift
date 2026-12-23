@@ -338,6 +338,11 @@ backend/
 - Planners assign an open slot in place: `GET /open-shifts/candidates` says who may take
   it (the open-shift check, nothing is offered or mailed), the write is a normal roster
   write with undo. A slot already offered links to the Open shifts page instead
+- Names lead to the existing detail views, taking the period and filters along:
+  workstation and shift → Schedule in that lens
+  (`/kalender?group=workstation|shift&week=&workstations=&shifts=&capabilities=`, ids
+  comma-separated), person → `/employee-calendar?employeeId=&month=`. The page keeps its own
+  period and filters in the address, so Back returns to the same view
 
 ### Printable roster
 - The Schedule page's *Print* button (week/month, A4 or A3) builds
@@ -467,7 +472,7 @@ backend/
 ### Saved views
 - Named filter sets per user and page (`/saved-views`, the Schedule page's Views
   menu): `filters` is the page's JSON (`view`, `group`, `wishesOnly`,
-  `workstations`, `capabilities`, `employees`), kept on the server per Keycloak
+  `workstations`, `shifts`, `capabilities`, `employees`), kept on the server per Keycloak
   subject so they follow the user across devices
 - Per user and page a default view (what the page opens with) and the last-used
   one (`/saved-views/preferences`); a link naming a view, month or day wins over it
