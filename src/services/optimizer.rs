@@ -226,6 +226,10 @@ fn published_roster(
 /// is at most 14, recovery days at most 7.
 const HISTORY_DAYS: i64 = 14;
 
+/// Days after the period whose confirmed roster goes along as `later_shifts`,
+/// across a month end too: the same rest rules bind the period's last days.
+const LATER_DAYS: i64 = 14;
+
 /// How long a worked public holiday may wait for its replacement rest day: eight
 /// weeks (ArbZG §11).
 const HOLIDAY_REST_DAYS: i64 = 56;
@@ -249,6 +253,12 @@ fn month_end(day: NaiveDate) -> NaiveDate {
         .checked_add_months(chrono::Months::new(1))
         .and_then(|next| next.pred_opt())
         .unwrap_or(day)
+}
+
+/// Last day of the confirmed roster sent as `later_shifts`: the rest of the
+/// month for the monthly personal limits, and at least [`LATER_DAYS`].
+fn later_end(period_end: NaiveDate) -> NaiveDate {
+    month_end(period_end).max(period_end + chrono::Duration::days(LATER_DAYS))
 }
 
 /// Per employee and calendar year touched by the period: the Sundays worked in
@@ -473,7 +483,7 @@ impl OptimizerService {
             .await?;
         let history_start = history_start(&planner_settings, period_start);
         let history_end = period_start - chrono::Duration::days(1);
-        let later_end = month_end(period_end);
+        let later_end = later_end(period_end);
         let call_ins = crate::services::call_in::minutes_in_range(state, tenant_id, history_start, history_end).await?;
         let worked = |rows: Vec<ConfirmedShiftPlan>| -> Vec<HistoryShiftTask> {
             rows.into_iter()
@@ -498,18 +508,14 @@ impl OptimizerService {
                 .get_confirmed_shift_plans_for_date_range(tenant_id, history_start, history_end, None, None, false)
                 .await?,
         );
-        let later_shifts = if later_end > period_end {
-            worked(
-                state
-                    .confirmed_shift_plan_repo
-                    .get_confirmed_shift_plans_for_date_range(
-                        tenant_id, period_end + chrono::Duration::days(1), later_end, None, None, false,
-                    )
-                    .await?,
-            )
-        } else {
-            Vec::new()
-        };
+        let later_shifts = worked(
+            state
+                .confirmed_shift_plan_repo
+                .get_confirmed_shift_plans_for_date_range(
+                    tenant_id, period_end + chrono::Duration::days(1), later_end, None, None, false,
+                )
+                .await?,
+        );
         let mut sundays_map = if planner_settings.labor_law_profile == "none" {
             Default::default()
         } else {
@@ -1425,6 +1431,15 @@ mod tests {
 
     fn day(s: &str) -> chrono::NaiveDate {
         chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
+    }
+
+    #[test]
+    fn later_shifts_reach_past_a_month_end() {
+        // Mid-month: to the end of the month, for the monthly limits.
+        assert_eq!(later_end(day("2026-01-10")), day("2026-01-31"));
+        // On or near the last day: still far enough for the rest rules.
+        assert_eq!(later_end(day("2026-01-31")), day("2026-02-14"));
+        assert_eq!(later_end(day("2026-01-25")), day("2026-02-08"));
     }
 
     fn roster_row(employee_id: Uuid, date: &str, shift_id: Option<Uuid>) -> ConfirmedShiftPlan {

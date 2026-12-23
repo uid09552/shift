@@ -400,7 +400,7 @@ class _Rules:
                 cfg[key] = value
         self.cfg = cfg
         # Labor law (legal.py): hard, like every rule here. Net hours worked
-        # before the period, per employee and day, for the hour windows.
+        # outside the period, per employee and day, for the hour windows.
         self.legal = legal.rules_for(cfg["labor_law_profile"], cfg["labor_law_averaging_weeks"])
         self.history_hours: dict[str, dict[date, float]] = defaultdict(dict)
         # What the confirmed roster holds just outside the period: employee ->
@@ -414,12 +414,12 @@ class _Rules:
                 continue
             if not self.start <= day <= self.days[-1] and row.get("employee_id") and row.get("shift_id"):
                 self.outside[row["employee_id"]][day] = row["shift_id"]
-        for row in rules.get("history") or []:
+        for row in [*(rules.get("history") or []), *(rules.get("later_shifts") or [])]:
             try:
                 day = _parse_date(row["date"])
             except (KeyError, TypeError, ValueError):
                 continue
-            if day < self.start and row.get("employee_id") in self.employees and row.get("shift_id") in self.shifts:
+            if row.get("employee_id") in self.employees and row.get("shift_id") in self.shifts and not self.start <= day <= self.days[-1]:
                 self.history_hours[row["employee_id"]][day] = self.net_hours(
                     row["shift_id"], day, row.get("called_in_minutes")
                 )
@@ -525,6 +525,43 @@ class _Rules:
             if worked and self.recovery_days(worked, earlier) >= offset:
                 yield f"still recovering from the {self.shift_name(worked)} on {earlier.isoformat()}"
                 break
+
+    def _rest_between(self, first: str, day: date, second: str, following: date) -> float | None:
+        """Hours between the end of `first` on `day` and the start of `second`."""
+        earlier, later = self.weekday_time(first, day), self.weekday_time(second, following)
+        if earlier is None or later is None:
+            return None
+        end = _minutes(earlier["end_time"])
+        if end <= _minutes(earlier["start_time"]):
+            end += 24 * 60  # runs into the next day
+        return ((following - day).days * 24 * 60 - end + _minutes(later["start_time"])) / 60.0
+
+    def _rest_reasons(self, employee_id: str, day: date, shift_id: str, plan: _Plan) -> Iterator[str]:
+        """Minimum rest to the shifts around: in the plan or the confirmed
+        roster outside it. Where recovery days cover the gap, _recovery_reasons
+        already says so — except between nights of one block."""
+        if not self.needs_rest(shift_id):
+            return
+
+        def recovering(first: str, on: date, second: str, gap: int) -> bool:
+            return self.recovery_days(first, on) >= gap and not (
+                self.block_night(first) and self.block_night(second)
+            )
+
+        for gap in (1, 2, 3):
+            earlier, later = day - timedelta(days=gap), day + timedelta(days=gap)
+            previous = self.shift_on(employee_id, earlier, plan)
+            if previous and self.needs_rest(previous) and not recovering(previous, earlier, shift_id, gap):
+                rest = self._rest_between(previous, earlier, shift_id, day)
+                if rest is not None and rest < self.min_rest_before(employee_id, day):
+                    when = "the previous day's" if gap == 1 else "an earlier"
+                    yield f"only {rest:.1f} h rest after {when} shift"
+            following = self.shift_on(employee_id, later, plan)
+            if following and self.needs_rest(following) and not recovering(shift_id, day, following, gap):
+                rest = self._rest_between(shift_id, day, following, later)
+                if rest is not None and rest < self.min_rest_before(employee_id, later):
+                    when = "the next day's" if gap == 1 else "a later"
+                    yield f"only {rest:.1f} h rest before {when} shift"
 
     def recovery_days(self, shift_id: str, day: date) -> int:
         """Free days owed after working this shift on this day."""
@@ -648,13 +685,15 @@ class _Rules:
 
         window = self.legal.averaging_weeks * 7
         cap = self.legal.average_week_hours * self.legal.averaging_weeks
-        for last in self.days:
+        outside = self.history_hours.get(employee_id, {})
+        ends = _date_range(self.start, max([self.days[-1], *outside]))
+        for last in ends:
             if last < day or last > day + timedelta(days=window - 1):
                 continue
             if worked(last - timedelta(days=window - 1), last) > cap + 1e-9:
                 return f"labor law: over {self.legal.average_week_hours:g} h a week on average ({legal.ARBZG_AVERAGE})"
         if person.max_double_week_hours:
-            for last in self.days:
+            for last in ends:
                 if day <= last <= day + timedelta(days=13) and (
                     worked(last - timedelta(days=13), last) > person.max_double_week_hours + 1e-9
                 ):
@@ -730,42 +769,7 @@ class _Rules:
 
         yield from self._recovery_reasons(employee_id, day, shift_id, plan)
 
-        # Minimum rest to the day before and the day after. Night shifts are
-        # excluded on the earlier side, as in the solver — their recovery days
-        # already keep the following day clear.
-        min_rest = self.min_rest_before(employee_id, day)
-        rest_after = self.min_rest_before(employee_id, day + timedelta(days=1))
-        if max(min_rest, rest_after) > 0 and weekday_time is not None:
-            previous = plan.get(employee_id, day - timedelta(days=1))
-            if (
-                previous
-                and not (self.shifts.get(previous[0]) or {}).get("is_night_shift")
-                and self.needs_rest(previous[0])
-                and self.needs_rest(shift_id)
-            ):
-                earlier_time = self.weekday_time(previous[0], day - timedelta(days=1))
-                if earlier_time is not None:
-                    rest = (
-                        24 * 60 - _minutes(earlier_time["end_time"])
-                        + _minutes(weekday_time["start_time"])
-                    ) / 60.0
-                    if rest < min_rest:
-                        yield f"only {rest:.1f} h rest after the previous day's shift"
-            following = plan.get(employee_id, day + timedelta(days=1))
-            if (
-                following
-                and not (self.shifts.get(shift_id) or {}).get("is_night_shift")
-                and self.needs_rest(shift_id)
-                and self.needs_rest(following[0])
-            ):
-                later_time = self.weekday_time(following[0], day + timedelta(days=1))
-                if later_time is not None:
-                    rest = (
-                        24 * 60 - _minutes(weekday_time["end_time"])
-                        + _minutes(later_time["start_time"])
-                    ) / 60.0
-                    if rest < rest_after:
-                        yield f"only {rest:.1f} h rest before the next day's shift"
+        yield from self._rest_reasons(employee_id, day, shift_id, plan)
 
         # Consecutive days: the streak this day would join, both sides.
         limit = self.cfg["max_consecutive_days"] or 0

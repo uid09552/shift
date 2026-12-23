@@ -891,7 +891,10 @@ period's month, or the labor-law averaging window). Read-only: they
 carry recovery days, minimum rest and running streaks across the period start,
 so a night on the 31st still blocks the 1st, and the monthly personal limits count
 the whole calendar month together with `later_shifts` (the confirmed roster after the
-period, to the end of its last month). The agent's plan check follows them.
+period: to the end of its last month and at least 14 days). `later_shifts` bind the
+period's last days as `history` binds the first — rest (also to a shift two days on),
+recovery days, night blocks, days in a row and per week, legal hour windows. The
+agent's plan check and repair follow both.
 
 ### NATS JetStream
 Used for asynchronous task processing:

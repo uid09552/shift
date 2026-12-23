@@ -7117,8 +7117,10 @@ components:
           items:
             $ref: '#/components/schemas/HistoryShiftTask'
           description: >
-            The confirmed roster after the period, to the end of its last month.
-            Read-only; counted by the personal limits per calendar month.
+            The confirmed roster after the period: to the end of its last month and
+            at least 14 days. Read-only; it binds the period's last days as
+            `history` binds the first (rest, recovery days, days in a row and per
+            week, legal hour windows) and counts towards the monthly limits.
         holidays:
           type: array
           items:
