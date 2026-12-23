@@ -17,8 +17,8 @@ language ("who covers the ICU night on Saturday?").
 [GitHub mirror](https://github.com/uid09552/shift) ·
 [Android app](https://github.com/uid09552/shiftviewer)
 
-![The Schedule Optimizer: a calculated proposal by workstation, ready to check
-and take as the plan](docs/assets/screenshots/scheduler.png)
+![The weekly roster: each workstation, its shifts and who is planned against
+the minimum](docs/assets/screenshots/weekly-roster.png)
 
 ---
 
@@ -57,8 +57,15 @@ and takes it as the plan. Nothing reaches the roster without a person deciding.
   be staffed with the people and qualifications you have.
 
 **Everyday use**
-- Schedule by employee, workstation or shift, an hour-by-hour day view, and a
-  personal calendar with wishes, absences and an hours summary.
+- A weekly roster of every workstation, showing open slots against the minimum.
+- Schedule by employee, workstation or shift, an hour-by-hour day view, keyboard
+  editing with undo, printable ward rosters, and a personal calendar with
+  wishes, absences and an hours summary.
+- Publish a month, and every later change is sent to the people it affects.
+- Leave requests, shift swaps, open shifts and a ranked search for a
+  replacement.
+- A phone-friendly *My shifts* page, e-mail notifications and a calendar feed.
+- Week clock, analytics, capacity forecast and what-if scenarios.
 - A fairness page showing who has had the nights, weekends and hours.
 - Shift wishes, within a wish window the admin opens and closes.
 - An audit log of who changed what, with a field-by-field diff.
@@ -72,6 +79,10 @@ and takes it as the plan. Nothing reaches the roster without a person deciding.
 <tr>
 <td width="50%"><img src="docs/assets/screenshots/scheduler-calculate.png" alt="Coverage check before calculating"><br><sub><b>Coverage check</b>: which shifts cannot be staffed, before you calculate</sub></td>
 <td width="50%"><img src="docs/assets/screenshots/scheduler-check.png" alt="Plan check"><br><sub><b>Check &amp; fix</b>: the proposal re-checked against every rule, with a repair button</sub></td>
+</tr>
+<tr>
+<td><img src="docs/assets/screenshots/scheduler.png" alt="Schedule optimizer proposal"><br><sub><b>Proposal</b>: review and edit before it becomes the plan</sub></td>
+<td><img src="docs/assets/screenshots/week-clock.png" alt="Week clock"><br><sub><b>Week clock</b>: when the roster runs thin, and who could step in</sub></td>
 </tr>
 <tr>
 <td><img src="docs/assets/screenshots/day-view.png" alt="Day view"><br><sub><b>Day view</b>: who is on the ward, hour by hour</sub></td>

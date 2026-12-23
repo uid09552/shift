@@ -4,9 +4,7 @@ The round speech-bubble button in the bottom-right corner of every page opens
 a chat window. You can ask for things in ordinary sentences instead of hunting
 through menus.
 
-![Asking the assistant who works the night shift in the emergency department
-on a Saturday: it answers from the confirmed roster, as a
-table](../assets/screenshots/assistant.png)
+![The assistant window, opened from the round button in the bottom right corner](../assets/screenshots/assistant.png)
 
 ## What it can do
 
@@ -18,7 +16,7 @@ documentation. In practice that means four sorts of request:
 > *"Open the planner settings."*
 > *"Show me the workstation calendar."*
 
-The page changes underneath the chat window, as in the screenshot above.
+The page changes underneath the chat window.
 
 **Tell me something.**
 

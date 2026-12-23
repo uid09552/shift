@@ -118,8 +118,7 @@ Many wards work to a rhythm — *early, early, late, late, night, off, off, off*
    (too many days in a row or per week, too little rest between two shifts, work
    right after a night that needs free days).
 
-    ![A new rotation pattern: the cycle as chips, and a warning that it breaks
-    the five-days-a-week and night-recovery rules](../assets/screenshots/rotations.png)
+    ![Writing a new rotation pattern, above the form that applies one to people](../assets/screenshots/rotations.png)
 
 2. **Pick the pattern, the people and the period.** *Stagger* starts each next
    person that many days later in the cycle, so a team covers the rhythm between
@@ -241,8 +240,7 @@ The report opens with a verdict:
 | **Worth a look** | No rule is broken, but the planner traded something away — a workstation left short, a requested day off overridden, someone well off their contracted hours. |
 | **Rules broken** | Something breaks a hard rule. Fix it before confirming. |
 
-![A plan check with the verdict "Worth a look": no rule broken, but 138
-understaffed slots](../assets/screenshots/scheduler-check.png)
+![A plan check: the counts, what the law section found, and the warnings below](../assets/screenshots/scheduler-check.png)
 
 Below that comes one entry per rule broken, each with a count and a few named
 examples — *"Too little rest between two shifts ×3 · Anna M. — Late on 12 Aug to
@@ -367,6 +365,23 @@ shift in A and a late one in B, `–` is a day off, and `⇄` means the same shi
 at another workstation. Hover a cell for the details. The figures are measured
 against your setup as it is now, so a plan calculated before a workstation
 closed is judged by today's rules.
+
+## What if? Scenarios
+
+**Planner → What-if scenarios** calculates a period with changes that have not
+happened: extra absences, a closed workstation, a new colleague or a different
+minimum. It never changes the roster or your real proposal. Compare the result
+with a proposal on the **Compare** tab.
+
+![The What-if scenarios page: the changes to try on the left, the calculated
+scenario on the right](../assets/screenshots/scenarios.png)
+
+For a longer view, **Reports → Capacity forecast** sets the hours your team can
+work against the hours the workstations need, month by month and per
+capability.
+
+![The capacity forecast: available and required hours per
+month](../assets/screenshots/forecast.png)
 
 ## Next
 

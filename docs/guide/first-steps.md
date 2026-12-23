@@ -30,27 +30,28 @@ contact whoever administers your login.
 
 Every page shares the same frame.
 
-![The dashboard with the menu on the left, the header along the top and the
-content in the middle, here showing one nurse's day](../assets/screenshots/dashboard.png)
+![The weekly roster, the page you land on, with the menu on the left and the
+header along the top](../assets/screenshots/weekly-roster.png)
 
-**Left — the menu.** Three groups you can fold open and shut:
+**Left — the menu.** Four groups you can fold open and shut:
 
 | Group | What lives there |
 |---|---|
-| **Dashboard** | *Overview* — the summary screen you land on |
-| **Configuration** | User Profiles, Shifts, Workstations, Capabilities, Planner Settings, Wish Window (admins only), Users (admins only), Audit log (planners and admins) |
-| **Planner** | Schedule (day, week, month), Employee Calendar, Rotations, Schedule Optimizer, Fairness |
-| **Reports** | Week clock — when the roster runs thin; Analytics — staffing, hours, absences, changes, audit and planning runs over time (planners and admins) |
+| **Overview** | Weekly roster (the page you land on), Dashboard |
+| **Configuration** | User profiles, Shifts, Workstations, Capabilities, Planner settings, Staffing rules, Wish window, Users, Features, Notifications, Audit log |
+| **Planner** | My shifts, Schedule, Shift changes, Leave, Open shifts, Employee calendar, Rotations, Schedule optimizer, What-if scenarios, Fairness |
+| **Reports** | Week clock, Analytics, Capacity forecast |
 
 Roughly: **Configuration** is where you describe the world, **Planner** is
 where you work with it.
 
+You see only what your role allows. **Wish window**, **Users** and **Features**
+are for administrators, and staff with the viewer role have a much shorter
+menu. An administrator can also switch optional pages off under
+[Features](setup.md#switching-off-what-you-dont-use).
+
 The small box under the menu shows the **version** you are running. Quote it
 when you report a problem.
-
-Two entries appear only if you are an administrator — **Wish Window** and
-**Users**. If you cannot see them, you are not one; see [Users, roles and
-history](administration.md).
 
 **Top — the header.** A search box, a language button (**EN** / **DE**), a
 moon/sun button that switches between the light and dark colour scheme, a bell
@@ -65,10 +66,33 @@ stay exactly as you typed them.
 window where you can ask for things in ordinary sentences. See
 [The built-in assistant](assistant.md).
 
+## The weekly roster
+
+The page you land on shows each workstation, its shifts and who is planned,
+over a day, a week, two weeks or a month. Each day shows *planned / minimum*,
+and open slots are marked in red. Filter by workstation, shift or capability,
+or search by name. A click on a workstation, shift or person opens the matching
+detailed view, keeping the period.
+
+It comes in a light and a dark colour scheme, like every page:
+
+![The weekly roster in the dark colour scheme](../assets/screenshots/weekly-roster-dark.png)
+
+## Jump anywhere with Ctrl+K
+
+Press **Ctrl+K** (**⌘K** on a Mac) on any page and type a person, workstation,
+page, action or date such as *next Monday*.
+
+![The command palette listing matching workstations, pages and
+actions](../assets/screenshots/command-palette.png)
+
 ## The dashboard, explained
 
-The Overview page answers "what needs me, and how do things stand?" at a glance.
+The Dashboard (under **Overview**) answers "what needs me, and how do things stand?" at a glance.
 What it shows depends on your role.
+
+![The dashboard: what needs you, coverage for the next seven days, your day and
+recent activity](../assets/screenshots/dashboard.png)
 
 ### As a planner or admin
 

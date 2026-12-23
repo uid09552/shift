@@ -35,8 +35,8 @@ change anything you disagree with, and confirm it.
 **The software proposes. You decide.** Nothing it calculates goes into the
 official plan until you press a button.
 
-![The dashboard, showing one person's day, headcount, planned hours per day, today's coverage
-and the most recent planning run](../assets/screenshots/dashboard.png)
+![The weekly roster: each workstation, its shifts and who is planned against
+the minimum](../assets/screenshots/weekly-roster.png)
 
 ## What it does not do
 
@@ -47,8 +47,8 @@ It is worth being clear about the limits:
 - It does not know about anything you have not told it. If a qualification
   isn't recorded, the software will happily schedule someone who shouldn't be
   there.
-- It does not send messages to staff. Sharing the roster is still up to you —
-  though every calendar can be exported to Excel with one click.
+- It sends e-mails about the roster only if your installation has a mail server
+  set up. It does not send text messages.
 
 ## How the work is divided up
 
@@ -77,8 +77,10 @@ page](administration.md).
   would like which shift.
 - **[Creating a schedule](creating-a-plan.md)** — the main workflow, step by
   step.
-- **[Reading and adjusting the schedule](calendars.md)** — the three calendar
-  views and how to change a single day.
+- **[Reading and adjusting the schedule](calendars.md)** — the calendar views
+  and how to change a single day.
+- **[Day to day](day-to-day.md)** — publishing, leave, open shifts,
+  replacements and your phone.
 - **[Users, roles and history](administration.md)** — who gets a login, what
   each role may do, and how to find out who changed something.
 - **[How the automatic planner decides](how-planning-works.md)** — what the

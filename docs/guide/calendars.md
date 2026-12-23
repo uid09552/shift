@@ -15,8 +15,9 @@ workstation**, and *is every early shift fully staffed?* is the same view **By
 shift**. See [below](#coverage-by-place-the-schedules-workstation-view).
 
 Both are under **Planner** in the menu. The week and month views, and the
-Employee Calendar, have an **Export Excel** button in the top right that saves
-exactly what you are looking at.
+Employee Calendar, have an **Export Excel** button that saves exactly what you
+are looking at. For the weekly overview of all workstations, see
+[the weekly roster](first-steps.md#the-weekly-roster).
 
 ---
 
@@ -53,14 +54,28 @@ Click any square.
   hover to remove the assignment entirely.
 
 Changes take effect immediately — this *is* the confirmed roster, not a
-proposal. There is a confirmation step before deleting, but not before
-changing.
+proposal. A single edit asks for no confirmation; **Undo** appears for a few
+seconds, and **Ctrl+Z** takes back the last ten. In a published month see
+[publishing](day-to-day.md#publishing-a-month).
 
 !!! tip "Hand edits and recalculation"
     Anything you change here is overwritten if someone later confirms a
     calculated plan covering the same dates. For a few corrections that is
     fine. For a large reshuffle, it is safer to fix the underlying data
     (absences, availability) and recalculate.
+
+### Filtering, saving a view, printing
+
+**Filter** narrows the grid to workstations, shifts, capabilities or people.
+**Views** saves a combination under a name; planners can share it with
+colleagues. **Print** makes one A4 or A3 page per workstation, readable without
+colour; save it as a PDF from the print dialog.
+
+### Editing with the keyboard
+
+Arrow keys move between squares and Shift extends the selection. Type a shift's
+short name to assign it, **Del** to clear, **-** for a day off, **Ctrl+C** and
+**Ctrl+V** to copy. Press **?** for the full list.
 
 ### Swapping shifts with a colleague
 
@@ -217,7 +232,7 @@ work before you take it, use **Compare** on the Schedule Optimizer.
 
 ## Week clock — when the roster runs thin
 
-![The week clock with five workstations, and the backup depth below](../assets/screenshots/week-clock.png)
+![The week clock with one ring per workstation, and the backup depth below](../assets/screenshots/week-clock.png)
 
 **Reports → Week clock** shows one week of the confirmed roster as a dial: one
 turn is Monday to Sunday, with one ring per workstation. Planners and admins see
@@ -249,6 +264,9 @@ Nothing on this page changes the roster.
 ---
 
 ## Analytics — the ward over time
+
+![The Analytics page: filters, key figures and staffing against the
+minimum](../assets/screenshots/analytics.png)
 
 **Reports → Analytics** looks back over up to a year: was the ward short,
 who carried the nights and weekends, who was absent, what changed after a

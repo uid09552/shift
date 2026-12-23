@@ -6,6 +6,15 @@ real changes — a new qualification, a reorganised unit, different shift times.
 
 Everything here lives under **Configuration** in the left-hand menu.
 
+## The setup guide
+
+While something is still missing, admins see a banner leading to the setup
+guide. It ticks off each step and, in an empty organization, can fill in sample
+data to try the planner with.
+
+![The setup guide with each of the six steps ticked
+off](../assets/screenshots/setup.png)
+
 ## Do it in this order
 
 Each step needs the one before it, so work top to bottom:
@@ -184,6 +193,25 @@ column names have to match exactly.
     forty people in by hand.
 
 ---
+
+## Staffing rules
+
+**Configuration → Staffing rules** says who has to, or may not, work alongside
+whom: a minimum number with a capability on each shift, a maximum, a trainee
+who only works beside their mentor, or two people who never share a shift. A
+*hard* rule is never broken; a *soft* one only when a shift would otherwise
+stay empty.
+
+![The Staffing rules page with a skill-mix rule and a pairing
+rule](../assets/screenshots/staffing-rules.png)
+
+## Switching off what you don't use
+
+An admin can hide optional pages under **Configuration → Features**. The data
+stays and comes back when the page is switched on again.
+
+![The Features page with one switch per optional
+module](../assets/screenshots/features.png)
 
 ## Next
 
