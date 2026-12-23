@@ -14,6 +14,15 @@
     [message]="(store.wishesOnly ? 'schedule.wishesLoadFailed' : 'schedule.plansLoadFailed') | t"
     (retry)="store.loadPeriod()"
   />
+} @else if (store.employees.length === 0 && store.allEmployees.length > 0 && store.searchTerm.trim()) {
+  <app-no-results [term]="store.searchTerm" />
+} @else if (store.employees.length === 0 && store.allEmployees.length > 0) {
+  <app-empty-state
+    icon="search"
+    [title]="'rosterTree.noMatch.title' | t"
+    [actionLabel]="'rosterTree.filter.clear' | t"
+    (action)="clearFilters()"
+  />
 } @else if (store.employees.length === 0) {
   <app-empty-state
     icon="people"

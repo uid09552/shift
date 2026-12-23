@@ -68,6 +68,8 @@
     </div>
   } @else if (loading) {
     <app-skeleton class="p-5" variant="lines" [rows]="8" />
+  } @else if (rows.length === 0 && searchTerm.trim() && allRows.length > 0) {
+    <app-no-results [term]="searchTerm" />
   } @else if (rows.length === 0) {
     <app-empty-state icon="calendar" [title]="'dayView.empty' | t" />
   } @else {

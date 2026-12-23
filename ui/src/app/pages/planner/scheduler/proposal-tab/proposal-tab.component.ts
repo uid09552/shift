@@ -43,6 +43,7 @@ import { PlanConflict } from '../../../../shared/services/planner.service';
 import { isoDate } from '../plan-inputs';
 import { RosterCell } from '../plan-changes';
 import { SCHEDULER_UNDO_SCOPE, SchedulerStore } from '../scheduler.store';
+import { NoResultsComponent } from '../../../../shared/components/ui/no-results/no-results.component';
 
 interface DayInfo {
   date: Date;
@@ -77,7 +78,7 @@ function monday(d: Date): Date {
 @Component({
   selector: 'app-scheduler-proposal-tab',
   standalone: true,
-  imports: [FormsModule, RouterLink, CalendarNavComponent, CalendarTableComponent, ModalComponent, SkeletonComponent, EmptyStateComponent, ButtonComponent, TranslatePipe],
+  imports: [NoResultsComponent, FormsModule, RouterLink, CalendarNavComponent, CalendarTableComponent, ModalComponent, SkeletonComponent, EmptyStateComponent, ButtonComponent, TranslatePipe],
   templateUrl: './proposal-tab.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
@@ -103,7 +104,7 @@ export class ProposalTabComponent implements OnInit, DoCheck, OnDestroy {
   selectedCellDetail: { rowName: string; date: Date; cell: CalendarTableCellData } | null = null;
   editingAssignment: EditingAssignment | null = null;
 
-  private searchTerm = '';
+  searchTerm = '';
   private searchSub: Subscription | null = null;
   private grids: ProposalGrids | null = null;
   private gridsVersion = -1;
@@ -313,6 +314,11 @@ export class ProposalTabComponent implements OnInit, DoCheck, OnDestroy {
     const grid = filterGrid(this.allGrids[this.viewMode], this.searchTerm);
     if (this.viewMode !== 'employee' || !this.changes.onlyAffected || !this.changes.affectsPublished) return grid;
     return { ...grid, rows: grid.rows.filter((row) => this.changes.isAffected(row.id)) };
+  }
+
+  /** The page search hid every row there is. */
+  get noSearchMatch(): boolean {
+    return !!this.searchTerm.trim() && this.allGrids[this.viewMode].rows.length > 0 && this.currentRows.length === 0;
   }
 
   get currentRows(): CalendarTableRow[] {

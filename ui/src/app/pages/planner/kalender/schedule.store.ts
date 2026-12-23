@@ -118,7 +118,7 @@ export class ScheduleStore implements OnDestroy {
 
   /** Which workstations, shifts, capabilities and people the grid shows (empty = all); a saved view sets them. */
   filters: ScheduleFilters = { ...EMPTY_FILTERS };
-  private searchTerm = '';
+  searchTerm = '';
   /** The address named a view, month or day: a saved default view must not override a link. */
   linkedView = false;
   /** The address carries lens and filters (a link from the weekly roster): it is kept up to date. */

@@ -13,6 +13,8 @@ import { ScheduleEditor } from '../schedule-editor.service';
 import { ScheduleKeyboard } from '../schedule-keyboard.service';
 import { ScheduleSwap } from '../schedule-swap.service';
 import { ScheduleStore } from '../schedule.store';
+import { NoResultsComponent } from '../../../../shared/components/ui/no-results/no-results.component';
+import { EMPTY_FILTERS } from '../schedule-view-state';
 
 /**
  * The Schedule grid inside the page's scroll area: one row per employee and a
@@ -21,7 +23,7 @@ import { ScheduleStore } from '../schedule.store';
  */
 @Component({
   selector: 'app-schedule-grid',
-  imports: [
+  imports: [NoResultsComponent, 
     NgClass,
     TranslatePipe,
     EmptyStateComponent,
@@ -37,6 +39,11 @@ import { ScheduleStore } from '../schedule.store';
 })
 export class ScheduleGridComponent {
   readonly store = inject(ScheduleStore);
+
+  /** Every filter off, the rest of the view as it is. */
+  clearFilters(): void {
+    this.store.applyViewState({ ...this.store.viewState, ...EMPTY_FILTERS });
+  }
   readonly editor = inject(ScheduleEditor);
   readonly swap = inject(ScheduleSwap);
   readonly kb = inject(ScheduleKeyboard);

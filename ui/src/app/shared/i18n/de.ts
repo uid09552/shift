@@ -18,6 +18,8 @@ export const de: Record<TranslationKey, string> = {
   'form.discardMessage': 'Es gibt noch nicht gespeicherte Änderungen. Formular verlassen und verwerfen?',
   'form.discardConfirm': 'Verwerfen',
   'form.saveFailed': 'Speichern fehlgeschlagen: {message}',
+  'search.noResults': 'Keine Treffer für „{term}“',
+  'search.clear': 'Suche leeren',
   'form.fixFields': 'Bitte die markierten Felder korrigieren.',
   'form.wholeNumberMin': 'Bitte eine ganze Zahl ab {min} eingeben.',
   'form.wholeNumberRange': 'Bitte eine ganze Zahl von {min} bis {max} eingeben.',

@@ -19,6 +19,8 @@ export const en = {
   'form.discardMessage': 'You have changes that are not saved yet. Leave the form and discard them?',
   'form.discardConfirm': 'Discard',
   'form.saveFailed': 'Could not save: {message}',
+  'search.noResults': 'No results for “{term}”',
+  'search.clear': 'Clear search',
   'form.fixFields': 'Please correct the marked fields.',
   'form.wholeNumberMin': 'Enter a whole number of {min} or more.',
   'form.wholeNumberRange': 'Enter a whole number from {min} to {max}.',

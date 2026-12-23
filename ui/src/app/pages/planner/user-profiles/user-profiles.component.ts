@@ -20,11 +20,12 @@ import { ConfirmDialogService } from '../../../shared/components/ui/confirm-dial
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { PlannerSettingsService } from '../../../shared/services/planner-settings.service';
+import { NoResultsComponent } from '../../../shared/components/ui/no-results/no-results.component';
 
 @Component({
   selector: 'app-user-profiles',
   standalone: true,
-  imports: [
+  imports: [NoResultsComponent, 
     SkeletonComponent,
     EmptyStateComponent,
     CommonModule,
@@ -128,6 +129,10 @@ import { PlannerSettingsService } from '../../../shared/services/planner-setting
                 <td colspan="5" class="p-0">
                   <app-load-error [message]="'userProfiles.loadFailed' | t" (retry)="loadEmployees()" />
                 </td>
+              </tr>
+            } @else if (employees.length === 0 && !loading && searchQuery.trim() && allEmployees.length > 0) {
+              <tr>
+                <td colspan="5" class="p-0"><app-no-results [term]="searchQuery" /></td>
               </tr>
             } @else if (employees.length === 0 && !loading) {
               <tr>
@@ -259,7 +264,7 @@ export class UserProfilesComponent implements OnInit, OnDestroy {
   defaultWeeklyHours = 40;
 
   // Search
-  private searchQuery = '';
+  searchQuery = '';
   private searchSub!: Subscription;
 
   // Pagination
