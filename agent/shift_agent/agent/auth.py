@@ -108,7 +108,9 @@ def verify_keycloak_token(token: str) -> dict[str, Any] | None:
             signing_key.key,
             algorithms=["RS256"],
             issuer=settings.keycloak_issuer,
-            options={"verify_exp": True, "verify_aud": False},
+            # A token without an expiry would be valid for ever: refuse it,
+            # as the backend does.
+            options={"require": ["exp"], "verify_exp": True, "verify_aud": False},
         )
         allowed = settings.keycloak_allowed_clients
         if allowed and claims.get("azp") not in allowed:

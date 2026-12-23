@@ -9,7 +9,7 @@ It is a complete service: a web app for planners and staff, a REST API, a
 constraint solver that writes the roster, and an assistant you can ask in plain
 language ("who covers the ICU night on Saturday?").
 
-[Documentation](https://uid09552.gitlab.io/shift/) ·
+[Documentation](https://uid09552.github.io/shift/) ·
 [API specification](api/openapi.yaml) ·
 [Contributing](CONTRIBUTING.md) ·
 [License](#license) ·
@@ -186,7 +186,7 @@ and its configuration.
 ## Documentation
 
 The full documentation is published at
-**<https://uid09552.gitlab.io/shift/>** and lives in [`docs/`](docs/):
+**<https://uid09552.github.io/shift/>** and lives in [`docs/`](docs/):
 
 - **For planners:** first steps, creating a plan, how planning works,
   troubleshooting

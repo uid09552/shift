@@ -555,7 +555,11 @@ backend/
 ### Users and roles
 - A user is a **Keycloak** account, not a row in this database; a tenant is a
   Keycloak **organization**, and belonging to one is organization membership
-- Three realm roles: `shift-admin`, `shift-planner`, `shift-viewer`
+- Three realm roles: `shift-admin`, `shift-planner`, `shift-viewer`. The planner area
+  (`/planner/*`, reads included) is for planners and admins
+- A token must carry `exp`, in the backend, the agent and the MCP server alike
+- A delete of something that does not exist (in the tenant) answers 404 and writes no
+  audit entry
 - `shift-admin` alone may add users to their own organization and assign roles
   (`/users`, backed by the Keycloak Admin API — see `services/keycloak.rs`)
 - A login is an employee by its **verified** e-mail or its username
@@ -891,7 +895,10 @@ period's month, or the labor-law averaging window). Read-only: they
 carry recovery days, minimum rest and running streaks across the period start,
 so a night on the 31st still blocks the 1st, and the monthly personal limits count
 the whole calendar month together with `later_shifts` (the confirmed roster after the
-period, to the end of its last month). The agent's plan check follows them.
+period: to the end of its last month and at least 14 days). `later_shifts` bind the
+period's last days as `history` binds the first — rest (also to a shift two days on),
+recovery days, night blocks, days in a row and per week, legal hour windows. The
+agent's plan check and repair follow both.
 
 ### NATS JetStream
 Used for asynchronous task processing:

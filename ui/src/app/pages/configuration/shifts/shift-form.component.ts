@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, of, switchMap, throwError } from 'rxjs';
 
 import { DUTY_TYPES, DutyType, Shift, ShiftService } from '../../../shared/services/shift.service';
 import { NgClass } from '@angular/common';
@@ -437,7 +437,12 @@ export class ShiftFormComponent implements OnInit, DirtyAware {
           }),
         );
       } else if (!wd.enabled && this.loaded?.weekday_times.some((wt) => wt.weekday === i)) {
-        requests.push(this.shiftService.deleteWeekdayTime(id, i));
+        // Already gone — a save retried after a partial failure — is done.
+        requests.push(
+          this.shiftService.deleteWeekdayTime(id, i).pipe(
+            catchError((err) => (err?.status === 404 ? of(null) : throwError(() => err))),
+          ),
+        );
       }
     });
     return requests.length ? forkJoin(requests) : of(null);

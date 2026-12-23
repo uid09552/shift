@@ -20,8 +20,8 @@ export interface ProposalGrid {
 export interface ProposalGrids {
   workstation: ProposalGrid;
   employee: ProposalGrid;
-  /** Shift id → palette index, in order of first appearance. */
-  shiftColors: Map<string, number>;
+  /** Shift id → the shift's own colour, as on the Schedule page. */
+  shiftColors: Map<string, string>;
 }
 
 export type AssignmentStatus = 'assigned' | 'free' | 'unassigned';
@@ -32,23 +32,21 @@ export interface AssignmentChange {
   workstationId: string | null;
 }
 
-const SHIFT_PALETTE = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#84CC16'];
-
-export function shiftColor(index: number): string {
-  return SHIFT_PALETTE[index % SHIFT_PALETTE.length];
-}
+/** A shift deleted since the plan was calculated has no colour of its own. */
+const UNKNOWN_SHIFT_COLOR = '#6B7280';
 
 export function employeePlans(result: OptimizedShiftResultResponse | null): EmployeeDailyPlan[] {
   return (result?.result.employee_plans as EmployeeDailyPlan[] | undefined) ?? [];
 }
 
-export function buildProposalGrids(result: OptimizedShiftResultResponse | null): ProposalGrids {
+export function buildProposalGrids(result: OptimizedShiftResultResponse | null, shifts: Shift[]): ProposalGrids {
   const schedule: DaySchedule[] = result?.result.schedule ?? [];
-  const shiftColors = new Map<string, number>();
+  const shiftColors = new Map<string, string>();
+  const colorOf = (shiftId: string) => shifts.find((s) => s.id === shiftId)?.color || UNKNOWN_SHIFT_COLOR;
   const workstationNames = new Map<string, string>();
   for (const day of schedule) {
     for (const shift of day.shifts) {
-      if (!shiftColors.has(shift.shift_id)) shiftColors.set(shift.shift_id, shiftColors.size);
+      shiftColors.set(shift.shift_id, colorOf(shift.shift_id));
       for (const a of shift.assigned_dates) {
         if (!workstationNames.has(a.workstation_id)) workstationNames.set(a.workstation_id, a.workstation_name);
       }
@@ -67,7 +65,7 @@ export function buildProposalGrids(result: OptimizedShiftResultResponse | null):
           groups.push({
             shiftId: shift.shift_id,
             shiftName: shift.shift_name,
-            shiftColor: shiftColor(shiftColors.get(shift.shift_id) ?? 0),
+            shiftColor: colorOf(shift.shift_id),
             employeeNames: assignments.map((a) => a.employee_name),
             assignments: assignments.map((a) => ({ employeeId: a.employee_id, employeeName: a.employee_name })),
           });
@@ -89,7 +87,7 @@ export function buildProposalGrids(result: OptimizedShiftResultResponse | null):
           groups: [{
             shiftId: entry.shift_id,
             shiftName: entry.shift_name ?? '',
-            shiftColor: shiftColor(shiftColors.get(entry.shift_id) ?? 0),
+            shiftColor: colorOf(entry.shift_id),
             employeeNames: entry.workstation_name ? [entry.workstation_name] : [],
             assignments: [{ employeeId: ep.employee_id, employeeName: ep.employee_name }],
           }],

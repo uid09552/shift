@@ -139,8 +139,7 @@ impl CapabilityService {
         state
             .capability_repo
             .delete_capability(&tenant.0, capability_id)
-            .await
-            .map_err(|_| AppError::Internal)?;
+            .await?;
         audit_log::record(&state, &tenant.0, actor.0, "capability.delete", "capability", Some(capability_id.to_string()), audit_log::deleted_name(name)).await;
         Ok(Json(serde_json::json!({ "message": "Capability deleted successfully" })))
     }

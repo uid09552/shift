@@ -239,6 +239,7 @@ class ShiftPlanner:
         self.mix_rules, self.pair_rules = skill_mix.parse(data)
         self._build_lookups()
         self._load_history()
+        self._load_later()
         self._load_published_roster()
 
         self.model = cp_model.CpModel()
@@ -426,12 +427,12 @@ class ShiftPlanner:
             if (s["id"], wd) in self.shift_wt
         }
         # Net of the shift's break, for the legal hour limits; on call counts 0.
-        self.net_tenths = {
+        self.net_minutes = {
             (s_idx, d_idx): round(
                 legal.working_hours(
                     self.shift_duty[shifts[s_idx]["id"]],
                     legal.net_hours(dur, shifts[s_idx].get("break_minutes")),
-                ) * 10
+                ) * 60
             )
             for (s_idx, d_idx), dur in self.dur_hours.items()
         }
@@ -538,6 +539,8 @@ class ShiftPlanner:
         # e_idx -> {days before the period: net hours in tenths}, for the
         # legal hour windows that reach back before the period.
         self.history_tenths: dict = {}
+        # The same in exact minutes, for the legal limits.
+        self.history_minutes: dict = {}
         # e_idx -> days before the period with a night shift of a block (see
         # max_consecutive_nights), and the first period days on which a block
         # that is already running may only go on without a gap.
@@ -570,9 +573,13 @@ class ShiftPlanner:
             duty = self.shift_duty[sid]
             if legal.counts_as_work(duty):
                 self.history_tenths.setdefault(e_idx, {})[days_before] = self._history_net_tenths(sid, wday)
+                self.history_minutes.setdefault(e_idx, {})[days_before] = self._history_net_minutes(sid, wday)
             else:  # on call: only the minutes actually called in are work
                 self.history_tenths.setdefault(e_idx, {})[days_before] = round(
                     legal.working_hours(duty, 0.0, row.get("called_in_minutes")) * 10
+                )
+                self.history_minutes.setdefault(e_idx, {})[days_before] = round(
+                    legal.working_hours(duty, 0.0, row.get("called_in_minutes")) * 60
                 )
             label = f"{shift_names[sid]} on {day}"
             if (sid, wday) in self.shift_wt:
@@ -594,17 +601,19 @@ class ShiftPlanner:
                     self.history_blocked_days.setdefault(
                         (eid, d_idx), f"recovery day after {label}",
                     )
-            if days_before == 1 and (recovery == 0 or block) and (sid, wday) in self.shift_wt:
-                for s2 in self.shifts:
-                    sid2 = s2["id"]
-                    if (sid2, self.day_wd[0]) not in self.shift_wt:
-                        continue
-                    rest = self._rest_hours(sid, wday, sid2, self.day_wd[0])
-                    rest_needed = legal.needs_rest(duty) and legal.needs_rest(self.shift_duty[sid2])
-                    if rest < 0 or (rest_needed and rest < self._rest_for(e_idx, 0)):
-                        self.history_blocked_shifts.setdefault(
-                            (eid, 0, sid2), f"too little rest after {label}",
-                        )
+            # A long duty can leave too little rest even two days on.
+            if (days_before > 1 or recovery == 0 or block) and (sid, wday) in self.shift_wt:
+                for d_idx in range(min(self.num_days, self._rest_reach() - days_before + 1)):
+                    for s2 in self.shifts:
+                        sid2 = s2["id"]
+                        if (sid2, self.day_wd[d_idx]) not in self.shift_wt:
+                            continue
+                        rest = self._rest_hours(sid, wday, sid2, self.day_wd[d_idx], days_before + d_idx)
+                        rest_needed = legal.needs_rest(duty) and legal.needs_rest(self.shift_duty[sid2])
+                        if rest < 0 or (rest_needed and rest < self._rest_for(e_idx, d_idx)):
+                            self.history_blocked_shifts.setdefault(
+                                (eid, d_idx, sid2), f"too little rest after {label}",
+                            )
 
         for (eid, d_idx, sid), (days_before, reason) in self.history_owed.items():
             # A night followed by another one only passes its recovery on to it.
@@ -618,6 +627,74 @@ class ShiftPlanner:
             used, len(self.history), self.start,
             len(self.history_blocked_days), len(self.history_blocked_shifts),
         )
+
+    def _load_later(self) -> None:
+        """What the confirmed roster after the period (`later_shifts`) already
+        demands of its last days — the mirror image of _load_history: a shift
+        that would still owe recovery days, or leave too little rest, before a
+        confirmed one is ruled out. Streaks, weeks and night blocks over the
+        period end read `later_worked` and `later_nights`."""
+        self.later_worked: dict = {}  # e_idx -> {days after the period end}
+        self.later_nights: dict = {}  # ... those with a night of a block
+        self.later_minutes: dict = {}  # e_idx -> {days after: net minutes}
+        emp_idx = {e["id"]: i for i, e in enumerate(self.employees)}
+        shift_names = {s["id"]: s["name"] for s in self.shifts}
+        for row in self.later_shifts:
+            e_idx = emp_idx.get(row["employee_id"])
+            day = parse_date(row["date"])
+            after = (day - self.end).days
+            if e_idx is None or after <= 0:
+                continue
+            self.later_worked.setdefault(e_idx, set()).add(after)
+            sid = row["shift_id"]
+            if sid not in shift_names:
+                continue
+            eid = row["employee_id"]
+            wday = weekday_num(day, self.holidays)
+            duty = self.shift_duty[sid]
+            if legal.counts_as_work(duty):
+                self.later_minutes.setdefault(e_idx, {})[after] = self._history_net_minutes(sid, wday)
+            night = self._block_night(sid)
+            if night:
+                self.later_nights.setdefault(e_idx, set()).add(after)
+            label = f"{shift_names[sid]} on {day}"
+            day_idx = self.num_days - 1 + after
+            for d_idx in range(max(0, self.num_days - 14), self.num_days):
+                gap = day_idx - d_idx
+                wd1 = self.day_wd[d_idx]
+                for s1 in self.shifts:
+                    sid1 = s1["id"]
+                    if (sid1, wd1) not in self.shift_wt:
+                        continue
+                    recovery = self._shift_recovery_days(sid1, wd1)
+                    block = self._block_night(sid1)
+                    # Nights of one block are settled in _add_night_blocks.
+                    if gap <= recovery and not block:
+                        self.history_blocked_shifts.setdefault(
+                            (eid, d_idx, sid1), f"recovery days needed before {label}",
+                        )
+                        continue
+                    if gap > self._rest_reach() or (sid, wday) not in self.shift_wt:
+                        continue
+                    rest = self._rest_hours(sid1, wd1, sid, wday, gap)
+                    rest_needed = legal.needs_rest(self.shift_duty[sid1]) and legal.needs_rest(duty)
+                    if rest < 0 or (rest_needed and rest < self._rest_on(e_idx, day)):
+                        self.history_blocked_shifts.setdefault(
+                            (eid, d_idx, sid1), f"too little rest before {label}",
+                        )
+
+    def _rest_reach(self) -> int:
+        """How many days apart two shifts can still be too close: a duty ends
+        less than 48 h after the start of its day."""
+        longest = max([self.min_rest, *(p.min_rest_hours for p in self.person.values())])
+        return int(longest // 24) + 2
+
+    def _rest_on(self, e_idx: int, day) -> float:
+        """Minimum rest before a shift on a day outside the period."""
+        if not self.legal:
+            return self.min_rest
+        person = legal.person_rules(self.legal, self.employees[e_idx], day)
+        return max(self.min_rest, person.min_rest_hours)
 
     def _block_night(self, sid: str) -> bool:
         """A night shift that may be worked several nights in a row, with the
@@ -652,12 +729,16 @@ class ShiftPlanner:
                 self.month_weekends.setdefault((e_idx, saturday.year, saturday.month), set()).add(saturday)
 
     def _history_net_tenths(self, sid: str, wday: str) -> int:
-        """Net hours (tenths) of a shift worked before the period. A weekday
-        the shift no longer runs on counts its longest configured day."""
+        """Net hours (tenths) of a shift worked outside the period."""
+        return round(self._history_net_minutes(sid, wday) / 6)
+
+    def _history_net_minutes(self, sid: str, wday: str) -> int:
+        """Net minutes of a shift worked outside the period. A weekday the
+        shift no longer runs on counts its longest configured day."""
         shift = next(s for s in self.shifts if s["id"] == sid)
         times = [self.shift_wt[(sid, wday)]] if (sid, wday) in self.shift_wt else shift["weekday_times"]
         gross = max(_shift_duration_hours(wt) for wt in times)
-        return round(legal.net_hours(gross, shift.get("break_minutes")) * 10)
+        return round(legal.net_hours(gross, shift.get("break_minutes")) * 60)
 
     def _rest_for(self, e_idx: int, d_idx: int) -> float:
         """Minimum rest before a shift on d_idx: the setting, or the law's
@@ -669,10 +750,10 @@ class ShiftPlanner:
         """Why the law rules this employee out of this shift that day, or
         None. A protected group is named by its law, never by its reason."""
         person = self.person.get((e_idx, d_idx))
-        if person is None or (s_idx, d_idx) not in self.net_tenths:
+        if person is None or (s_idx, d_idx) not in self.net_minutes:
             return None
         limit, statute = legal.day_limit(person, self.shift_duty[self.shifts[s_idx]["id"]])
-        if self.net_tenths[s_idx, d_idx] > round(limit * 10):
+        if self.net_minutes[s_idx, d_idx] > round(limit * 60):
             return f"more than {limit:g} h a day ({statute})"
         if person.group is None:
             return None
@@ -691,16 +772,16 @@ class ShiftPlanner:
             or self.history_blocked_shifts.get((eid, d_idx, sid))
         )
 
-    def _rest_hours(self, sid1: str, wd1: str, sid2: str, wd2: str) -> float:
-        """Hours between the end of sid1 on one day and the start of sid2 on
-        the next. A shift whose end_time is at or before its start_time runs
+    def _rest_hours(self, sid1: str, wd1: str, sid2: str, wd2: str, gap: int = 1) -> float:
+        """Hours between the end of sid1 on one day and the start of sid2
+        `gap` days later. A shift whose end_time is at or before its start_time runs
         past midnight; a negative result means the two overlap."""
         start1 = _parse_time_minutes(self.shift_wt[(sid1, wd1)]["start_time"])
         end1 = _parse_time_minutes(self.shift_wt[(sid1, wd1)]["end_time"])
         if end1 <= start1:
             end1 += 24 * 60  # runs into the next day
-        # Day 2 starts 24h after day 1.
-        start2 = 24 * 60 + _parse_time_minutes(self.shift_wt[(sid2, wd2)]["start_time"])
+        # Day 2 starts `gap` days after day 1.
+        start2 = gap * 24 * 60 + _parse_time_minutes(self.shift_wt[(sid2, wd2)]["start_time"])
         return (start2 - end1) / 60.0
 
     def _load_capability_catalog(self, data: dict) -> None:
@@ -1330,9 +1411,21 @@ class ShiftPlanner:
         for (e_idx, d_idx), groups in nights.items():
             for offset in range(1, max(rec for rec, _ in groups) + 1):
                 rd = d_idx + offset
-                if rd >= self.num_days:
-                    break
                 tired = sum(v for rec, vs in groups if rec >= offset for v in vs)
+                if rd >= self.num_days:
+                    # Confirmed after the period: only a night may follow, and
+                    # only in an unbroken block.
+                    after = rd - self.num_days + 1
+                    if after not in self.later_worked.get(e_idx, ()):
+                        continue
+                    later = self.later_nights.get(e_idx, ())
+                    if after not in later:
+                        self.model.Add(tired == 0)
+                    elif rd - 1 < self.num_days:
+                        self.model.Add(tired <= sum(on.get((e_idx, rd - 1), [])))
+                    elif after - 1 not in later:
+                        self.model.Add(tired == 0)
+                    continue
                 tonight = on.get((e_idx, rd), [])
                 other = [
                     v for s_idx, shift in enumerate(self.shifts) if not self._block_night(shift["id"])
@@ -1347,6 +1440,15 @@ class ShiftPlanner:
                 window = [on.get((e_idx, d), []) for d in range(first, first + self.max_nights + 1)]
                 if all(window):
                     self.model.Add(sum(v for day in window for v in day) <= self.max_nights)
+            later = self.later_nights.get(e_idx, set())
+            running = 0
+            while running + 1 in later:
+                running += 1
+            for already in range(1, min(running, self.max_nights) + 1):
+                first = max(0, self.num_days - (self.max_nights - already + 1))
+                window = [v for d in range(first, self.num_days) for v in on.get((e_idx, d), [])]
+                if len(window) > self.max_nights - already:
+                    self.model.Add(sum(window) <= self.max_nights - already)
             before = self.history_nights.get(e_idx, set())
             running = 0
             while running + 1 in before:
@@ -1378,10 +1480,16 @@ class ShiftPlanner:
             worked_before = self.history_worked.get(e_idx, set())
             for monday, week_days in self._calendar_weeks():
                 already = sum(1 for d in range(monday, 0) if -d in worked_before)
+                already += self._later_in_week(e_idx, monday)
                 terms = [var for d_idx in week_days for var in self.vars_by_emp_day.get((e_idx, d_idx), [])]
                 workable = sum(1 for d_idx in week_days if self.vars_by_emp_day.get((e_idx, d_idx)))
                 if terms and already + workable > self.max_weekly:
                     self.model.Add(sum(terms) <= max(0, self.max_weekly - already))
+
+    def _later_in_week(self, e_idx: int, monday: int) -> int:
+        """Confirmed days after the period in the week starting at `monday`."""
+        worked = self.later_worked.get(e_idx, ())
+        return sum(1 for d in range(self.num_days, monday + 7) if d - self.num_days + 1 in worked)
 
     def _limit_min_rest(self) -> None:
         """6) Minimum rest between shifts on consecutive days (configurable).
@@ -1398,8 +1506,8 @@ class ShiftPlanner:
         # computed once globally.
         forbidden_cache: dict = {}
 
-        def _forbidden_transitions(wd1: str, wd2: str, min_rest: float):
-            key = (wd1, wd2, min_rest)
+        def _forbidden_transitions(wd1: str, wd2: str, min_rest: float, gap: int):
+            key = (wd1, wd2, min_rest, gap)
             if key in forbidden_cache:
                 return forbidden_cache[key]
             pairs = []
@@ -1412,12 +1520,12 @@ class ShiftPlanner:
                     sid2 = s2["id"]
                     if (sid2, wd2) not in self.shift_wt:
                         continue
-                    if recovers and not (self._block_night(sid1) and self._block_night(sid2)):
+                    if gap == 1 and recovers and not (self._block_night(sid1) and self._block_night(sid2)):
                         # Already covered, and more strictly: the next day is
                         # off entirely. Shifts with no forced recovery, and
                         # two nights of one block, still need the rest check.
                         continue
-                    rest_hours = self._rest_hours(sid1, wd1, sid2, wd2)
+                    rest_hours = self._rest_hours(sid1, wd1, sid2, wd2, gap)
                     # On-call time is rest time: it needs no rest around it,
                     # but nobody is on two duties at once.
                     rest_needed = legal.needs_rest(self.shift_duty[sid1]) and legal.needs_rest(self.shift_duty[sid2])
@@ -1427,17 +1535,20 @@ class ShiftPlanner:
             return pairs
 
         total_forbidden = 0
+        reach = self._rest_reach()
         for e_idx in range(self.num_emp):
-            for d_idx in range(self.num_days - 1):
-                wd1 = self.day_wd[d_idx]
-                wd2 = self.day_wd[d_idx + 1]
-                for s1_idx, s2_idx in _forbidden_transitions(wd1, wd2, self._rest_for(e_idx, d_idx + 1)):
-                    late_vars = self.vars_by_emp_day_shift.get((e_idx, d_idx, s1_idx))
-                    early_vars = self.vars_by_emp_day_shift.get((e_idx, d_idx + 1, s2_idx))
-                    if not late_vars or not early_vars:
-                        continue
-                    self.model.Add(sum(late_vars) + sum(early_vars) <= 1)
-                    total_forbidden += 1
+            for gap in range(1, reach + 1):
+                for d_idx in range(self.num_days - gap):
+                    d2 = d_idx + gap
+                    for s1_idx, s2_idx in _forbidden_transitions(
+                        self.day_wd[d_idx], self.day_wd[d2], self._rest_for(e_idx, d2), gap,
+                    ):
+                        late_vars = self.vars_by_emp_day_shift.get((e_idx, d_idx, s1_idx))
+                        early_vars = self.vars_by_emp_day_shift.get((e_idx, d2, s2_idx))
+                        if not late_vars or not early_vars:
+                            continue
+                        self.model.Add(sum(late_vars) + sum(early_vars) <= 1)
+                        total_forbidden += 1
 
         if total_forbidden:
             logger.info(
@@ -1480,6 +1591,20 @@ class ShiftPlanner:
                 else:
                     if days_in_period > allowed:
                         self.model.Add(sum(window_terms) <= allowed)
+
+            # ... and windows that end after it: with every day outside the
+            # period worked, at least one inside has to stay free.
+            worked_after = self.later_worked.get(e_idx, set())
+            for last in range(self.num_days, self.num_days + self.max_consec):
+                first = last - self.max_consec
+                inside = range(max(first, 0), self.num_days)
+                outside_free = any(d - self.num_days + 1 not in worked_after for d in range(self.num_days, last + 1)) or any(
+                    -d not in worked_before for d in range(first, 0)
+                )
+                if outside_free or not all(self.vars_by_emp_day.get((e_idx, d)) for d in inside):
+                    continue
+                terms = [v for d in inside for v in self.vars_by_emp_day[e_idx, d]]
+                self.model.Add(sum(terms) <= len(inside) - 1)
 
     def _limit_personal_nights_and_weekends(self) -> None:
         """8) Personal limits: max_nights_per_month and max_weekends_per_month,
@@ -1574,18 +1699,19 @@ class ShiftPlanner:
         if not self.legal:
             return
         window = self.legal.averaging_weeks * 7
-        cap = round(self.legal.average_week_hours * self.legal.averaging_weeks * 10)
+        cap = round(self.legal.average_week_hours * self.legal.averaging_weeks * 60)
         # (e_idx, d_idx) -> net-hour terms, and the longest shift they could work.
         hour_terms: dict = {}
         longest: dict = {}
         for (e_idx, d_idx, s_idx), shift_vars in self.vars_by_emp_day_shift.items():
-            tenths = self.net_tenths[s_idx, d_idx]
-            hour_terms.setdefault((e_idx, d_idx), []).extend(tenths * v for v in shift_vars)
-            longest[e_idx, d_idx] = max(longest.get((e_idx, d_idx), 0), tenths)
+            minutes = self.net_minutes[s_idx, d_idx]
+            hour_terms.setdefault((e_idx, d_idx), []).extend(minutes * v for v in shift_vars)
+            longest[e_idx, d_idx] = max(longest.get((e_idx, d_idx), 0), minutes)
 
         for e_idx in range(self.num_emp):
-            before = self.history_tenths.get(e_idx, {})
-            prefix: list = []  # prefix[d] = net tenths worked on days 0..d, built when first needed
+            before = self.history_minutes.get(e_idx, {})
+            after = self.later_minutes.get(e_idx, {})
+            prefix: list = []  # prefix[d] = net minutes worked on days 0..d, built when first needed
 
             def _prefix_sums(e_idx=e_idx, prefix=prefix) -> list:
                 """Running totals of the person's planned hours: a window is then
@@ -1603,9 +1729,11 @@ class ShiftPlanner:
                         running = total
                 return prefix
 
-            def _cap(first: int, last: int, limit: int, e_idx=e_idx, before=before, prefix_sums=_prefix_sums) -> None:
-                """sum over days first..last (period indices; < 0 = history) <= limit."""
+            def _cap(first: int, last: int, limit: int, e_idx=e_idx, before=before, after=after, prefix_sums=_prefix_sums) -> None:
+                """sum over days first..last (period indices; < 0 = history,
+                beyond the period = later shifts) <= limit."""
                 worked_before = sum(before.get(-d, 0) for d in range(first, min(0, last + 1)))
+                worked_before += sum(after.get(d - self.num_days + 1, 0) for d in range(self.num_days, last + 1))
                 days = range(max(first, 0), min(last, self.num_days - 1) + 1)
                 if worked_before + sum(longest.get((e_idx, d), 0) for d in days) <= limit:
                     return  # cannot be exceeded
@@ -1615,22 +1743,24 @@ class ShiftPlanner:
                 inside = running[days[-1]] - (running[days[0] - 1] if days[0] > 0 else 0)
                 self.model.Add(inside <= max(0, limit - worked_before))
 
-            for last in range(self.num_days):
+            ends = self.num_days + (max(after) if after else 0)  # windows reaching confirmed days
+            for last in range(ends):
                 _cap(last - window + 1, last, cap)
 
-            groups = {d_idx: self.person[e_idx, d_idx] for d_idx in range(self.num_days)}
+            groups = {d_idx: self.person[e_idx, min(d_idx, self.num_days - 1)] for d_idx in range(ends)}
             if any(p.max_double_week_hours for p in groups.values()):
-                for last in range(self.num_days):
+                for last in range(ends):
                     person = groups[last]
                     if person.max_double_week_hours:
-                        _cap(last - 13, last, round(person.max_double_week_hours * 10))
+                        _cap(last - 13, last, round(person.max_double_week_hours * 60))
 
             for monday in sorted({d_idx - self.days[d_idx].weekday() for d_idx in range(self.num_days)}):
                 person = groups[max(monday, 0)]
                 if person.max_week_hours:
-                    _cap(monday, monday + 6, round(person.max_week_hours * 10))
+                    _cap(monday, monday + 6, round(person.max_week_hours * 60))
                 if person.max_week_days:
                     already = sum(1 for d in range(monday, 0) if -d in self.history_worked.get(e_idx, set()))
+                    already += self._later_in_week(e_idx, monday)
                     day_terms = [
                         v for d in range(max(monday, 0), min(monday + 6, self.num_days - 1) + 1)
                         for v in self.vars_by_emp_day.get((e_idx, d), [])
@@ -1670,8 +1800,13 @@ class ShiftPlanner:
                     left = max(0, legal.max_worked_sundays(year, min_free) - int(already.get(str(year)) or 0))
                     if len(terms) > left:
                         self.model.Add(sum(terms) <= left)
-            if not 0 < self.max_weekly <= 5:  # five days a week always leave enough
-                self._add_replacement_rest(e_idx, duties, worked_before.get(e_idx, set()))
+            before = worked_before.get(e_idx, set())
+            # Five days a week always leave enough — unless a public holiday
+            # takes one of the free days a Sunday could be made up on.
+            first = min(before) if before else self.start
+            holiday = any(first <= h <= self.end for h in self.holidays)
+            if holiday or not 0 < self.max_weekly <= 5:
+                self._add_replacement_rest(e_idx, duties, before)
 
     def _add_replacement_rest(self, e_idx: int, duties: dict, before: set) -> None:
         """In every span from the day after a worked Sunday or holiday to a

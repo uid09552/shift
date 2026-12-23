@@ -444,7 +444,7 @@ impl EmployeeRepository for DieselEmployeeRepository {
                     .first::<String>(conn)
                     .optional()?
                 else {
-                    return Ok(());
+                    return Err(AppError::NotFound);
                 };
                 rostertracking::release_roster_entries(conn, RosterReference::Employee, id, &name)?;
                 diesel::delete(
@@ -608,13 +608,16 @@ impl CapabilityRepository for DieselCapabilityRepository {
                 .execute(&mut conn)
                 .map_err(|_| AppError::DbError)?;
             // Then delete the capability itself
-            diesel::delete(
+            let removed = diesel::delete(
                 capabilities::table
                     .filter(capabilities::id.eq(id))
                     .filter(capabilities::tenant_id.eq(&tenant_id)),
             )
                 .execute(&mut conn)
                 .map_err(|_| AppError::DbError)?;
+            if removed == 0 {
+                return Err(AppError::NotFound);
+            }
             Ok(())
         })
         .await.map_err(|_| AppError::Internal)?
@@ -978,7 +981,7 @@ impl crate::repository::domain::WorkstationRepository for DieselWorkstationRepos
                     .first::<String>(conn)
                     .optional()?
                 else {
-                    return Ok(());
+                    return Err(AppError::NotFound);
                 };
                 rostertracking::release_roster_entries(conn, RosterReference::Workstation, id, &name)?;
                 diesel::delete(

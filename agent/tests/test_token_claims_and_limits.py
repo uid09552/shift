@@ -1,14 +1,17 @@
 """Who a token may come from, and how often one user may call the model."""
 
+import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from shift_agent.agent import auth, server
 from shift_agent.config import settings
+from shift_agent.mcp import server as mcp_server
 
 ISSUER = "https://shift.example/auth/realms/shift"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -68,3 +71,28 @@ def test_a_user_gets_their_calls_per_minute_and_no_more(monkeypatch):
     assert refused.status_code == 429
     assert int(refused.headers["Retry-After"]) > 0
     assert chat("u2").status_code == 400
+
+
+def _without_expiry(**claims):
+    return jwt.encode({"sub": "u1", **claims}, KEY, algorithm="RS256")
+
+
+def test_a_token_without_an_expiry_is_refused(monkeypatch):
+    _configure(monkeypatch, keycloak_issuer=ISSUER, keycloak_allowed_clients=("shift-gateway",))
+    claims = {"iss": ISSUER, "azp": "shift-gateway"}
+
+    assert auth.verify_keycloak_token(_token(**claims)) is not None
+    assert auth.verify_keycloak_token(_without_expiry(**claims)) is None
+
+
+def test_the_tool_server_refuses_it_too(monkeypatch):
+    monkeypatch.setattr(mcp_server, "settings", replace(settings, keycloak_allowed_clients=()))
+    verifier = mcp_server._ClientCheckingVerifier(
+        public_key=KEY.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        ).decode(),
+        issuer=ISSUER,
+    )
+
+    assert asyncio.run(verifier.load_access_token(_token(iss=ISSUER))) is not None
+    assert asyncio.run(verifier.load_access_token(_without_expiry(iss=ISSUER))) is None

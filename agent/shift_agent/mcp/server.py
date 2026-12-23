@@ -61,10 +61,14 @@ def _client() -> httpx.AsyncClient:
 
 
 class _ClientCheckingVerifier(JWTVerifier):
-    """A JWTVerifier that also refuses tokens issued to other clients (`azp`)."""
+    """A JWTVerifier that also refuses tokens issued to other clients (`azp`)
+    and tokens without an expiry, which would be valid for ever."""
 
     async def load_access_token(self, token: str):
         access = await super().load_access_token(token)
+        if access is not None and access.claims.get("exp") is None:
+            logger.warning("Refusing a token without an expiry")
+            return None
         allowed = settings.keycloak_allowed_clients
         if access is not None and allowed and access.claims.get("azp") not in allowed:
             logger.warning("Refusing a token issued to a client that is not accepted")

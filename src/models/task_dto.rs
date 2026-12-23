@@ -97,7 +97,8 @@ pub struct TaskDTO {
     // morning, a streak of working days already running.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<HistoryShiftTask>,
-    // The confirmed roster after the period, to the end of its last month: with
+    // The confirmed roster after the period, to the end of its last month and at
+    // least 14 days: its rest rules bind the period's last days, and with
     // `history` it uses up the monthly personal limits.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub later_shifts: Vec<HistoryShiftTask>,

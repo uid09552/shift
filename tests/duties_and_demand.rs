@@ -331,7 +331,7 @@ async fn the_optimizer_hears_about_the_whole_month_around_the_period() {
         input[key].as_array().map(|rows| rows.iter().map(|r| r["date"].as_str().unwrap().to_string()).collect()).unwrap_or_default()
     };
     assert_eq!(dates("history"), ["2099-06-01"], "back to the first of the month, not only 14 days");
-    assert_eq!(dates("later_shifts"), ["2099-06-30"], "to the end of the month, the period itself left out");
+    assert_eq!(dates("later_shifts"), ["2099-06-30", "2099-07-01"], "past the month end, the period itself left out");
     cleanup(&app);
 }
 

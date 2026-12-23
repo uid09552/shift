@@ -106,16 +106,25 @@ impl RoleContext {
         !self.0.is_empty()
     }
 
-    /// Whether the roles cover `method` on `path`. Safe methods need any known role.
+    /// Whether the roles cover `method` on `path`. Safe methods need any known
+    /// role, except under `/planner`, which is for planners and admins.
     /// Mutations need `shift-planner` or `shift-admin`, except on self-service paths,
     /// where any reader passes here and the handler enforces ownership.
     fn allows(&self, method: &Method, path: &str) -> bool {
         match *method {
+            // Proposals and solver runs are the planners' work: unpublished,
+            // and about everyone.
+            _ if is_planner_path(path) => self.can_write(),
             Method::GET | Method::HEAD | Method::OPTIONS => self.can_read(),
             _ if is_self_service_path(path) => self.can_read(),
             _ => self.can_write(),
         }
     }
+}
+
+/// Whether `path` belongs to the planner area (`/planner/…`), reads included.
+fn is_planner_path(path: &str) -> bool {
+    path.split('/').any(|segment| segment == "planner")
 }
 
 /// Whether `path` is one a `shift-viewer` may mutate for their own records.
