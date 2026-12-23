@@ -36,9 +36,13 @@ struct CachedKeys {
 }
 
 /// Verifies access tokens (signature, `exp`, `nbf`, `iat`) against the identity
-/// provider's JWKS. The issuer is deliberately not checked.
+/// provider's JWKS, and who issued them for which client where that is configured.
 pub struct TokenVerifier {
     jwks_url: String,
+    /// The `iss` a token must carry: the realm's public URL. None = not checked.
+    issuer: Option<String>,
+    /// The clients (`azp`) whose tokens are taken. Empty = not checked.
+    clients: Vec<String>,
     http: reqwest::Client,
     cache: RwLock<Option<CachedKeys>>,
 }
@@ -49,7 +53,15 @@ impl TokenVerifier {
             .timeout(Duration::from_secs(5))
             .build()
             .unwrap_or_default();
-        Self { jwks_url, http, cache: RwLock::new(None) }
+        Self { jwks_url, issuer: None, clients: Vec::new(), http, cache: RwLock::new(None) }
+    }
+
+    /// Accept only tokens from `issuer` that were issued to one of `clients`
+    /// (comma-separated). An empty value leaves that check off.
+    pub fn expecting(mut self, issuer: &str, clients: &str) -> Self {
+        self.issuer = Some(issuer.trim().to_string()).filter(|i| !i.is_empty());
+        self.clients = clients.split(',').map(str::trim).filter(|c| !c.is_empty()).map(String::from).collect();
+        self
     }
 
     /// The verified claims of `token` (an optional `Bearer ` prefix is accepted).
@@ -66,9 +78,14 @@ impl TokenVerifier {
         let mut validation = Validation::new(header.alg);
         validation.leeway = 30;
         validation.validate_nbf = true;
-        // Keycloak access tokens carry client-specific audiences ("account").
+        // Keycloak's `aud` names resource servers ("account", or nothing); the
+        // client a token was issued to is `azp`, checked below.
         validation.validate_aud = false;
         validation.set_required_spec_claims(&["exp"]);
+        if let Some(issuer) = &self.issuer {
+            validation.set_issuer(&[issuer]);
+            validation.set_required_spec_claims(&["exp", "iss"]);
+        }
 
         let claims = decode::<serde_json::Value>(token, &key, &validation)
             .map(|data| data.claims)
@@ -78,6 +95,12 @@ impl TokenVerifier {
             let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
             if iat > now + validation.leeway as i64 {
                 return Err(TokenError::Invalid("issued in the future (iat)".into()));
+            }
+        }
+        if !self.clients.is_empty() {
+            let azp = claims.get("azp").and_then(|v| v.as_str()).unwrap_or_default();
+            if !self.clients.iter().any(|client| client == azp) {
+                return Err(TokenError::Invalid("issued to a client this service does not accept (azp)".into()));
             }
         }
         Ok(claims)

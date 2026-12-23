@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use uuid::Uuid;
+use crate::services::ownership;
 use crate::errors::AppError;
 use crate::validation;
 use crate::repository::AppState;
@@ -408,6 +409,9 @@ impl EmployeeService {
             .parse::<Uuid>()
             .map_err(|_| AppError::Validation("Invalid 'shift_id' UUID".into()))?;
 
+        ownership::employee_in_path(&state, &tenant.0, employee_id).await?;
+        ownership::shift(&state, &tenant.0, Some(shift_id)).await?;
+
         state
             .employee_repo
             .add_employee_available_shift(&tenant.0, employee_id, shift_id)
@@ -439,7 +443,7 @@ impl EmployeeService {
     /// POST /employees/import/preview — how an upload would be read, nothing written.
     pub async fn preview_import(_tenant: TenantContext, multipart: Multipart) -> Result<Json<Value>, AppError> {
         let upload = xlsx_io::extract_upload(multipart).await?;
-        let preview = xlsx_io::preview(&upload.file, IMPORT_FIELDS, upload.sheet.as_deref())?;
+        let preview = xlsx_io::parse(move || xlsx_io::preview(&upload.file, IMPORT_FIELDS, upload.sheet.as_deref())).await?;
         // Nothing the dialog offers can make an old monthly column usable.
         refuse_old_hours_column(preview.columns.iter().map(|c| &c.header))?;
         Ok(Json(serde_json::to_value(preview).unwrap()))
@@ -452,7 +456,7 @@ impl EmployeeService {
         multipart: Multipart,
     ) -> Result<Json<Value>, AppError> {
         let upload = xlsx_io::extract_upload(multipart).await?;
-        let table = xlsx_io::read_mapped(&upload.file, IMPORT_FIELDS, upload.mapping.as_ref())?;
+        let table = xlsx_io::parse(move || xlsx_io::read_mapped(&upload.file, IMPORT_FIELDS, upload.mapping.as_ref())).await?;
         // Wherever it sits, and whatever the user assigned.
         refuse_old_hours_column(&table.headers)?;
 

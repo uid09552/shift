@@ -8,6 +8,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use uuid::Uuid;
 
+use crate::services::ownership;
 use crate::errors::AppError;
 use crate::validation;
 use crate::repository::AppState;
@@ -346,6 +347,9 @@ impl WorkstationService {
             .parse::<Uuid>()
             .map_err(|_| AppError::Validation("Invalid 'capability_id' UUID".into()))?;
 
+        ownership::workstation(&state, &tenant.0, Some(workstation_id)).await?;
+        ownership::capability(&state, &tenant.0, capability_id).await?;
+
         state
             .workstation_repo
             .add_required_capability(&tenant.0, workstation_id, capability_id)
@@ -378,7 +382,7 @@ impl WorkstationService {
     /// POST /workstations/import/preview — how an upload would be read, nothing written.
     pub async fn preview_import(_tenant: TenantContext, multipart: Multipart) -> Result<Json<Value>, AppError> {
         let upload = xlsx_io::extract_upload(multipart).await?;
-        let preview = xlsx_io::preview(&upload.file, IMPORT_FIELDS, upload.sheet.as_deref())?;
+        let preview = xlsx_io::parse(move || xlsx_io::preview(&upload.file, IMPORT_FIELDS, upload.sheet.as_deref())).await?;
         Ok(Json(serde_json::to_value(preview).unwrap()))
     }
 
@@ -389,7 +393,7 @@ impl WorkstationService {
         multipart: Multipart,
     ) -> Result<Json<Value>, AppError> {
         let upload = xlsx_io::extract_upload(multipart).await?;
-        let table = xlsx_io::read_mapped(&upload.file, IMPORT_FIELDS, upload.mapping.as_ref())?;
+        let table = xlsx_io::parse(move || xlsx_io::read_mapped(&upload.file, IMPORT_FIELDS, upload.mapping.as_ref())).await?;
 
         let cap_by_name: HashMap<String, Uuid> = state
             .capability_repo

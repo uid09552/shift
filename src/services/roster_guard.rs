@@ -27,7 +27,7 @@ use crate::errors::AppError;
 use crate::repository::domain::{month_start, ChangeSource, MonthStatus, PlannerSettingsRepository};
 use crate::repository::AppState;
 use crate::services::audit_log::AuditActor;
-use crate::services::tenant::{RoleContext, UserContext};
+use crate::services::tenant::RoleContext;
 
 pub const REASON_HEADER: &str = "x-change-reason";
 pub const SOURCE_HEADER: &str = "x-change-source";
@@ -151,9 +151,7 @@ impl FromRequestParts<AppState> for RosterChange {
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let roles = RoleContext::from_request_parts(parts, state).await?;
         let actor = AuditActor::from_request_parts(parts, state).await.map_err(|_| StatusCode::UNAUTHORIZED)?;
-        // The gateway's x-userinfo name, else the token's — as shift swaps name their actor.
-        let user = UserContext::from_request_parts(parts, state).await.unwrap_or_default();
-        let actor = actor.0.or(user.username).or(user.email).or(user.subject);
+        let actor = actor.0;
         let header = |name: &str| {
             parts
                 .headers

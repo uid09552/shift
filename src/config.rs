@@ -85,14 +85,23 @@ pub struct AgentConfig {
     pub url: String,
 }
 
-/// How access tokens are verified (signature, expiry, issue date). Env:
-/// `SHIFT_AUTH__JWKS_URL`.
+/// How access tokens are verified (signature, expiry, issue date, issuer,
+/// client). Env: `SHIFT_AUTH__JWKS_URL`, `SHIFT_AUTH__ISSUER`,
+/// `SHIFT_AUTH__CLIENTS`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AuthConfig {
     /// Keycloak's JWKS endpoint. Empty = derived from `keycloak.url` and
     /// `keycloak.realm`; with neither set, every request is refused outside dev mode.
     #[serde(default)]
     pub jwks_url: String,
+    /// The `iss` of accepted tokens: the realm's public URL, e.g.
+    /// `https://shift.example/auth/realms/shift`. Empty = not checked.
+    #[serde(default)]
+    pub issuer: String,
+    /// Comma-separated clients (`azp`) whose tokens are accepted. Empty = any
+    /// client of the realm.
+    #[serde(default)]
+    pub clients: String,
 }
 
 /// Where public holidays are fetched from (the api-feiertage.de JSON format)
@@ -151,6 +160,16 @@ pub struct ServerConfig {
     pub port: u16,
     pub listen: String,
     pub verbose: bool,
+    /// Solver runs one organization may start per minute; 0 = no limit.
+    /// Env: `SHIFT_SERVER__SOLVER_RUNS_PER_MINUTE`.
+    #[serde(default = "default_solver_runs_per_minute")]
+    pub solver_runs_per_minute: usize,
+}
+
+pub const DEFAULT_SOLVER_RUNS_PER_MINUTE: usize = 10;
+
+fn default_solver_runs_per_minute() -> usize {
+    DEFAULT_SOLVER_RUNS_PER_MINUTE
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -188,6 +207,12 @@ pub struct DatabaseConfig {
 pub struct BrokerConfig {
     pub host: String,
     pub port: u16,
+    /// Login for a NATS server that asks for one. Env: `SHIFT_BROKER__USER`,
+    /// `SHIFT_BROKER__PASSWORD`. No password, no login.
+    #[serde(default)]
+    pub user: Option<String>,
+    #[serde(default)]
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -273,6 +298,7 @@ impl Default for Config {
                 port: 8080,
                 listen: "127.0.0.1".to_string(),
                 verbose: false,
+                solver_runs_per_minute: DEFAULT_SOLVER_RUNS_PER_MINUTE,
             },
             database: DatabaseConfig {
                 url: "postgresql://shift_user:shift_password@localhost:5432/shift".to_string(),
@@ -285,6 +311,8 @@ impl Default for Config {
             broker: BrokerConfig {
                 host: "127.0.0.1".to_string(),
                 port: 4222,
+                user: None,
+                password: None,
             },
             optimizer: OptimizerConfig {
                 url: "http://localhost:8888".to_string(),

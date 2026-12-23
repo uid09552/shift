@@ -210,8 +210,9 @@ curl -X POST http://localhost:8899/api/v1/chat \
 }
 ```
 
-With no Keycloak configured (`KEYCLOAK_JWKS_URL` / `KEYCLOAK_REALM_URL` unset)
-the endpoint accepts unauthenticated requests — development only.
+Every request needs a token, and one that cannot be verified is refused. To work
+without a Keycloak, set `SHIFT_AUTH_DISABLED=true` for the agent and the MCP
+server — development only.
 
 # The token chain
 

@@ -304,8 +304,9 @@ make mcp-token   # fetch an access token (client credentials grant) to curl it w
 
 ### Chat API with Keycloak auth
 
-When `KEYCLOAK_JWKS_URL` (or `KEYCLOAK_REALM_URL`) is configured, every
-`POST /api/v1/chat` request must include a valid Keycloak bearer token:
+Every `POST /api/v1/chat` request must include a valid Keycloak bearer token; one
+that cannot be verified is refused. Without a Keycloak, set
+`SHIFT_AUTH_DISABLED=true` for the agent and the MCP server (development only).
 
 ```bash
 # Get a token from Keycloak
@@ -374,8 +375,7 @@ uv run shift-agent fix <result-id> -i "take Anna off Thursday"
 uv run shift-agent fix <result-id> --strategy resolve --dry-run
 ```
 
-In dev mode (no Keycloak configured), the endpoint accepts requests without
-authentication.
+`SHIFT_AUTH_DISABLED=true` accepts any token and checks none.
 
 ## Extending
 

@@ -61,4 +61,8 @@ ENV APP_VERSION=$APP_VERSION GIT_COMMIT=$GIT_COMMIT BUILD_DATE=$BUILD_DATE
 
 
 # Run the NATS JetStream subscriber
+# Not root: the service only reads its own files. A home directory for the
+# libraries that keep a cache there.
+RUN useradd --system --uid 10001 --create-home shift
+USER 10001
 CMD ["python", "-m", "shift_planner", "nats", "--broker-url", "nats://nats:4222"]

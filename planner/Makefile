@@ -3,6 +3,9 @@
 # Default target
 all: install
 
+# The broker of `make db-up` asks for a login.
+export NATS_PASSWORD ?= $(shell sed -n 's/^NATS_PASSWORD=//p' ../deploy/.env 2>/dev/null)
+
 # Install uv if not present, then sync dependencies
 install:
 	@which uv > /dev/null 2>&1 || (curl -LsSf https://astral.sh/uv/install.sh | sh)

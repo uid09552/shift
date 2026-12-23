@@ -40,6 +40,10 @@ run:
 
 # Run your CLI serve command with optional args
 # Usage: make serve PORT=3000 LISTEN=0.0.0.0 VERBOSE=1 DEV=1 TENANT_ID=0
+# The broker of `make db-up` asks for a login; the backend and planner started
+# from here take it from deploy/.env.
+export SHIFT_BROKER__PASSWORD ?= $(shell sed -n 's/^NATS_PASSWORD=//p' deploy/.env 2>/dev/null)
+
 .PHONY: serve
 serve:
 	cargo run -- serve \

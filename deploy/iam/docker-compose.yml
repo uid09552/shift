@@ -72,8 +72,8 @@ services:
       - ./docker-entrypoint.sh:/docker-entrypoint-wrapper.sh:ro
     entrypoint: ["/bin/bash", "/docker-entrypoint-wrapper.sh"]
     ports:
-      - "8080:8080"
-      - "9000:9000"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9000:9000"
     networks:
       - backend
       - dev_backend

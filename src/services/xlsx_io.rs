@@ -1,15 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::io::Cursor;
 
 use axum::body::Bytes;
 use axum::extract::Multipart;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use calamine::{open_workbook_auto_from_rs, Data, Reader};
+use calamine::{Data, Reader};
 use rust_xlsxwriter::{Format, Workbook};
 use serde::{Deserialize, Serialize};
 
 use crate::errors::AppError;
+use crate::services::spreadsheet_limits;
 
 /// Builds an empty `.xlsx` template with a single bold header row.
 pub fn build_template(headers: &[&str]) -> Result<Vec<u8>, AppError> {
@@ -83,14 +83,11 @@ impl SheetData {
     }
 }
 
-const NOT_A_WORKBOOK: &str = "Could not read the uploaded file as a spreadsheet (.xlsx, .xls, .xlsb or .ods)";
-
 /// Reads `wanted` (the first sheet when `None`) of a workbook in any of the
 /// formats calamine recognises. The format is taken from the content, never
 /// from a file name.
 pub fn read_sheet(bytes: &[u8], wanted: Option<&str>) -> Result<SheetData, AppError> {
-    let mut workbook =
-        open_workbook_auto_from_rs(Cursor::new(bytes)).map_err(|_| AppError::Validation(NOT_A_WORKBOOK.into()))?;
+    let mut workbook = spreadsheet_limits::open(bytes)?;
 
     let names = workbook.sheet_names();
     let name = match wanted {
@@ -105,6 +102,7 @@ pub fn read_sheet(bytes: &[u8], wanted: Option<&str>) -> Result<SheetData, AppEr
             .ok_or_else(|| AppError::Validation("Uploaded workbook has no sheets".into()))?,
     };
 
+    spreadsheet_limits::check_sheet(&mut workbook, &name)?;
     let range = workbook
         .worksheet_range(&name)
         .map_err(|_| AppError::Validation("Could not read worksheet".into()))?;
@@ -123,6 +121,16 @@ pub fn read_sheet(bytes: &[u8], wanted: Option<&str>) -> Result<SheetData, AppEr
     }));
 
     Ok(SheetData { name, names, rows })
+}
+
+/// Parsing is CPU and memory work: it runs off the async workers, and only two
+/// uploads at a time, so imports cannot add up.
+pub async fn parse<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, AppError> + Send + 'static,
+) -> Result<T, AppError> {
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    let _slot = SLOTS.acquire().await.map_err(|_| AppError::Internal)?;
+    tokio::task::spawn_blocking(work).await.map_err(|_| AppError::Internal)?
 }
 
 /// A spreadsheet upload: the `file`, and optionally the `sheet` to read and the
@@ -620,6 +628,66 @@ mod tests {
     fn a_file_that_is_not_a_workbook_is_refused() {
         let message = refusal(read_sheet(b"%PDF-1.7 not a spreadsheet", None));
         assert!(message.contains("spreadsheet"), "{message}");
+    }
+
+    fn zipped(files: &[(&str, &str)]) -> Vec<u8> {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, content) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(content.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn ods(rows: &str) -> Vec<u8> {
+        let content = format!(
+            "<office:document-content xmlns:office=\"o\" xmlns:table=\"t\" xmlns:text=\"x\">\
+             <office:body><office:spreadsheet><table:table table:name=\"S\">{rows}</table:table>\
+             </office:spreadsheet></office:body></office:document-content>"
+        );
+        zipped(&[
+            ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+            ("META-INF/manifest.xml", "<manifest:manifest xmlns:manifest=\"m\"/>"),
+            ("content.xml", &content),
+        ])
+    }
+
+    const ODS_CELL: &str = "<table:table-cell office:value-type=\"string\"><text:p>Name</text:p></table:table-cell>";
+
+    #[test]
+    fn two_cells_far_apart_are_refused_however_small_the_file_is() {
+        let mut book = Workbook::new();
+        let sheet = book.add_worksheet();
+        sheet.write_string(0, 0, "a").unwrap();
+        sheet.write_string(1_000_000, 16_000, "b").unwrap();
+        let bytes = book.save_to_buffer().unwrap();
+        assert!(refusal(read_sheet(&bytes, None)).contains("too large"));
+    }
+
+    #[test]
+    fn a_workbook_that_unpacks_to_too_much_is_refused() {
+        let bytes = zipped(&[("xl/workbook.xml", &" ".repeat(21 * 1024 * 1024))]);
+        assert!(bytes.len() < 100_000);
+        assert!(refusal(read_sheet(&bytes, None)).contains("too large"));
+    }
+
+    #[test]
+    fn an_ods_row_repeated_a_million_times_is_refused() {
+        let bytes = ods(&format!(
+            "<table:table-row table:number-rows-repeated=\"1000000\">{ODS_CELL}</table:table-row>"
+        ));
+        assert!(refusal(read_sheet(&bytes, None)).contains("too large"));
+    }
+
+    #[test]
+    fn the_empty_repeats_that_office_programs_write_are_fine() {
+        let bytes = ods(&format!(
+            "<table:table-row>{ODS_CELL}<table:table-cell table:number-columns-repeated=\"16383\"/></table:table-row>\
+             <table:table-row table:number-rows-repeated=\"1048575\">\
+             <table:table-cell table:number-columns-repeated=\"16384\"/></table:table-row>"
+        ));
+        assert_eq!(read_sheet(&bytes, None).unwrap().rows, [["Name"]]);
     }
 
     #[test]

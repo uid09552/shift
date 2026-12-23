@@ -71,9 +71,12 @@ pinned in the Compose file itself because they depend on it:
 
 `.env` files are gitignored; only the `.example` templates are tracked.
 
+Only the gateway (ports 80 and 443) is reachable from other machines; every other
+published port is bound to `127.0.0.1`. The message broker asks for a login
+(`NATS_PASSWORD`), so pull matching images when upgrading.
+
 `make init` (also in `release/`) creates them and fills every empty secret with a
-random value: the `shift-gateway` client secret, the gateway's session secret and
-Keycloak's passwords. No secret has a default, so Compose refuses to start without
+random value: the `shift-gateway` client secret, the gateway's session secret, the broker's password and Keycloak's passwords. No secret has a default, so Compose refuses to start without
 them. Running it again changes nothing that is set.
 
 !!! warning "Upgrading a stack that ran on the old defaults"
@@ -102,8 +105,9 @@ service's `OTEL_SERVICE_NAME` is pinned in the Compose file. See
 importing `deploy/iam/realm-shift.json`. It is separate from the main stack so
 the IdP can be brought up and torn down independently.
 
-`deploy/gateway/` holds the APISIX configuration used in standalone mode, plus
-mkcert certificates for local HTTPS on `lvh.me`.
+`deploy/gateway/` holds the APISIX configuration used in standalone mode. No
+certificates are shipped. The repository once held a development CA with its
+private key; if you added that CA to a trust store, remove it.
 
 ## Registry
 
@@ -495,16 +499,5 @@ give (`latest` by default), without rebuilding.
 
 ## Production checklist
 
-- [ ] `tenant.dev_mode` is **off**. The backend trusts the `tenant` claim
-      without verifying the signature, so this is load-bearing.
-- [ ] The backend is reachable **only** through APISIX — never published
-      directly.
-- [ ] Database credentials changed from the `shift_user` / `shift_password`
-      and `postgres` / `postgres` defaults.
-- [ ] `N8N_ENCRYPTION_KEY` changed from `change-me-please`.
-- [ ] `deploy/.env` populated and not committed.
-- [ ] NATS reachable with JetStream — without it, plans cannot be queued.
-- [ ] `postgres_data` volume included in backups
-      (`pg_dump -U postgres shift`).
-- [ ] TLS terminated at the gateway; the mkcert certificates in
-      `deploy/gateway/mkcert/` are for local development only.
+See [Production checklist](knowledge/operations/production-checklist.md) — the
+one list that is kept up to date.

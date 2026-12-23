@@ -60,6 +60,18 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(base_url=settings.backend_api_url, auth=BackendTokenAuth(), timeout=10.0)
 
 
+class _ClientCheckingVerifier(JWTVerifier):
+    """A JWTVerifier that also refuses tokens issued to other clients (`azp`)."""
+
+    async def load_access_token(self, token: str):
+        access = await super().load_access_token(token)
+        allowed = settings.keycloak_allowed_clients
+        if access is not None and allowed and access.claims.get("azp") not in allowed:
+            logger.warning("Refusing a token issued to a client that is not accepted")
+            return None
+        return access
+
+
 def _build_auth() -> MultiAuth | None:
     """Authenticate incoming MCP clients against Keycloak, if it is reachable.
 
@@ -75,28 +87,23 @@ def _build_auth() -> MultiAuth | None:
         service in deploy/docker-compose.yml runs, where OIDCProxy is not an
         option because MCP_BASE_URL is not an HTTPS URL.
 
-    Returns None — no server-level auth at all — only when Keycloak itself is
-    unreachable (e.g. during local development), so the server starts instead
-    of crashing.
+    Returns None — no server-level auth at all — only with
+    SHIFT_AUTH_DISABLED=true, for development. The verifier fetches Keycloak's
+    keys when a token arrives, so a Keycloak that is down or still starting
+    means tokens are refused until it is up, never that they are not checked.
     """
+    if settings.auth_disabled:
+        logger.warning("SHIFT_AUTH_DISABLED=true — the MCP server checks no tokens. Development only.")
+        return None
+
     realm_url = settings.keycloak_realm_url
     config_url = f"{realm_url}/.well-known/openid-configuration"
     jwks_uri = f"{realm_url}/protocol/openid-connect/certs"
 
-    # Probe Keycloak before building auth — if it's unreachable, fall back
-    # to no auth so the server starts without crashing.
-    try:
-        resp = httpx.get(config_url, timeout=3.0)
-        resp.raise_for_status()
-    except Exception:
-        logger.warning(
-            "Keycloak unreachable at %s — MCP server auth disabled. "
-            "Ensure Keycloak is running to enable token verification.",
-            config_url,
-        )
-        return None
-
-    verifier = JWTVerifier(jwks_uri=jwks_uri, issuer=realm_url)
+    verifier = _ClientCheckingVerifier(
+        jwks_uri=jwks_uri,
+        issuer=settings.keycloak_issuer or realm_url,
+    )
 
     client_id = settings.mcp_oauth_client_id
     client_secret = settings.mcp_oauth_client_secret
@@ -108,16 +115,24 @@ def _build_auth() -> MultiAuth | None:
         )
         return MultiAuth(verifiers=[verifier])
 
-    return MultiAuth(
-        server=OIDCProxy(
+    # OIDCProxy reads the discovery document now; without it, keep verifying.
+    try:
+        proxy = OIDCProxy(
             config_url=config_url,
             client_id=client_id,
             client_secret=client_secret,
             base_url=settings.mcp_base_url,
             required_scopes=["openid", "profile", "email"],
-        ),
-        verifiers=[verifier],
-    )
+        )
+    except Exception:
+        logger.warning(
+            "Keycloak unreachable at %s — verifying bearer tokens only until the "
+            "MCP server is restarted; the interactive OAuth flow is off.",
+            config_url,
+            exc_info=True,
+        )
+        return MultiAuth(verifiers=[verifier])
+    return MultiAuth(server=proxy, verifiers=[verifier])
 
 
 # Frontend routes the `navigate` tool below can send the browser to.

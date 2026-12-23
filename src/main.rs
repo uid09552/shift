@@ -217,6 +217,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             state.holiday_config = config.holidays.clone();
             state.agent_url = config.agent.url.trim().trim_end_matches('/').to_string();
             state.token_verifier = token_verifier(&config).map(Arc::new);
+            state.solver_limiter = Arc::new(shift::services::rate_limit::RateLimiter::new(config.server.solver_runs_per_minute));
             if state.token_verifier.is_none() && !state.dev_mode {
                 eprintln!("WARNING: no JWKS URL (auth.jwks_url or keycloak.url) — every API request will be refused");
             }
@@ -255,7 +256,11 @@ fn token_verifier(config: &config::Config) -> Option<shift::services::token_veri
     } else {
         return None;
     };
-    Some(shift::services::token_verifier::TokenVerifier::new(jwks_url))
+    let (issuer, clients) = (&config.auth.issuer, &config.auth.clients);
+    if issuer.trim().is_empty() || clients.trim().is_empty() {
+        eprintln!("WARNING: auth.issuer or auth.clients is empty — tokens of any issuer or client of these keys are accepted");
+    }
+    Some(shift::services::token_verifier::TokenVerifier::new(jwks_url).expecting(issuer, clients))
 }
 
 /// The Keycloak connection to use, or `None` when the deployment configures none.
