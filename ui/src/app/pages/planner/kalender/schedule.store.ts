@@ -2,7 +2,7 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
-import { EmployeeService, Employee } from '../../../shared/services/employee.service';
+import { ALL_EMPLOYEES, EmployeeService, Employee } from '../../../shared/services/employee.service';
 import { ShiftService, Shift } from '../../../shared/services/shift.service';
 import { WorkstationService, Workstation } from '../../../shared/services/workstation.service';
 import { ConfirmedShiftPlanService, ConfirmedShiftPlan } from '../../../shared/services/confirmed-shift-plan.service';
@@ -334,7 +334,7 @@ export class ScheduleStore implements OnDestroy {
     this.loading = true;
     this.error = null;
     forkJoin({
-      employees: this.employeeService.getEmployeeProfiles(100, 0),
+      employees: this.employeeService.getEmployeeProfiles(ALL_EMPLOYEES, 0),
       shifts: this.shiftService.getShifts(),
       workstations: this.workstationService.getWorkstations(),
     }).subscribe({

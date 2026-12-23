@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription, forkJoin, interval, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { EmployeeService, Employee } from '../../../shared/services/employee.service';
+import { ALL_EMPLOYEES, EmployeeService, Employee } from '../../../shared/services/employee.service';
 import { ShiftService, Shift, WeekdayTime } from '../../../shared/services/shift.service';
 import { WorkstationService, Workstation } from '../../../shared/services/workstation.service';
 import { DemandService, WorkstationDemand } from '../../../shared/services/demand.service';
@@ -319,7 +319,7 @@ export class DayViewComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.error = null;
     forkJoin({
-      employees: this.employeeService.getEmployeeProfiles(500, 0),
+      employees: this.employeeService.getEmployeeProfiles(ALL_EMPLOYEES, 0),
       shifts: this.shiftService.getShifts(),
       workstations: this.workstationService.getWorkstations(),
       // Optional: the chart works without demand curves.

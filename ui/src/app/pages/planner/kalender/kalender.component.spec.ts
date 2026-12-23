@@ -4,6 +4,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { firstValueFrom, of } from 'rxjs';
 
+import { ALL_EMPLOYEES } from '../../../shared/services/employee.service';
 import { KalenderComponent } from './kalender.component';
 import { ScheduleKeyboard } from './schedule-keyboard.service';
 import { formatDate } from './roster-cell';
@@ -38,7 +39,10 @@ describe('KalenderComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(KalenderComponent);
     fixture.detectChanges();
-    pending('/employees').forEach((r) => r.flush({ data: [anna], total: 1 }));
+    const team = pending('/employees');
+    // Every employee: a cut-off page would leave people out of the roster.
+    expect(team.every((r) => r.request.params.get('limit') === String(ALL_EMPLOYEES))).toBeTrue();
+    team.forEach((r) => r.flush({ data: [anna], total: 1 }));
     pending('/shifts').forEach((r) => r.flush([]));
     pending('/workstations').forEach((r) => r.flush([]));
   }

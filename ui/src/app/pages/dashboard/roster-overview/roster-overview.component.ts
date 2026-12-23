@@ -12,7 +12,7 @@ import { apiErrorMessage } from '../../../shared/http/api-error';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { ConfirmedShiftPlan, ConfirmedShiftPlanService } from '../../../shared/services/confirmed-shift-plan.service';
-import { Employee, EmployeeService } from '../../../shared/services/employee.service';
+import { ALL_EMPLOYEES, Employee, EmployeeService } from '../../../shared/services/employee.service';
 import { GlobalSearchService } from '../../../shared/services/global-search.service';
 import { OpenShift, OpenShiftService } from '../../../shared/services/open-shift.service';
 import { Shift, ShiftService } from '../../../shared/services/shift.service';
@@ -50,7 +50,6 @@ import {
 
 const UNDO_SCOPE = 'roster-overview';
 /** Every row of the tenant: the tree counts, so a cut-off page would show gaps that are none. */
-const ALL_EMPLOYEES = 2000;
 const ALL_PLANS = 70000;
 
 /**
