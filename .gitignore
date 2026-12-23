@@ -1,6 +1,6 @@
 /target
 
-# MkDocs build output (docs/ holds the sources; mkdocs.yml the config)
+# Documentation build output (docs/ holds the sources; zensical.toml the config)
 /site
 /public
 .cache/

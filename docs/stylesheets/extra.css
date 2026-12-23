@@ -1,0 +1,67 @@
+/* The application's own colours (Design.md, Cloudscape): one blue for what acts,
+   white and neutral grey for everything else, borders instead of shadows. */
+
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #006ce0;
+  --md-primary-fg-color--light: #42b4ff;
+  --md-primary-fg-color--dark: #002b66;
+  --md-accent-fg-color: #002b66;
+  --md-default-fg-color: #0f141a;
+  --md-typeset-a-color: #006ce0;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #42b4ff;
+  --md-accent-fg-color: #75cfff;
+  --md-default-bg-color: #161d26;
+  --md-typeset-a-color: #42b4ff;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+  color: var(--md-default-fg-color);
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
+.md-typeset table:not([class]),
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid.cards > ol > li {
+  border-radius: 1rem;
+  box-shadow: none;
+}
+
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--md-typeset-a-color);
+  box-shadow: none;
+}
+
+.md-typeset .md-button {
+  border-radius: 20px;
+  font-weight: 700;
+}
+
+.md-typeset img[src*="screenshots"] {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.5rem;
+}
+
+/* The normal button: outlined in the accent, so it does not read as disabled. */
+.md-typeset .md-button:not(.md-button--primary) {
+  background-color: transparent;
+  border: 2px solid var(--md-typeset-a-color);
+  color: var(--md-typeset-a-color);
+}
+
+/* The open section of the menu. */
+.md-tabs__item--active .md-tabs__link {
+  color: var(--md-typeset-a-color);
+  font-weight: 700;
+}
+
+.md-tabs__item--active {
+  box-shadow: inset 0 -3px 0 var(--md-typeset-a-color);
+  border-bottom-color: transparent;
+}

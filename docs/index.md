@@ -11,6 +11,9 @@ legally consistent roster, highlights shortages, keeps the fixed patterns you
 choose, and lets a planner review and adjust the result before pressing
 **Take as Plan**.
 
+[Read the user guide](guide/index.md){ .md-button .md-button--primary }
+[Run it locally](getting-started.md){ .md-button }
+
 ## The four services
 
 | Service | Language | Role |
@@ -48,18 +51,41 @@ flowchart LR
 
 <div class="grid cards" markdown>
 
-- **[User Guide](guide/index.md)** — what the software is for and how to run a
-  ward with it, screen by screen.
-- **[Architecture](architecture.md)** — how the pieces fit together and how a
-  plan flows through them.
-- **[Getting Started](getting-started.md)** — run the whole stack locally.
-- **[Domain Model](domain-model.md)** — employees, shifts, capabilities,
-  workstations and plans.
-- **[REST API](api.md)** — every endpoint the backend exposes.
-- **[Optimizer](planner.md)** — the constraint model and its tunable weights.
-- **[Agent & MCP](agent.md)** — the chat assistant and the generated tool surface.
-- **[Auth & Multi-Tenancy](auth.md)** — how a request is scoped to a tenant.
-- **[Deployment](deployment.md)** — Docker Compose, the registry, and CI.
+- :lucide-users: **[User Guide](guide/index.md)**
+
+    What the software is for and how to run a ward with it, screen by screen.
+
+- :lucide-network: **[Architecture](architecture.md)**
+
+    How the pieces fit together and how a plan flows through them.
+
+- :lucide-rocket: **[Getting Started](getting-started.md)**
+
+    Run the whole stack locally.
+
+- :lucide-shapes: **[Domain Model](domain-model.md)**
+
+    Employees, shifts, capabilities, workstations and plans.
+
+- :lucide-braces: **[REST API](api.md)**
+
+    Every endpoint the backend exposes.
+
+- :lucide-calculator: **[Optimizer](planner.md)**
+
+    The constraint model and its tunable weights.
+
+- :lucide-message-circle: **[Agent and MCP](agent.md)**
+
+    The chat assistant and the generated tool surface.
+
+- :lucide-shield-check: **[Sign-in and tenants](auth.md)**
+
+    How a request is scoped to a tenant.
+
+- :lucide-server: **[Deployment](deployment.md)**
+
+    Docker Compose, the registry, and CI.
 
 </div>
 

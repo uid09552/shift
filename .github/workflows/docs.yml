@@ -1,7 +1,7 @@
-# Documentation (MkDocs -> GitHub Pages). Counterpart of the `docs:build` and
+# Documentation (Zensical -> GitHub Pages). Counterpart of the `docs:build` and
 # `pages` jobs in .gitlab-ci.yml.
 #
-# Sources live in docs/, configured by mkdocs.yml. `--strict` turns broken
+# Sources live in docs/, configured by zensical.toml. `--strict` turns broken
 # internal links and unknown config keys into build failures, so the pull
 # request run catches them before the default branch publishes anything.
 #
@@ -18,7 +18,7 @@ on:
   pull_request:
     paths:
       - "docs/**"
-      - "mkdocs.yml"
+      - "zensical.toml"
   push:
     branches: [main]
   workflow_dispatch:
@@ -37,7 +37,7 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
       - run: pip install -r docs/requirements.txt
-      - run: mkdocs build --strict --site-dir site
+      - run: zensical build --strict --clean
       - name: Keep the built site (pull requests)
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7

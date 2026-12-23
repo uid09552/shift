@@ -124,7 +124,7 @@ flowchart LR
 | Android app | [uid09552/shiftviewer](https://github.com/uid09552/shiftviewer) (separate repository) | Android |
 | Assistant and MCP server | [`agent/`](agent/) | Python, LangGraph, FastMCP |
 | Deployment: Compose stack, gateway, Keycloak | [`deploy/`](deploy/), [`release/`](release/) | Docker Compose, APISIX, Keycloak |
-| Documentation | [`docs/`](docs/) | MkDocs Material |
+| Documentation | [`docs/`](docs/) | Zensical |
 | End-to-end tests | [`e2e/`](e2e/) | Robot Framework, Playwright |
 
 The backend publishes planning requests to NATS, and the optimizer answers
@@ -199,7 +199,7 @@ To preview it locally:
 
 ```bash
 pip install -r docs/requirements.txt
-mkdocs serve      # http://localhost:8000
+zensical serve    # http://localhost:8000
 ```
 
 ## Contributing

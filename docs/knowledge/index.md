@@ -75,7 +75,7 @@ and `migrations/` for the data model, `planner/shift_planner/models.py` for the
 optimizer contract, and `src/config.rs` for backend configuration.
 
 This bundle is derived from the prose documentation in `docs/` (published with
-MkDocs) and from those files directly. It is a parallel, agent-oriented view of
+Zensical) and from those files directly. It is a parallel, agent-oriented view of
 the same system — not a replacement for the human-facing site.
 
 ## Who reads this

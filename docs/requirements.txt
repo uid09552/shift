@@ -1,4 +1,3 @@
-# Documentation toolchain. Installed by the `pages` job in .gitlab-ci.yml.
-mkdocs==1.6.1
-mkdocs-material==9.8.2
+# Documentation toolchain. Installed by the docs jobs (GitHub and GitLab).
+zensical==0.1.7
 pymdown-extensions==14.0

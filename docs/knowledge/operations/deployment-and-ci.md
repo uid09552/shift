@@ -196,18 +196,18 @@ for `renovate/*`.
 
 ## Pages
 
-The `pages` job builds the MkDocs site and publishes to GitLab Pages on the
+The `pages` job builds the Zensical site and publishes to GitLab Pages on the
 default branch; `docs:build` runs the same on merge requests so a broken config
 fails review rather than the deploy. `--strict` turns broken internal links and
 unknown config into build failures.
 
 ```bash
 pip install -r docs/requirements.txt
-mkdocs serve            # live reload on :8000
-mkdocs build --strict
+zensical serve            # live reload on :8000
+zensical build --strict
 ```
 
-This OKF bundle lives under `docs/knowledge/` and is excluded from the MkDocs
+This OKF bundle lives under `docs/knowledge/` and is excluded from the site
 build via `exclude_docs` — it is consumed as files, not rendered as pages.
 
 # GitHub Actions
@@ -218,7 +218,7 @@ The GitHub mirror (`github.com/uid09552/shift`) runs the same pipeline in
 | Workflow | What it does | GitLab counterpart |
 |---|---|---|
 | `ci.yml` | Builds, Trivy-scans and pushes the four images to `ghcr.io/<owner>/<repo>/<component>` (`:<short sha>`; `:<tag>` on git tags; `:latest` on the default branch and tags). Lockfile SBOMs (`sbom-source`), nightly re-scan of published images (`scan-published`). SARIF goes to code scanning. | build and scan stages |
-| `docs.yml` | `mkdocs build --strict`; deploys to GitHub Pages from `main`, keeps the site as an artifact on pull requests | `docs:build`, `pages` |
+| `docs.yml` | `zensical build --strict`; deploys to GitHub Pages from `main`, keeps the site as an artifact on pull requests | `docs:build`, `pages` |
 | `renovate.yml` | Renovate on weekdays, one pull request per update or bundle | `renovate` |
 
 Setup: Pages source *GitHub Actions*; secret `RENOVATE_TOKEN` (fine-grained,

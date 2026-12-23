@@ -339,7 +339,7 @@ planner decides.
 
 `POST /api/v1/chat/upload` takes a shift plan the ward already has — a
 spreadsheet, a CSV, or a PDF printed from one — and turns it into
-[shift assignments](knowledge/concepts/shift-assignment.md), with the user's
+[shift assignments](https://github.com/uid09552/shift/blob/main/docs/knowledge/concepts/shift-assignment.md), with the user's
 confirmation in between.
 
 ```mermaid
