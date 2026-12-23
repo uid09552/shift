@@ -60,7 +60,13 @@ describe('LeaveComponent', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => http.verify());
+  // The page asks what day it is: approved leave can be taken back only until it ends.
+  // Pinned to when the sample data was made, or the tests expire with its dates.
+  beforeEach(() => jasmine.clock().install().mockDate(new Date(2026, 10, 20, 10)));
+  afterEach(() => {
+    jasmine.clock().uninstall();
+    http.verify();
+  });
 
   describe('as an employee', () => {
     it('offers the request form and lists their own requests', () => {
