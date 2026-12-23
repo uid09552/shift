@@ -36,7 +36,7 @@ flowchart LR
 
 `authenticate` runs on the whole `/api/v1` subtree, so no handler can be
 reached without a tenant having been established. It also enforces the caller's
-realm roles against the request method — `shift-viewer` may only `GET`,
+realm roles against the request method — `shift-viewer` may only `GET` (nothing under `/planner`),
 `shift-planner` may do everything — and answers **403** otherwise. `/health`
 sits outside that nest and needs no auth. See [Auth](auth.md).
 

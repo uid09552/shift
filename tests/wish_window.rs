@@ -446,7 +446,8 @@ async fn clearing_the_window_actually_clears_it() {
 }
 
 /// The read side of `shift-viewer`: every safe method, on every
-/// resource but the planners' own (the audit log, see `audit_log.rs`). A viewer
+/// resource but the planners' own (the audit log, see `audit_log.rs`; the
+/// planner area, see `access_rules.rs`). A viewer
 /// who cannot list shifts cannot use the app at all, and the failure looks like a
 /// backend bug when it is usually a realm one — hence the explicit coverage.
 #[tokio::test]
@@ -464,8 +465,6 @@ async fn a_viewer_may_read_every_resource() {
         "/wish-settings",
         "/planner-settings",
         "/confirmed-shift-plans",
-        "/planner/tasks",
-        "/planner/optimized-shifts",
         "/self",
     ];
     for path in paths {

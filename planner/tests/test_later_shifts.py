@@ -113,3 +113,14 @@ def test_hour_limits_count_exact_minutes():
     data["planning_period"] = {"start_date": MON, "end_date": MON}
     result = solve({**data, "history": history})
     assert _day(result, "alice", MON).shift_id != "long"
+
+
+def test_a_period_ending_with_its_month_still_sees_the_next_one():
+    late = _shift("late", start="14:00", end="22:00", weekdays=ALL_DAYS)
+    early = _shift("early", start="06:00", end="14:00", min_employees=0, weekdays=ALL_DAYS)
+    data = _input([late, early], [_ws("w1", shifts=["late", "early"])],
+                  [_emp("alice", shifts=["late", "early"])], max_working_days_per_week=0)
+    data["planning_period"] = {"start_date": "2026-09-28", "end_date": "2026-09-30"}
+    result = solve({**data, "later_shifts": _history(("alice", "2026-10-01", "early"))})
+    assert _day(result, "alice", "2026-09-29").shift_id == "late"
+    assert _day(result, "alice", "2026-09-30").shift_id != "late"

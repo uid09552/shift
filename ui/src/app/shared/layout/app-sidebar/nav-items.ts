@@ -50,7 +50,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { name: "nav.openShifts", path: "/open-shifts", pro: false },
       { name: "nav.employeeCalendar", path: "/employee-calendar", pro: false },
       { name: "nav.rotations", path: "/rotations", pro: false },
-      { name: "nav.scheduleOptimizer", path: "/scheduler", pro: false },
+      { name: "nav.scheduleOptimizer", path: "/scheduler", pro: false, plannerOnly: true },
       { name: "nav.scenarios", path: "/scenarios", pro: false, plannerOnly: true },
       { name: "nav.fairness", path: "/fairness", pro: false }
     ],

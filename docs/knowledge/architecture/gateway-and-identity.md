@@ -77,7 +77,7 @@ Read from `realm_access.roles` by the same middleware:
 | Role | May do |
 |---|---|
 | `shift-planner` | Every method — `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
-| `shift-viewer` | `GET`/`HEAD` only |
+| `shift-viewer` | `GET`/`HEAD` only, nothing under `/planner` |
 
 Anything else in `realm_access.roles` is ignored. A method the caller's roles do
 not cover is rejected with **403** before the handler runs, so read-only access is

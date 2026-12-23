@@ -79,7 +79,7 @@ The same middleware reads the realm roles from the token:
 |---|---|
 | `shift-admin` | Every method, plus the admin-only endpoints below |
 | `shift-planner` | Every method — `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
-| `shift-viewer` | `GET`/`HEAD` only, plus their own self-service data |
+| `shift-viewer` | `GET`/`HEAD` outside `/planner`, plus their own self-service data |
 
 ### Role matrix by action
 
@@ -95,7 +95,7 @@ real behavior the gateway and backend are expected to uphold.
 | Manage organization users and roles | ❌ | ❌ | ✅ |
 | Create / delete own shift wishes | ✅ (own employee only) | ✅ (anyone) | ✅ (anyone) |
 | Trigger optimizer runs / plan tasks | ❌ | ✅ | ✅ |
-| Read optimizer results | ✅ | ✅ | ✅ |
+| Read optimizer runs and proposals (`/planner/*`) | ❌ | ✅ | ✅ |
 | Read the roster-based analysis (`/analysis/fairness`, `staffing-per-day`, `planned-*-per-day-per-workstation`) | ✅ published and locked months only | ✅ | ✅ |
 | Read the Analytics page's facts (`/analysis/roster-facts`, `change-facts`, `audit-activity`, `planning-runs`) | ❌ | ✅ | ✅ |
 | Read the audit log (`/audit-logs`) | ❌ | ✅ | ✅ |

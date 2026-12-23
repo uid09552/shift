@@ -232,7 +232,7 @@ impl ShiftRepository for DieselShiftRepository {
                     .first::<String>(conn)
                     .optional()?
                 else {
-                    return Ok(());
+                    return Err(AppError::NotFound);
                 };
                 rostertracking::release_roster_entries(conn, RosterReference::Shift, id, &name)?;
                 // No foreign key backs `workstations.active_shift_ids`: drop the id by hand.
@@ -335,7 +335,7 @@ impl DieselShiftRepository {
         let pool = Arc::clone(&self.pool);
         telemetry::db_blocking(move || {
             let mut conn = pool.get().map_err(|_| AppError::DbError)?;
-            diesel::delete(
+            let removed = diesel::delete(
                 shift_weekday_times::table
                     .filter(shift_weekday_times::shift_id.eq(shift_id))
                     .filter(shift_weekday_times::weekday.eq(weekday))
@@ -343,6 +343,9 @@ impl DieselShiftRepository {
             )
             .execute(&mut conn)
             .map_err(|_| AppError::DbError)?;
+            if removed == 0 {
+                return Err(AppError::NotFound);
+            }
             Ok(())
         })
         .await.map_err(|_| AppError::Internal)?

@@ -71,7 +71,8 @@ export const routes: Routes = [
       {
         path:'scheduler',
         component:SchedulerComponent,
-        title:'title.scheduleOptimizer'
+        title:'title.scheduleOptimizer',
+        canActivate: [writerGuard]
       },
       {
         // Changes to published rosters: everyone's own, and for planners the
