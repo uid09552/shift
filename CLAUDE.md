@@ -15,7 +15,7 @@ This is a **Hospital Shift Management System** - a full-stack application for ma
 
 ### Frontend (Angular)
 - **Framework**: Angular 21 with TypeScript
-- **Design system**: [`Design.md`](Design.md) — **mandatory**, see *Design system* below
+- **Design system**: [`Design.md`](Design.md) — **mandatory** (Cloudscape Design System), see *Design system* below
 - **UI Library**: Tailwind CSS 4 (TailAdmin base) themed to Design.md in `ui/src/styles.css`
 - **Charts**: ApexCharts
 - **Calendar**: FullCalendar
@@ -30,54 +30,61 @@ This is a **Hospital Shift Management System** - a full-stack application for ma
 
 ## Design system (mandatory)
 
-[`Design.md`](Design.md) is the design source of truth for every screen. Any UI
-change — a new page, a component, a tweak — follows it; where existing code and
-Design.md disagree, Design.md wins and the code is fixed. A review rejects UI
-that breaks these rules.
+[`Design.md`](Design.md) is the design source of truth for every screen. It is the
+**Cloudscape Design System** (cloudscape.design): its Foundation (colours,
+typography, spacing, density, motion, modes), Components and Patterns, applied here as
+tokens and rules (Cloudscape is React; this app is Angular, so no component library is
+imported). Any UI change — a new page, a component, a tweak — follows it; where existing
+code and Design.md disagree, Design.md wins and the code is fixed. A review rejects UI
+that breaks these rules; `npm run lint:design` enforces the mechanical ones.
 
-**Where the tokens live.** `ui/src/styles.css` (`@theme` and the light-theme
-`:root:not(.dark)` block) maps Design.md onto the utilities pages already use.
-Use utilities, never raw hex in templates or component CSS:
+**Where the tokens live.** `ui/src/styles.css` (`@theme`, the `:root.dark` block and the
+unlayered rules at its end) maps Cloudscape's design tokens onto the utilities pages
+already use. Use utilities, never raw hex in templates or component CSS:
 
 | Design.md | Utility |
 |---|---|
-| `primary` #0057d2 / `primary-deep` #0040b0 | `brand-500` / `brand-600` (also `primary`, `primary-deep`) |
-| `canvas` / `chrome` / `band` / `band-blue` | `bg-white` / `bg-chrome` (= `gray-50`) / `bg-band` (= `gray-100`) / `bg-band-blue` (= `brand-50`) |
-| `ink` → `ink-body` → `ink-list` → `ink-meta` | `text-gray-900` (headings) → `text-gray-800` (body) → `text-gray-700` (lists) → `text-gray-500`/`600` (captions, hints) |
-| `ink-nav` (chrome only) | `text-ink-nav` |
-| `hairline` | `ring-hairline` / `border-gray-300` (rules), `border-gray-200` (panel edges) |
-| `rounded.sm` / `md` / `lg` | `rounded-sm` 4px / `rounded-md`, `rounded-lg` 8px / `rounded-xl`, `rounded-2xl` 12px |
-| typography roles | `type-section-title`, `type-subhead`, `type-body`, `type-list-item`, `type-nav-link`, `type-caption`; weight 350 = `font-list` |
-| bands | `band-neutral`, `band-blue` |
+| accent `#006ce0` (dark `#42b4ff`), hover `#002b66` | `brand-500` / `brand-700` (`brand-600` #004a9e; also `primary`, `primary-deep`) |
+| page / container / header | `bg-white`; shaded surface `bg-chrome` (= `gray-50`), fill `bg-band` (= `gray-100`), tint `bg-band-blue` (= `brand-50`) |
+| text: heading and body `#0f141a` → secondary `#424650` → meta `#656871` | `text-gray-900` → `text-gray-700` → `text-gray-500` |
+| divider `#c6c6cd` / control border `#8c8c94` | `border-gray-200` / `border-gray-300` |
+| status | `success-*`, `error-*`, `warning-*`; info is `brand-*` |
+| radius | `rounded-sm` 4px (badges), `rounded-lg` 8px (inputs, items, tokens), `rounded-xl` 12px (alerts, flashbars), `rounded-2xl` 16px (containers, cards), `rounded-[20px]` buttons |
+| type styles | `type-page-title` 24/30, `type-container-title` 20/24, `type-card-title` 18/22, `type-label`, `type-body` 14/20, `type-caption` 12/16 |
+| overlay elevation | `shadow-overlay` |
 
 **Rules — every one of them, on every screen:**
-1. **One acting colour.** `brand-500` only for what acts: buttons, links, the
-   active tab / nav row / toggle, selection. No second accent hue; success,
-   warning and error colours only for status. Shift colours are user data.
-2. **Text ladder.** Headings black (`gray-900`, set by the base styles for
-   `h1`–`h4`), body `gray-800`, lists `gray-700`, captions `gray-500`/`600`.
-   Navigation and chrome in `ink-nav`; never body copy in `ink-nav`.
-3. **Flat.** No shadows: every `shadow-*` utility resolves to none — do not add
-   `box-shadow` or `drop-shadow` for depth. Separate with a band colour, white
-   space or a hairline. Only inset indicators (an active row's 3px bar, a cell's
-   colour edge) use `shadow-[inset…]`.
-4. **Corners.** 4px badges and inline anchors, 8px controls, 12px panels,
-   dialogs and media; full-width bands square. **No pills**: nothing with text
-   gets `rounded-full`; circles only for avatars, dots and switch knobs.
-5. **Type.** Inter Variable only (`font-mono` is Inter too; figures align with
-   `tabular-nums`). Weights 350 / 400 / 500 / 700 (`font-semibold` = 500). **No
-   letter-spacing**: no `tracking-*` classes.
-6. **Buttons.** `app-button`: primary 44px, 12×14px, 16px/500; outline on white
-   with a hairline rule and a `primary-deep` label. Never elevated.
-7. **Chrome.** Header: 60px `bg-chrome` bar. Sidebar rows on white, active row
-   marked by `brand-500` text and a 3px inset bar, not a fill (`menu-item-active`).
-8. **Tables.** The `table-*` utilities: header on white, hairline rules,
-   12×16px cells.
-9. **Dialogs.** 12px panel with a hairline border (no shadow), focus trapped
-   (`FocusTrapDirective`).
-10. **Dark mode** keeps its own `dark:` scale (Design.md defines none); a new
-    component styles both.
-11. **Accessible.** Text at 4.5:1 or more in both themes; `ui/src/app/a11y.spec.ts`
+1. **One acting colour.** `brand-500` only for what acts: primary and normal buttons,
+   links, the active tab / nav row / toggle, selection, focus. Success, warning and error
+   colours only for status. Shift colours and chart series are data.
+2. **White and neutral grey.** Page and containers white (the toolbar layout's page a
+   light grey `gray-50`); structure from 1px borders and fills.
+3. **Text ladder.** Headings and body `gray-900`, secondary `gray-700`, descriptions and
+   captions `gray-500`. Nothing under 12px. Sentence case.
+4. **Shadows only for what overlaps** (dropdown, popover, modal, sticky header/column):
+   `shadow-overlay`. Containers, cards, tables and buttons are flat; every other
+   `shadow-*` utility resolves to none. Inset indicators (`shadow-[inset…]`) are fine.
+5. **Corners** as in the radius row above. No pills: text never gets `rounded-full`
+   (circles only for avatars, dots and switch knobs).
+6. **Type.** Open Sans only (`font-mono` is the code font). Weights 400 body, 700
+   headings, buttons and emphasis (`font-medium`/`font-semibold` = 700). No
+   letter-spacing: no `tracking-*` classes.
+7. **Buttons.** `app-button`: 32px, bold 14px, 20px radius. Primary: blue fill, white
+   text, one per page or container. Normal (`outline`): white, 2px blue border, blue
+   label. Disabled: grey fill and text. Hand-rolled buttons use the same recipe.
+8. **Forms.** Labels bold 14px above the control; description and error in 12px; inputs
+   32px high, 8px radius, `gray-300` border, a 2px accent outline on focus, error border
+   when invalid. Patterns: single-page create with a sticky Save/Cancel footer,
+   confirm before deleting, unsaved-changes modal.
+9. **Chrome.** Top navigation: 56px bar that follows the theme (`.top-nav`: white with a
+   divider in light, `#0f141a` with inverse text in dark), outlined controls. Side navigation on white, sentence-case section headings,
+   active row marked by `brand-500` bold text and a 3px inset bar (`menu-item-active`).
+10. **Tables.** The `table-*` utilities: bold header on white, 1px dividers, 16px cells.
+11. **Dialogs.** 12px panel with a border and `shadow-overlay`, focus trapped
+    (`FocusTrapDirective`).
+12. **Density and modes.** Comfortable by default; both light and dark are styled (the
+    dark theme maps the same utility names onto Cloudscape's dark neutrals).
+13. **Accessible.** Text at 4.5:1 or more in both themes; `ui/src/app/a11y.spec.ts`
     (axe, contrast included) must stay green, and a new page is added to it.
 
 ## Project Structure
@@ -158,6 +165,7 @@ backend/
 │       │       ├── staffing-rules/  # Skill-mix and pairing rules (planners)
 │       │       ├── audit-log/       # Who changed what, with a diff per entry
 │       │       ├── setup/           # First-run setup guide (admins), sample data
+│       │       ├── features/        # Feature toggles: switch optional modules off (admins)
 │       │       └── users/           # Organization users & role assignment
 │       │   # Add/edit forms are pages of their own (`<list>/new`, `<list>/:id/edit`):
 │       │   # `*-form.component.ts` next to each list, on `shared/components/form/form-page`
@@ -180,7 +188,9 @@ backend/
 - Can have unavailability periods
 - Contracted weekly working hours — their own, or the tenant default
   (`default_weekly_working_hours` in planner settings, 40 h). Prorated to any
-  period as × days ÷ 7
+  period as × days ÷ 7. Recorded absences and approved leave count as worked: each
+  Monday to Friday lowers the target by a fifth of the week (`absence_days`;
+  `domain.rs::period_target_hours`). Hours are net of breaks
 
 ### Shifts
 - Defined work periods (e.g., Early, Late, Night shift)
@@ -263,8 +273,8 @@ backend/
   1/2/3 months ahead. `services/auto_plan.rs` ticks every 60 s over all tenants,
   claims a run day with one conditional `UPDATE` (restart- and multi-instance-safe)
   and starts a normal plan run with source `auto`
-- The range starts after the last confirmed day that has a shift (at least
-  tomorrow). The finished plan becomes the roster **only if clean**: solver status
+- The range starts at the first day after the run day without a confirmed shift and
+  stops before the next planned day, so it fills gaps and leaves planned days alone. The finished plan becomes the roster **only if clean**: solver status
   optimal/feasible with an empty `message`, every month it touches `draft`, nobody
   planned on a recorded sick/day-off/holiday/unknown absence, no closed workstation.
   Otherwise it stays a proposal and the settings page says why. It writes through
@@ -273,6 +283,22 @@ backend/
 - Restart- and crash-safe: the claim is in the database, so a restart on the run day starts nothing again (several instances at once: one wins). A crash between claim and start leaves `running`; the tick fails it after 3 h (`fail_stale_auto_plan_runs`) and the next run day is unaffected. Each tick runs through `guarded_tick`, so a panic in one is logged and the next minute still ticks
 - A plan result is stored for the tenant of its task (`find_planning_task`), not
   the server's default tenant
+
+### Steering a calculation
+- While a run solves, the planner reports phase, seats short and time on NATS
+  `scheduling.progress` (kept in memory, `AppState.plan_progress`); the scheduler
+  shows it with **Use current plan** (`/planner/plan/{id}/stop`: keeps the best plan
+  so far) and **Cancel calculation** (`/cancel`: task `cancelled`, a late result is
+  ignored). Commands go out on `scheduling.control`
+- The planner pulls one job at a time and keeps it alive while solving; the backend
+  stores a result once, however often it arrives
+- **Several proposals**: `proposals` (1–3) on a plan request → balanced, most wishes,
+  fairest. Same coverage, shared time limit; each is a result of its own, linked by
+  `proposal_group`, the balanced one is the latest. The scheduler opens them on
+  Compare
+- An infeasible result names what cannot all hold in `conflicts` (locks, hard minimums,
+  demand curves, hard skill-mix and pairing rules); the Proposal tab lists them with a
+  link to the setting
 
 ### Plan-quality KPIs
 - The solver puts `kpis` in every result it solves (`optimizer._kpis`): seat
@@ -463,6 +489,14 @@ backend/
   (viewers move and copy); an absence other than a day off is never overwritten.
   A range edit is one write batch and one undo entry (`ScheduleEditor.setMany`)
 
+### Findings in place on the Proposal tab
+- After a check, the employee view flags every employee-day a finding is about
+  (`findings[].cells`, from `validation.py`). Hovering or focusing the cell lists
+  the findings (law and statute, never a protected-group reason); the options come
+  from `POST /agent/plan/cell-fixes` (`repair.cell_fixes`: move to a colleague who
+  may take it, move elsewhere, leave empty) and are applied as one undoable edit
+  (`ProposalTabComponent.editMany`), after which the check runs again
+
 ### Changes against the published roster
 - The scheduler's Proposal tab shows, for a period touching a published or locked
   month, a bar — people affected · employee-days changed · inside the freeze window —
@@ -478,12 +512,30 @@ backend/
 - Dialogs trap and return focus (`shared/a11y/focus-trap.directive.ts`); axe-core
   checks key pages in both themes in `ui/src/app/a11y.spec.ts`
 
+### Feature toggles
+- Optional modules can be switched off per tenant so the menu keeps to what is needed
+  (`/feature-flags`, Configuration → Features; everyone reads, `shift-admin` writes,
+  audited as `feature_settings.update`). Stored as `feature_settings.disabled_features`
+  (no row = everything on). The catalogue is `FEATURES` in `services/features.rs`,
+  mirrored by the UI's `shared/services/feature-catalogue.ts` (key → routes)
+- Base functionality — overview, schedule, shifts, workstations, capabilities,
+  employees, scheduler, planner settings, users, my shifts — is not in the catalogue
+  and cannot be switched off. Switched off = hidden from the menu and the command
+  palette, and the route guard (`featureGuard`, on the layout's children) sends the
+  visitor to the overview. The data and the API stay; this is a UI switch
+- A new optional page is added to the catalogue (both sides) and to `NAV_ITEMS`
+
 ### Users and roles
 - A user is a **Keycloak** account, not a row in this database; a tenant is a
   Keycloak **organization**, and belonging to one is organization membership
 - Three realm roles: `shift-admin`, `shift-planner`, `shift-viewer`
 - `shift-admin` alone may add users to their own organization and assign roles
   (`/users`, backed by the Keycloak Admin API — see `services/keycloak.rs`)
+- A login is an employee by its **verified** e-mail or its username
+  (`UserContext::identifiers`); an unverified address never counts, since users can
+  edit their own. Accounts an admin creates here start with a verified address
+- Shift roles are realm-wide, so an account that also belongs to another organization
+  cannot be added and its roles cannot be changed here (409)
 - An admin cannot take `shift-admin` off themselves or remove themselves from the
   organization — that would lock the last admin out
 
@@ -508,6 +560,7 @@ Base URL: `http://localhost:8080/api/v1`
 - `GET/POST /unavailability` - Employee unavailability
 - `GET/POST /shift-wishes` - Employee shift wishes
 - `GET/PUT /wish-settings` - Shift-wish window (PUT: `shift-admin` only)
+- `GET/PUT /feature-flags` - Optional modules switched off (PUT: `shift-admin` only)
 - `GET/POST /shift-swaps` - Shift swap requests: a viewer offers their confirmed
   shift for a colleague's (`/accept` `/decline` by the colleague, `/cancel` by the
   requester, `/approve` `/reject` by planner/admin; `/pending-count` for the bell).
@@ -565,7 +618,8 @@ Base URL: `http://localhost:8080/api/v1`
 - `GET /audit-logs` - Who changed what: filter by `actor` (any part, case-insensitive),
   `action`, `entity_type` + `entity_id` (one item's history) and date range. A
   delete's `changes` holds `{"name": …}` of what was deleted; creates and updates
-  hold the new state, so the Audit log page diffs against the item's previous entry
+  hold the new state, so the Audit log page diffs against the item's previous entry.
+  Planners and admins only: it names absences and draft months a viewer may not see
 - `GET /audit-logs/facets` - The actions, item types and actors on record
 - `GET/POST /saved-views` (+ `PUT/DELETE …/{id}`), `PUT /saved-views/preferences` -
   The caller's saved views of a page (self-service; sharing: planners/admins)
@@ -573,6 +627,8 @@ Base URL: `http://localhost:8080/api/v1`
   First-run checklist
 - `GET /workstation-demand`, `GET/PUT /workstations/{id}/demand` - Staffing demand by hour
 - `GET/PUT /call-ins`, `DELETE /call-ins/{employee_id}/{date}` - Call-ins on on-call duties
+- `POST /planner/plan` (`proposals`: 1–3), `GET /planner/plan/{id}/status` (with `progress`),
+  `POST /planner/plan/{id}/stop` and `/cancel` - Run, watch and end a calculation
 - `POST /planner/scenarios` - What-if scenario run (result `source: scenario`, kept apart);
   `GET /planner/optimized-shifts?scenarios=true` lists them
 - `GET /analysis/capacity-forecast?from=YYYY-MM&months=6` - Capacity forecast (planner/admin)
@@ -693,7 +749,7 @@ The system integrates with a Python-based optimization service for shift schedul
 - **Skill-based assignment** — employees only assigned to workstations matching their skills
 - **Shift availability** — employees can only work shifts they are available for
 - **Unavailability** — respects employee date-specific unavailability
-- **Night shift recovery** — employees get 2 days off after a night shift
+- **Night shift recovery** — employees get 2 days off after a block of nights (`max_consecutive_nights`, 1)
 - **Workstation priority** — high-priority workstations are staffed first
 - **Workload balancing** — penalizes uneven shift distribution across employees
 - **Max 5 shifts/week** — prevents over-scheduling
@@ -740,6 +796,12 @@ tool posts to it and waits, which a queue cannot offer. In
 
 **Configurable Constraints**:
 - `night_shift_recovery_days`: int (default 2, 0=disabled)
+- `max_consecutive_nights`: int (default 1, 1–7) — longest block of night shifts; the
+  recovery days follow its last night. A planner setting
+- `isolated_day_weight`, `backward_rotation_weight`, `split_weekend_weight`: int
+  (default 0 = off) — soft costs of single days, of starting earlier than the day
+  before, and of half weekends; counted in `kpis`. Planner settings
+- `proposals`: int (default 1, 1–3) — plans to return (`alternatives`), per run
 - `min_rest_hours`: float (default 11.0, 0=disabled)
 - `max_consecutive_days`: int (default 6, 0=disabled)
 - `max_working_days_per_week`: int (default 5, 0=disabled)
@@ -762,7 +824,9 @@ tool posts to it and waits, which a queue cannot offer. In
 - `labor_law_profile`: "none" | "arbzg_de" (default "none") — a legal rule set
   the solver holds as hard rules, stricter-of with the settings above:
   ArbZG (10 h/day net of `break_minutes`, 48 h/week average over
-  `labor_law_averaging_weeks` (24) incl. `history`, 11 h rest), JArbSchG for
+  `labor_law_averaging_weeks` (24) incl. `history`, 11 h rest,
+  `min_free_sundays_per_year` (15) free Sundays, a replacement rest day for a worked
+  Sunday or weekday holiday), JArbSchG for
   employees under 18 (`date_of_birth`) and MuSchG for `maternity_protection`
   (no 20:00–06:00, Sundays or holidays). Rules live in
   `planner/shift_planner/legal.py`, copied byte-for-byte to
@@ -782,7 +846,7 @@ tool posts to it and waits, which a queue cannot offer. In
   budget (at least 2 s) stops and hands the rest on; `kpis.solver_seconds_coverage` /
   `solver_seconds_objective` show where the time went
 - `solver_time_limit_seconds`: float (default 120.0)
-- `solver_num_workers`: int (default 8)
+- `solver_num_workers`: int (default 0 = one per CPU; never more than there are CPUs)
 
 Alongside `constraints`, the input carries `locked_assignments` —
 `{employee_id, date, shift_id, workstation_id}` rows the solver must keep. They
@@ -795,9 +859,12 @@ the confirmed roster on the period's days in published or locked months
 it unless coverage needs a change (see *Stable re-planning*).
 
 It also carries `history` — `{employee_id, date, shift_id}` rows of the confirmed
-roster in the 14 days before the period (filled by the backend). Read-only: they
+roster before the period (filled by the backend: 14 days, back to the first of the
+period's month, or the labor-law averaging window). Read-only: they
 carry recovery days, minimum rest and running streaks across the period start,
-so a night on the 31st still blocks the 1st. The agent's plan check follows them.
+so a night on the 31st still blocks the 1st, and the monthly personal limits count
+the whole calendar month together with `later_shifts` (the confirmed roster after the
+period, to the end of its last month). The agent's plan check follows them.
 
 ### NATS JetStream
 Used for asynchronous task processing:
@@ -848,7 +915,20 @@ Tests are located in the `tests/` directory. Run with:
 make test
 ```
 
+## Security reviews
+
+Two project skills (`.agents/skills`, linked from `.claude/skills`): `owasp-security`
+(OWASP Top 10:2025, ASVS 5.0, LLM and agent lists; from `agamm/claude-code-owasp`, pinned
+in `deploy/skills-lock.json`) for the workflow and report format, and `rust-web-security`
+for Axum, Diesel and this project's tenant and role rules. Use both when reviewing or
+adding a handler, query, import or token check. The repository is public: exploit details
+stay out of commits and issues until a fix is released.
+
 ## Docker Deployment
+
+`make init` in `deploy/` or `release/` creates the `.env` files and fills empty secrets
+with random ones (`release/init-secrets.sh`). No secret has a default: Compose refuses
+to start without it, and the gateway's route file reads them as `${{NAME}}`.
 
 Docker files are in `deploy/`:
 - `Dockerfile.backend` - Rust backend container

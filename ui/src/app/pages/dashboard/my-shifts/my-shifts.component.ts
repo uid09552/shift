@@ -155,7 +155,7 @@ export function upcomingShifts(
                 <li class="flex min-h-14 items-center justify-between gap-3 py-3">
                   <span class="type-body text-gray-800 dark:text-white/90"><span class="tabular-nums">{{ o.date }}</span> · {{ shiftName(o.shift_id) }}</span>
                   <button type="button" (click)="volunteer(o)" [disabled]="busy === o.id"
-                    class="inline-flex h-11 shrink-0 items-center rounded-lg bg-brand-500 px-4 text-base font-medium text-white disabled:opacity-50">
+                    class="inline-flex h-11 shrink-0 items-center rounded-[20px] bg-brand-500 px-4 text-base font-medium text-white disabled:opacity-50">
                     {{ 'myShifts.volunteer' | t }}
                   </button>
                 </li>

@@ -83,6 +83,96 @@ describe('SchedulerComponent', () => {
     });
   });
 
+  describe('a calculation while it runs', () => {
+    const taskUrl = '/planner/plan/t1';
+    const store = () => fixture.componentInstance.store;
+    const button = (id: string) => query(`[data-testid="${id}"] button`) as HTMLButtonElement;
+    const answer = (body: object) => {
+      http.expectOne((r) => r.url.endsWith(`${taskUrl}/status`)).flush({ task_id: 't1', ...body });
+      fixture.detectChanges();
+    };
+    const running = (progress?: object) => answer({ status: 'running', progress });
+    const plan = (id: string, extra: object = {}) => ({
+      id,
+      creation_date: '2026-10-25T02:00:00',
+      result: {
+        status: 'optimal', objective_value: 1, schedule: [], employee_plans: [],
+        planning_period: { start_date: '2026-11-02', end_date: '2026-11-08' }, ...extra,
+      },
+    });
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      store().setTab('calculate', false);
+      store().inputs.proposals = 3;
+      store().triggerPlan();
+      const start = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/planner/plan'));
+      expect(start.request.body.proposals).toBe(3);
+      start.flush({ task_id: 't1' });
+      fixture.detectChanges();
+      jasmine.clock().tick(2000);
+    });
+    afterEach(() => {
+      store().ngOnDestroy();
+      jasmine.clock().uninstall();
+    });
+
+    it('offers the current plan only once there is one', () => {
+      running();
+      expect(query('[data-testid="run-progress"]')?.textContent).toContain('Waiting for the planner');
+      expect(button('run-use-current').disabled).toBeTrue();
+
+      jasmine.clock().tick(2000);
+      running({ phase: 'objective', has_plan: true, seats_short: 2, elapsed_seconds: 41.2, seconds_since_improvement: 7 });
+      expect(query('[data-testid="run-progress-detail"]')?.textContent).toBe('41 s · 2 seats short · last improved 7 s ago');
+      button('run-use-current').click();
+      http.expectOne((r) => r.method === 'POST' && r.url.endsWith(`${taskUrl}/stop`)).flush(null);
+      expect(store().isPlanning).toBeTrue(); // the plan is still on its way
+    });
+
+    it('cancels, and stops asking', () => {
+      running();
+      button('run-cancel').click();
+      http.expectOne((r) => r.method === 'POST' && r.url.endsWith(`${taskUrl}/cancel`)).flush(null);
+      fixture.detectChanges();
+      expect(query('[data-testid="run-progress"]')).toBeNull();
+      jasmine.clock().tick(10000);
+      http.expectNone((r) => r.url.endsWith(`${taskUrl}/status`));
+    });
+
+    it('shows why a run failed', () => {
+      answer({ status: 'failed', error_message: 'Stopped before a plan was found.' });
+      expect(fixture.nativeElement.textContent).toContain('Stopped before a plan was found.');
+    });
+
+    it('opens several proposals side by side', () => {
+      answer({ status: 'completed', result_id: 'r1' });
+      const of3 = (id: string, proposal: string) => plan(id, { proposal, proposal_group: 't1' });
+      http.expectOne((r) => r.url.endsWith('/optimized-shifts/r1')).flush(of3('r1', 'balanced'));
+      expect(store().activeTab).toBe('compare');
+      store().allResults = [of3('r1', 'balanced'), of3('r3', 'fairest'), of3('r2', 'wishes'), plan('old')] as never;
+      store().listsChanged.next();
+      fixture.detectChanges();
+      const names = [...fixture.nativeElement.querySelectorAll('[data-testid="compare-group"] li')].map((li: Element) => li.querySelector('p')?.textContent);
+      expect(names).toEqual(['Balanced', 'Most wishes', 'Fairest']);
+      expect([store().compareAId, store().compareBId]).toEqual(['r1', 'r2']);
+    });
+
+    it('names what cannot hold together when there is no plan', () => {
+      answer({ status: 'completed', result_id: 'r1' });
+      http.expectOne((r) => r.url.endsWith('/optimized-shifts/r1')).flush(plan('r1', {
+        status: 'infeasible',
+        conflicts: [{ rule: 'min_staffing', text: 'Night on 2 Nov needs 2 people.' }, { rule: 'locked_assignment', text: 'Anna is locked.' }],
+      }));
+      fixture.detectChanges();
+      const items = [...fixture.nativeElement.querySelectorAll('[data-testid="plan-conflicts"] li')] as Element[];
+      expect(items.length).toBe(2);
+      expect(items[0].textContent).toContain('Night on 2 Nov needs 2 people.');
+      expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/planner-settings');
+      expect(items[1].querySelector('a')).toBeNull();
+    });
+  });
+
   describe('editing a proposal', () => {
     const day = '2026-11-02';
     const proposal = () =>

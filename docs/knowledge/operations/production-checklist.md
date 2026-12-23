@@ -29,6 +29,10 @@ sources:
       `deploy/gateway/mkcert/` are for local development on `lvh.me` only.
 - [ ] **Database credentials changed** from the `shift_user`/`shift_password` and
       `postgres`/`postgres` defaults.
+- [ ] **No published default secret in use.** `make init` generates the
+      `shift-gateway` client secret, the gateway's session secret and Keycloak's
+      passwords. A stack set up before that has to rotate them by hand: see
+      "Upgrading a stack that ran on the old defaults" in `docs/deployment.md`.
 - [ ] **`N8N_ENCRYPTION_KEY` changed** from `change-me-please`.
 - [ ] **`deploy/.env` populated and not committed.** Only `.example` templates are
       tracked; the real file holds LLM keys and OIDC client secrets.

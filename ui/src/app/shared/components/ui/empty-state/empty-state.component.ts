@@ -42,14 +42,14 @@ import { RouterLink } from '@angular/router';
           <a
             [routerLink]="actionLink"
             [queryParams]="actionQueryParams"
-            class="mt-1 inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+            class="mt-1 inline-flex min-h-11 items-center gap-2 rounded-[20px] bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
             data-testid="empty-state-action"
           >{{ actionLabel }}</a>
         } @else {
           <button
             type="button"
             (click)="action.emit()"
-            class="mt-1 inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+            class="mt-1 inline-flex min-h-11 items-center gap-2 rounded-[20px] bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
             data-testid="empty-state-action"
           >{{ actionLabel }}</button>
         }

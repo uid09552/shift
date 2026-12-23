@@ -52,7 +52,7 @@ export const PAGE_SIZE = 50;
             type="button"
             (click)="exportCsv()"
             [disabled]="shown.length === 0"
-            class="h-9 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
+            class="h-9 px-3 text-sm font-medium disabled:opacity-40 rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300"
             data-testid="analytics-table-export"
           >{{ 'analytics.table.export' | t }}</button>
         </div>

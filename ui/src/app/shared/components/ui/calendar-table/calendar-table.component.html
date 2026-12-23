@@ -107,13 +107,88 @@
             @for (day of days; track day.date.getTime()) {
               @let cell = getCell(row.id, day.date);
               <td
+                #cellEl
                 class="relative border-r border-gray-100 px-2 py-2 align-top last:border-r-0 dark:border-white/[0.05]"
                 [class.bg-gray-50/50]="day.isWeekend && !day.isToday"
                 [class.dark:bg-gray-800/20]="day.isWeekend && !day.isToday"
                 [class.bg-brand-50/40]="day.isToday"
                 [class.dark:bg-brand-500/5]="day.isToday"
+                [ngClass]="issueEdge(cell)"
+                [attr.data-issues]="cell.issues?.length ? issueSeverity(cell) : null"
                 (contextmenu)="onCellContextMenu(row, day, $event)"
+                (mouseenter)="cell.issues?.length ? openIssues(row, day, cellEl) : null"
+                (mouseleave)="closeIssues()"
+                (focusin)="cell.issues?.length ? openIssues(row, day, cellEl) : null"
+                (focusout)="onCellFocusOut($event, cellEl)"
+                (keydown.escape)="closeIssues()"
               >
+                @if (cell.issues?.length) {
+                  <button
+                    type="button"
+                    class="absolute right-0.5 top-0.5 z-[1] flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-sm px-1 text-xs font-semibold"
+                    [class.text-red-700]="issueSeverity(cell) === 'error'"
+                    [class.dark:text-red-300]="issueSeverity(cell) === 'error'"
+                    [class.text-amber-800]="issueSeverity(cell) === 'warning'"
+                    [class.dark:text-amber-300]="issueSeverity(cell) === 'warning'"
+                    [attr.aria-expanded]="openKey === cellKey(row, day)"
+                    [attr.aria-label]="'scheduler.cellIssues.flag' | t: { count: cell.issues!.length, name: row.name }"
+                    data-testid="cell-issue-flag"
+                    (click)="toggleIssues(row, day, cellEl)"
+                  >
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path>
+                    </svg>
+                    <span class="tabular-nums" aria-hidden="true">{{ cell.issues!.length }}</span>
+                  </button>
+                }
+                @if (cell.issues?.length && openKey === cellKey(row, day)) {
+                  <div
+                    role="group"
+                    class="fixed z-50 w-80 rounded-xl border border-gray-200 bg-white p-3 text-left dark:border-gray-700 dark:bg-gray-900"
+                    [style.top.px]="panelTop"
+                    [style.left.px]="panelLeft"
+                    [attr.aria-label]="'scheduler.cellIssues.title' | t: { name: row.name }"
+                    data-testid="cell-issues-panel"
+                  >
+                    <ul class="space-y-2">
+                      @for (issue of cell.issues; track issue.title) {
+                        <li>
+                          <p class="text-sm font-semibold" [class.text-red-700]="issue.severity === 'error'" [class.dark:text-red-300]="issue.severity === 'error'" [class.text-amber-800]="issue.severity === 'warning'" [class.dark:text-amber-300]="issue.severity === 'warning'">
+                            {{ (issue.severity === 'error' ? 'scheduler.cellIssues.error' : 'scheduler.cellIssues.warning') | t }}: {{ issue.title }}
+                          </p>
+                          <p class="text-xs text-gray-700 dark:text-gray-300">{{ issue.detail }}</p>
+                          @if (issue.statute) {
+                            <p class="text-xs text-gray-600 dark:text-gray-400">{{ issue.statute }}</p>
+                          }
+                        </li>
+                      }
+                    </ul>
+                    <div class="mt-3 border-t border-gray-200 pt-2 dark:border-gray-700">
+                      @let fixes = fixState(row, day);
+                      @if (fixes === 'loading' || fixes === undefined) {
+                        <p class="text-xs text-gray-600 dark:text-gray-400" role="status">{{ 'scheduler.cellIssues.loading' | t }}</p>
+                      } @else if (fixes === 'failed') {
+                        <p class="text-xs text-gray-600 dark:text-gray-400" role="status">{{ 'scheduler.cellIssues.failed' | t }}</p>
+                      } @else {
+                        <div class="flex flex-col gap-1">
+                          @for (option of fixes; track option.id) {
+                            <button
+                              type="button"
+                              class="rounded-lg border border-gray-300 px-3 py-1.5 text-left text-sm font-medium text-primary-deep hover:bg-gray-50 dark:border-gray-600 dark:text-brand-300 dark:hover:bg-white/[0.05]"
+                              data-testid="cell-fix"
+                              (click)="chooseFix(row, day, option)"
+                            >
+                              {{ option.label }}
+                              @if (option.hint) {
+                                <span class="block text-xs font-normal text-gray-600 dark:text-gray-400">{{ option.hint }}</span>
+                              }
+                            </button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
                 @if (cell.groups.length > 0) {
                   <button
                     (click)="onCellClick(row, day)"

@@ -93,7 +93,7 @@ import {
               </div>
               <div class="flex shrink-0 flex-wrap gap-2">
                 @if (links[step.id].newPath && !step.done) {
-                  <a [routerLink]="links[step.id].newPath" class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500" [attr.data-testid]="'setup-add-' + step.id">
+                  <a [routerLink]="links[step.id].newPath" class="rounded-[20px] bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500" [attr.data-testid]="'setup-add-' + step.id">
                     {{ 'setup.step.' + step.id + '.add' | t }}
                   </a>
                 }

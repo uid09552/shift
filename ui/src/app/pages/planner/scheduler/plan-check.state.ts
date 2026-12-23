@@ -3,6 +3,7 @@ import { Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { Marked } from 'marked';
 import {
+  ValidationFinding,
   PlanFixReport,
   PlanValidationReport,
   PlanValidationService,
@@ -58,6 +59,27 @@ export class PlanCheckState {
     this.fixReport = null;
     this.fixError = null;
     this.validatedResultId = null;
+  }
+
+  /**
+   * What the check found, per employee-day (`employeeId|date`): errors first,
+   * the ward's own rules before the law's. Only for the result the report covers.
+   */
+  cellFindings(resultId: string): Map<string, ValidationFinding[]> {
+    const report = this.reportFor(resultId);
+    const map = new Map<string, ValidationFinding[]>();
+    if (!report) return map;
+    const all = [...report.findings, ...(report.legal?.findings ?? [])];
+    all.sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
+    for (const finding of all) {
+      for (const cell of finding.cells ?? []) {
+        const key = `${cell.employee_id}|${cell.date}`;
+        const list = map.get(key);
+        if (list) list.push(finding);
+        else map.set(key, [finding]);
+      }
+    }
+    return map;
   }
 
   /** The current report, if it covers `resultId`. */

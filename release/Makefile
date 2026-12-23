@@ -12,11 +12,11 @@ IAM_COMPOSE ?= docker compose -f iam/docker-compose.yml --env-file iam/.env
 
 all: up
 
-# One-time setup: create the env files from their templates.
+# Create the env files from their templates and fill empty secrets with random
+# ones. Safe to run again: values that are set stay as they are.
 init:
-	@test -f .env || (cp .env.example .env && echo "created .env — review the credentials")
-	@test -f agent.env || (cp agent.env.example agent.env && echo "created agent.env — set the LLM API key")
-	@test -f iam/.env || (cp iam/.env.example iam/.env && echo "created iam/.env — review the Keycloak credentials")
+	@./init-secrets.sh
+	@echo "Set the LLM API key in agent.env and review the other credentials"
 
 # Log in to the GitLab registry (needed only for private projects).
 login:

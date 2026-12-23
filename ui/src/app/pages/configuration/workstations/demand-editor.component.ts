@@ -61,15 +61,15 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       </div>
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" (click)="copyMonday()" data-testid="demand-copy-monday"
-          class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]">
+          class="px-3 py-1.5 text-xs font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
           {{ 'demand.copyMonday' | t }}
         </button>
         <button type="button" (click)="clear()" data-testid="demand-clear"
-          class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]">
+          class="px-3 py-1.5 text-xs font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
           {{ 'demand.clear' | t }}
         </button>
         <button type="button" (click)="save()" [disabled]="saving" data-testid="demand-save"
-          class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50">
+          class="rounded-[20px] bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">
           {{ 'demand.save' | t }}
         </button>
         @if (message) {

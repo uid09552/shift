@@ -15,19 +15,24 @@ export type WeightField =
   | 'skill_downgrade_weight'
   | 'fatigue_weight'
   | 'shift_continuity_weight'
-  | 'shift_continuity_week_bonus';
+  | 'shift_continuity_week_bonus'
+  | 'isolated_day_weight'
+  | 'backward_rotation_weight'
+  | 'split_weekend_weight';
 
 /** Settings the UI exposes as a slider — real quantities, not abstract weights. */
 export type SliderField =
   | 'night_shift_recovery_days'
   | 'min_rest_hours'
   | 'max_consecutive_days'
-  | 'max_working_days_per_week';
+  | 'max_working_days_per_week'
+  | 'max_consecutive_nights';
 
 /**
  * The five levels every weight is offered at, ascending. Index 2 is the
  * shipped default for that field, so "Balanced" everywhere reproduces the
- * out-of-the-box behaviour. The solver only cares about the ratios between
+ * out-of-the-box behaviour — except for the three pattern goals, which ship
+ * switched off. The solver only cares about the ratios between
  * these numbers, which is why each field needs its own scale.
  */
 export const WEIGHT_SCALES: Record<WeightField, readonly number[]> = {
@@ -40,6 +45,9 @@ export const WEIGHT_SCALES: Record<WeightField, readonly number[]> = {
   fatigue_weight: [0, 30, 100, 300, 800],
   shift_continuity_weight: [0, 150, 500, 1500, 4000],
   shift_continuity_week_bonus: [0, 600, 2000, 6000, 15000],
+  isolated_day_weight: [0, 300, 1000, 3000, 8000],
+  backward_rotation_weight: [0, 300, 1000, 3000, 8000],
+  split_weekend_weight: [0, 300, 1000, 3000, 8000],
 };
 
 /** Labels for the five levels, in scale order. */
@@ -116,6 +124,11 @@ export type PresetValues = Omit<
   | 'change_weight'
   | 'fairness_horizon_months'
   | 'fairness_weight'
+  | 'max_consecutive_nights'
+  | 'min_free_sundays_per_year'
+  | 'isolated_day_weight'
+  | 'backward_rotation_weight'
+  | 'split_weekend_weight'
   | 'labor_law_profile'
   | 'labor_law_averaging_weeks'
   | 'use_case'

@@ -108,7 +108,7 @@ function emptyWeekdays(): WeekdayForm[] {
           type="color"
           [value]="form.color"
           (change)="onColorChange($event)"
-          class="h-10 w-16 rounded border border-gray-300 cursor-pointer dark:border-gray-600 dark:bg-gray-700"
+          class="h-8 w-16 rounded border border-gray-300 cursor-pointer dark:border-gray-600 dark:bg-gray-700"
         />
         <div
           class="flex items-center gap-2 px-3 py-2 rounded border border-gray-300 dark:border-gray-600"

@@ -64,6 +64,11 @@ pub struct PlannerSettings {
     pub auto_plan_last_started_at: Option<NaiveDateTime>,
     pub fairness_horizon_months: i16,
     pub fairness_weight: i32,
+    pub max_consecutive_nights: i16,
+    pub min_free_sundays_per_year: i16,
+    pub isolated_day_weight: i32,
+    pub backward_rotation_weight: i32,
+    pub split_weekend_weight: i32,
 }
 
 #[derive(Insertable, AsChangeset, Debug, Clone)]
@@ -107,6 +112,12 @@ pub struct NewPlannerSettings {
     /// Months of confirmed roster the long-term duty balance reaches back (0 = off).
     pub fairness_horizon_months: i16,
     pub fairness_weight: i32,
+    /// Nights in a row before the recovery days (1 = recovery after every night).
+    pub max_consecutive_nights: i16,
+    pub min_free_sundays_per_year: i16,
+    pub isolated_day_weight: i32,
+    pub backward_rotation_weight: i32,
+    pub split_weekend_weight: i32,
     // The schedule a planner sets. The columns the job writes (`auto_plan_last_*`,
     // `auto_plan_armed_at`) are not here: an upsert must never overwrite them.
     pub auto_plan_enabled: bool,
@@ -155,6 +166,11 @@ impl NewPlannerSettings {
             labor_law_averaging_weeks: 24,
             fairness_horizon_months: 6,
             fairness_weight: 2000,
+            max_consecutive_nights: 1,
+            min_free_sundays_per_year: 15,
+            isolated_day_weight: 0,
+            backward_rotation_weight: 0,
+            split_weekend_weight: 0,
             auto_plan_enabled: false,
             auto_plan_every_weeks: 4,
             auto_plan_weekday: 0,

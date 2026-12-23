@@ -150,7 +150,7 @@ single run without changing stored settings.
 | `DELETE` | `/shift-assignments/{id}` | Delete a fixed assignment |
 | `GET` | `/analysis/planned-hours-per-day-per-workstation` | Hours per workstation per day |
 | `GET` | `/analysis/planned-employees-per-day-per-workstation` | Headcount per workstation per day |
-| `GET` | `/audit-logs` | Read the tenant's audit trail |
+| `GET` | `/audit-logs` | Read the tenant's audit trail (planners and admins) |
 
 `/shift-assignments/import` is the one write that takes names instead of ids —
 it exists for importing a plan that already exists on paper, where nothing has

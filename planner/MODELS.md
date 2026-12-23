@@ -34,6 +34,8 @@ The `shift_planner.models` module provides Pydantic-based data validation for sh
 - **skills**: list[str] (default: [])
 - **available_shifts**: list[str] (required, min_items=1)
 - **unavailability**: list[date] (default: [])
+- **absence_days**: list[date] (default: []) — the recorded absences among them; each Monday to Friday lowers the hours target by a fifth of the week
+- **sundays_worked**: dict[str, int] (default: {}) — calendar year to Sundays worked in it outside the period
 
 ### LockedAssignment
 An assignment the solver must keep exactly as given, so a re-solve repairs a
@@ -49,6 +51,7 @@ plan instead of replacing it.
 - **workstations**: list[Workstation] (required, min_items=1)
 - **employees**: list[Employee] (required, min_items=1)
 - **locked_assignments**: list[LockedAssignment] (default: [])
+- **later_shifts**: list[HistoryShift] (default: []) — confirmed roster after the period, to the end of its last month
 - **Validation**: All IDs must be unique within their respective lists
 
 ## Usage

@@ -143,3 +143,105 @@ async fn the_stored_result_remembers_how_the_run_started() {
 
     env.cleanup();
 }
+
+#[tokio::test]
+async fn a_second_answer_for_the_same_job_is_ignored() {
+    let Some(env) = Env::spawn() else { return };
+    let task = env.task(&env.tenant, "manual").await;
+    handle_result_message(env.state.clone(), &answer(task)).await.unwrap();
+    let first = env.state.planning_task_repo.get_planning_task(&env.tenant, task).await.unwrap().unwrap();
+
+    handle_result_message(env.state.clone(), &answer(task)).await.unwrap();
+    handle_result_message(env.state.clone(), &solver_error(task)).await.unwrap();
+
+    let after = env.state.planning_task_repo.get_planning_task(&env.tenant, task).await.unwrap().unwrap();
+    assert_eq!((after.status.as_str(), after.result_id), ("done", first.result_id));
+    assert_eq!(env.state.optimized_shift_result_repo.count_optimized_shift_results(&env.tenant, false).await.unwrap(), 1);
+    env.cleanup();
+}
+
+#[tokio::test]
+async fn a_retry_after_an_error_still_completes_the_task() {
+    let Some(env) = Env::spawn() else { return };
+    let task = env.task(&env.tenant, "manual").await;
+    handle_result_message(env.state.clone(), &solver_error(task)).await.unwrap();
+    handle_result_message(env.state.clone(), &answer(task)).await.unwrap();
+    let after = env.state.planning_task_repo.get_planning_task(&env.tenant, task).await.unwrap().unwrap();
+    assert_eq!((after.status.as_str(), after.error_message), ("done", None));
+    env.cleanup();
+}
+
+#[tokio::test]
+async fn a_cancelled_run_stores_nothing() {
+    let Some(env) = Env::spawn() else { return };
+    let task = env.task(&env.tenant, "manual").await;
+    assert!(env.state.planning_task_repo.cancel_planning_task(&env.tenant, task).await.unwrap());
+    handle_result_message(env.state.clone(), &answer(task)).await.unwrap();
+    // Lost the race: the result is ready when the task is no longer open.
+    assert!(!env.state.planning_task_repo.update_planning_task_done(&env.tenant, task, Uuid::new_v4()).await.unwrap());
+    let after = env.state.planning_task_repo.get_planning_task(&env.tenant, task).await.unwrap().unwrap();
+    assert_eq!((after.status.as_str(), after.result_id), ("cancelled", None));
+    assert_eq!(env.state.optimized_shift_result_repo.count_optimized_shift_results(&env.tenant, false).await.unwrap(), 0);
+    env.cleanup();
+}
+
+#[tokio::test]
+async fn every_proposal_of_a_run_is_stored_and_the_balanced_one_is_the_answer() {
+    let Some(env) = Env::spawn() else { return };
+    let task = env.task(&env.tenant, "manual").await;
+    let mut message: serde_json::Value = serde_json::from_slice(&answer(task)).unwrap();
+    let mut wishes = message.clone();
+    message["proposal"] = json!("balanced");
+    wishes["proposal"] = json!("wishes");
+    message["alternatives"] = json!([wishes]);
+    handle_result_message(env.state.clone(), &serde_json::to_vec(&message).unwrap()).await.unwrap();
+
+    let repo = &env.state.optimized_shift_result_repo;
+    let stored = repo.list_optimized_shift_results(&env.tenant, None, None, false).await.unwrap();
+    assert_eq!(stored.len(), 2);
+    for row in &stored {
+        assert_eq!(row.result["proposal_group"], task.to_string(), "one group");
+        assert!(row.result.get("alternatives").is_none());
+    }
+    let done = env.state.planning_task_repo.get_planning_task(&env.tenant, task).await.unwrap().unwrap();
+    let latest = repo.get_latest_optimized_shift_result(&env.tenant).await.unwrap().unwrap();
+    assert_eq!(latest.result["proposal"], "balanced");
+    assert_eq!(done.result_id, Some(latest.id));
+    env.cleanup();
+}
+
+#[tokio::test]
+async fn conflicts_are_kept_and_a_run_stopped_without_a_plan_fails() {
+    let Some(env) = Env::spawn() else { return };
+    let task = env.task(&env.tenant, "manual").await;
+    let mut message: serde_json::Value = serde_json::from_slice(&answer(task)).unwrap();
+    message["status"] = json!("infeasible");
+    message["conflicts"] = json!([{ "rule": "min_staffing", "message": "ICU needs 2", "date": "2099-01-01" }]);
+    handle_result_message(env.state.clone(), &serde_json::to_vec(&message).unwrap()).await.unwrap();
+    let latest = env.state.optimized_shift_result_repo.get_latest_optimized_shift_result(&env.tenant).await.unwrap().unwrap();
+    assert_eq!(latest.result["conflicts"][0]["rule"], "min_staffing");
+    assert!(latest.result.get("proposal").is_none());
+
+    let stopped = env.task(&env.tenant, "manual").await;
+    let mut message: serde_json::Value = serde_json::from_slice(&answer(stopped)).unwrap();
+    message["status"] = json!("stopped");
+    message["message"] = json!("Stopped before a first plan was found.");
+    handle_result_message(env.state.clone(), &serde_json::to_vec(&message).unwrap()).await.unwrap();
+    let after = env.state.planning_task_repo.get_planning_task(&env.tenant, stopped).await.unwrap().unwrap();
+    assert_eq!((after.status.as_str(), after.error_message.as_deref()), ("error", Some("Stopped before a first plan was found.")));
+    env.cleanup();
+}
+
+#[tokio::test]
+async fn progress_is_remembered_until_the_result_arrives() {
+    let Some(env) = Env::spawn() else { return };
+    let task = env.task(&env.tenant, "manual").await;
+    let progress = &env.state.plan_progress;
+    progress.on_message(b"not json");
+    let report = json!({ "job_id": task, "phase": "coverage", "has_plan": true, "seats_short": 3, "elapsed_seconds": 4.2, "seconds_since_improvement": null });
+    progress.on_message(report.to_string().as_bytes());
+    assert_eq!(progress.get(task).unwrap().seats_short, Some(3));
+    handle_result_message(env.state.clone(), &answer(task)).await.unwrap();
+    assert_eq!(progress.get(task), None);
+    env.cleanup();
+}

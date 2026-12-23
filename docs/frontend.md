@@ -18,16 +18,18 @@ widget, to the agent.
 ## Design system
 
 `Design.md` (repository root) is mandatory for every screen; CLAUDE.md lists the
-rules. The tokens are in `ui/src/styles.css`: the brand scale is SAP Blue
-(`brand-500` #0057d2, `brand-600` #0040b0), the light theme's gray scale is
-Design.md's slate text ladder and chrome/band surfaces, every `shadow-*` is
-none, corners are 4 / 8 / 12px, `font-mono` is Inter, and letter-spacing is 0.
-Typography roles and bands are utilities (`type-*`, `band-neutral`,
-`band-blue`).
+rules. It is the Cloudscape Design System (foundation, components, patterns). The
+tokens are in `ui/src/styles.css`: the accent is `brand-500` #006ce0 (hover
+`brand-700` #002b66), the gray scale is Cloudscape's neutral ladder (text #0f141a /
+#424650 / #656871, dividers #c6c6cd, control borders #8c8c94) with a dark mapping,
+corners are 4 / 8 / 12 / 16px and 20px for buttons, every `shadow-*` is none except
+`shadow-overlay` (dropdowns, popovers, modals), the font is Open Sans and
+letter-spacing is 0. Type styles and bands are utilities (`type-*`, `band-neutral`,
+`band-blue`). The header is Cloudscape's top navigation (`.top-nav`), white in light mode and `#0f141a` in dark.
 
 `npm run lint:design` (`ui/scripts/design-lint.mjs`, also run before every
 `npm run build`, so the image build in CI) fails on shadows, letter-spacing,
-pill-shaped text, the old brand colour and a second font family. A line may opt
+pill-shaped text, the old brand colours and a second font family. A line may opt
 out with `design-lint-ignore` and a reason.
 
 ## Routes

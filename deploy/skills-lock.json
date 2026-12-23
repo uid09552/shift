@@ -6,6 +6,13 @@
       "sourceType": "github",
       "skillPath": "skills/ui-craft/SKILL.md",
       "computedHash": "9203a99ec18a417bcf927239fcd94dd6d1bbe7b55219ffed611272039ad24803"
+    },
+    "owasp-security": {
+      "source": "agamm/claude-code-owasp",
+      "sourceType": "github",
+      "commit": "1ae29cb22518560e3625d77f2ae64f61647d9201",
+      "skillPath": ".claude/skills/owasp-security/SKILL.md",
+      "computedHash": "462278e17593469e65c60a860f724b7d1de94a8e8aed4f2326cffdad5f011ae8"
     }
   }
 }

@@ -1,13 +1,13 @@
 # Keycloak IAM - Standalone deployment with PostgreSQL (Quarkus-based)
 #
-# Usage:
+# Usage (`make init` in deploy/ creates .env with random secrets):
 #   docker-compose up -d
 #
 # On first start Keycloak imports realm-shift.json which creates:
 #   - Realm:           shift
 #   - Client (SPA):    shift-web       — public PKCE client for Angular
 #   - Client (GW):     shift-gateway   — confidential client for APISIX
-#   - User:            admin / admin
+#   - Users:           admin, viewer — passwords in .env
 #
 # The shift-gateway service account carries the realm-management roles the
 # backend's user-management endpoints (/api/v1/users) need: view-realm and
@@ -15,7 +15,7 @@
 # accounts and their role mappings.
 #
 # Admin UI:   http://localhost/auth/admin/
-# Admin user: admin / admin
+# Admin user: admin, password KEYCLOAK_ADMIN_PASSWORD in .env
 # Realm UI:   http://localhost/auth/realms/shift/account
 
 services:
@@ -63,12 +63,14 @@ services:
       KC_LOG_LEVEL: info
       KC_FEATURES: organization
       KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
-      MCP_OAUTH_CLIENT_SECRET: ${MCP_OAUTH_CLIENT_SECRET:-shift-gateway-secret}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?is not set - run 'make init'}
+      MCP_OAUTH_CLIENT_SECRET: ${MCP_OAUTH_CLIENT_SECRET:?is not set - run 'make init'}
+      KEYCLOAK_REALM_ADMIN_PASSWORD: ${KEYCLOAK_REALM_ADMIN_PASSWORD:?is not set - run 'make init'}
+      KEYCLOAK_REALM_VIEWER_PASSWORD: ${KEYCLOAK_REALM_VIEWER_PASSWORD:?is not set - run 'make init'}
     volumes:
-      - ./realm-shift.json.tpl:/opt/keycloak/data/import/realm-shift.json.tpl:ro
+      - ./realm-shift.json:/opt/keycloak/realm-shift.json.tpl:ro
       - ./docker-entrypoint.sh:/docker-entrypoint-wrapper.sh:ro
-    entrypoint: ["/bin/sh", "/docker-entrypoint-wrapper.sh"]
+    entrypoint: ["/bin/bash", "/docker-entrypoint-wrapper.sh"]
     ports:
       - "8080:8080"
       - "9000:9000"

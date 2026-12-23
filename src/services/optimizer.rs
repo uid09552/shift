@@ -19,6 +19,66 @@ use uuid::Uuid;
 
 pub const NATS_SCHEDULING_SUBJECT: &str = "scheduling";
 pub const NATS_RESULTS_SUBJECT: &str = "scheduling.results";
+/// What a running job reports every couple of seconds.
+pub const NATS_PROGRESS_SUBJECT: &str = "scheduling.progress";
+/// Steers a job: `{job_id, action}`, action `stop` or `cancel`.
+pub const NATS_CONTROL_SUBJECT: &str = "scheduling.control";
+
+/// How far a running plan is, as the planner last reported it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PlanProgressReport {
+    /// `coverage` (filling slots) or `objective` (improving a complete plan).
+    pub phase: String,
+    /// Whether stopping now would return a plan.
+    #[serde(default)]
+    pub has_plan: bool,
+    /// Seats below the minimum in the best plan so far.
+    #[serde(default)]
+    pub seats_short: Option<i64>,
+    #[serde(default)]
+    pub elapsed_seconds: f64,
+    #[serde(default)]
+    pub seconds_since_improvement: Option<f64>,
+}
+
+/// The last report of every running plan. In memory only: every backend
+/// instance hears the planner itself, and after a restart the next report is
+/// two seconds away.
+#[derive(Clone, Default)]
+pub struct PlanProgress(std::sync::Arc<std::sync::Mutex<std::collections::HashMap<Uuid, PlanProgressReport>>>);
+
+impl PlanProgress {
+    fn lock(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<Uuid, PlanProgressReport>> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn get(&self, task_id: Uuid) -> Option<PlanProgressReport> {
+        self.lock().get(&task_id).cloned()
+    }
+
+    pub fn clear(&self, task_id: Uuid) {
+        self.lock().remove(&task_id);
+    }
+
+    /// Takes over a progress message; anything unreadable is ignored.
+    pub fn on_message(&self, payload: &[u8]) {
+        #[derive(Deserialize)]
+        struct Message {
+            job_id: Uuid,
+            #[serde(flatten)]
+            report: PlanProgressReport,
+        }
+        if let Ok(m) = serde_json::from_slice::<Message>(payload) {
+            let mut reports = self.lock();
+            // A report that overtakes its result leaves a stray entry behind;
+            // far more than any real queue holds, so start over.
+            if reports.len() >= 1000 {
+                reports.clear();
+            }
+            reports.insert(m.job_id, m.report);
+        }
+    }
+}
 
 // ── Request/Response types ───────────────────────────────────────────────────
 
@@ -87,6 +147,10 @@ pub struct PlanRequest {
     pub end_date: Option<String>,
     pub employee_ids: Option<Vec<Uuid>>,
     pub monthly_hours_target_weight: Option<u64>,
+    /// How many proposals the run returns (1–3, default 1): `balanced`, then
+    /// `wishes` and `fairest`. All cover the shifts equally well.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposals: Option<u8>,
 }
 
 #[derive(Serialize)]
@@ -100,6 +164,12 @@ pub struct PlanTaskStatusResponse {
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub result_id: Option<Uuid>,
+    /// Why the run failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_message: Option<String>,
+    /// While it runs: how far it is. Absent as long as it waits in the queue.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<PlanProgressReport>,
 }
 
 /// The longest period one calculation may cover. The solver's model grows
@@ -156,14 +226,60 @@ fn published_roster(
 /// is at most 14, recovery days at most 7.
 const HISTORY_DAYS: i64 = 14;
 
-/// With a labor-law profile the 48 h average reaches back its whole reference
-/// period, so the history grows to cover it.
-fn history_days(settings: &crate::repository::domain::PlannerSettingsDomain) -> i64 {
-    if settings.labor_law_profile == "none" {
+/// How long a worked public holiday may wait for its replacement rest day: eight
+/// weeks (ArbZG §11).
+const HOLIDAY_REST_DAYS: i64 = 56;
+
+/// First day of the confirmed roster sent as `history`: far enough back for
+/// every rest rule, and for the monthly personal limits the whole calendar month
+/// — of the period's first weekend, which counts for the month of its Saturday.
+/// With a labor-law profile also the reference period of the 48 h average.
+fn history_start(settings: &crate::repository::domain::PlannerSettingsDomain, period_start: NaiveDate) -> NaiveDate {
+    let days = if settings.labor_law_profile == "none" {
         HISTORY_DAYS
     } else {
-        HISTORY_DAYS.max(i64::from(settings.labor_law_averaging_weeks) * 7)
+        HISTORY_DAYS.max(HOLIDAY_REST_DAYS).max(i64::from(settings.labor_law_averaging_weeks) * 7)
+    };
+    (period_start - chrono::Duration::days(days)).min(month_start(period_start - chrono::Duration::days(4)))
+}
+
+/// Last day of `day`'s calendar month.
+fn month_end(day: NaiveDate) -> NaiveDate {
+    month_start(day)
+        .checked_add_months(chrono::Months::new(1))
+        .and_then(|next| next.pred_opt())
+        .unwrap_or(day)
+}
+
+/// Per employee and calendar year touched by the period: the Sundays worked in
+/// the confirmed roster outside it. On-call duty is rest time and does not count.
+async fn sundays_worked(
+    state: &AppState,
+    tenant_id: &str,
+    period: (NaiveDate, NaiveDate),
+    on_call_shifts: &std::collections::HashSet<Uuid>,
+) -> Result<std::collections::HashMap<Uuid, std::collections::BTreeMap<String, i32>>, AppError> {
+    use chrono::Datelike;
+    let year_start = NaiveDate::from_ymd_opt(period.0.year(), 1, 1).unwrap_or(period.0);
+    let year_end = NaiveDate::from_ymd_opt(period.1.year(), 12, 31).unwrap_or(period.1);
+    let rows = state
+        .confirmed_shift_plan_repo
+        .get_confirmed_shift_plans_for_date_range(tenant_id, year_start, year_end, None, None, false)
+        .await?;
+    let mut sundays: std::collections::HashSet<(Uuid, NaiveDate)> = Default::default();
+    for row in rows {
+        let outside = row.date < period.0 || row.date > period.1;
+        if outside && row.is_present && row.date.weekday() == chrono::Weekday::Sun
+            && row.shift_id.is_some_and(|s| !on_call_shifts.contains(&s))
+        {
+            sundays.insert((row.employee_id, row.date));
+        }
     }
+    let mut out: std::collections::HashMap<Uuid, std::collections::BTreeMap<String, i32>> = Default::default();
+    for (employee, day) in sundays {
+        *out.entry(employee).or_default().entry(day.year().to_string()).or_default() += 1;
+    }
+    Ok(out)
 }
 
 pub struct OptimizerService {
@@ -200,6 +316,9 @@ impl OptimizerService {
         let all_unavailabilities = state.unavailability_repo.list_unavailabilities(tenant_id).await?;
         let mut unavail_map: std::collections::HashMap<Uuid, Vec<String>> = std::collections::HashMap::new();
         let mut preferred_off_map: std::collections::HashMap<Uuid, Vec<PreferredOffTask>> = std::collections::HashMap::new();
+        // Recorded absences, before the standing availability rules join them
+        // below: only these lower the hours target.
+        let mut absence_map: std::collections::HashMap<Uuid, Vec<String>> = std::collections::HashMap::new();
         for u in all_unavailabilities {
             if u.is_soft_preference {
                 preferred_off_map.entry(u.employee_id).or_default().push(PreferredOffTask {
@@ -207,6 +326,9 @@ impl OptimizerService {
                     shift_id: u.shift_id.map(|id| id.to_string()),
                 });
             } else {
+                if u.shift_id.is_none() {
+                    absence_map.entry(u.employee_id).or_default().push(u.unavailable_date.to_string());
+                }
                 unavail_map.entry(u.employee_id).or_default().push(u.unavailable_date.to_string());
             }
         }
@@ -349,28 +471,50 @@ impl OptimizerService {
             .planner_settings_repo
             .get_or_create_planner_settings(tenant_id)
             .await?;
-        let history_start = period_start - chrono::Duration::days(history_days(&planner_settings));
+        let history_start = history_start(&planner_settings, period_start);
         let history_end = period_start - chrono::Duration::days(1);
+        let later_end = month_end(period_end);
         let call_ins = crate::services::call_in::minutes_in_range(state, tenant_id, history_start, history_end).await?;
-        let history: Vec<HistoryShiftTask> = state
-            .confirmed_shift_plan_repo
-            .get_confirmed_shift_plans_for_date_range(tenant_id, history_start, history_end, None, None, false)
-            .await?
-            .into_iter()
-            .filter(|p| p.is_present)
-            .filter_map(|p| {
-                p.shift_id.map(|shift_id| HistoryShiftTask {
-                    employee_id: p.employee_id.to_string(),
-                    date: p.date.to_string(),
-                    shift_id: shift_id.to_string(),
-                    called_in_minutes: on_call_shifts
-                        .contains(&shift_id)
-                        .then(|| call_ins.get(&(p.employee_id, p.date)).copied())
-                        .flatten(),
-                    workstation_id: p.workstation_id.map(|w| w.to_string()),
+        let worked = |rows: Vec<ConfirmedShiftPlan>| -> Vec<HistoryShiftTask> {
+            rows.into_iter()
+                .filter(|p| p.is_present)
+                .filter_map(|p| {
+                    p.shift_id.map(|shift_id| HistoryShiftTask {
+                        employee_id: p.employee_id.to_string(),
+                        date: p.date.to_string(),
+                        shift_id: shift_id.to_string(),
+                        called_in_minutes: on_call_shifts
+                            .contains(&shift_id)
+                            .then(|| call_ins.get(&(p.employee_id, p.date)).copied())
+                            .flatten(),
+                        workstation_id: p.workstation_id.map(|w| w.to_string()),
+                    })
                 })
-            })
-            .collect();
+                .collect()
+        };
+        let history = worked(
+            state
+                .confirmed_shift_plan_repo
+                .get_confirmed_shift_plans_for_date_range(tenant_id, history_start, history_end, None, None, false)
+                .await?,
+        );
+        let later_shifts = if later_end > period_end {
+            worked(
+                state
+                    .confirmed_shift_plan_repo
+                    .get_confirmed_shift_plans_for_date_range(
+                        tenant_id, period_end + chrono::Duration::days(1), later_end, None, None, false,
+                    )
+                    .await?,
+            )
+        } else {
+            Vec::new()
+        };
+        let mut sundays_map = if planner_settings.labor_law_profile == "none" {
+            Default::default()
+        } else {
+            sundays_worked(state, tenant_id, (period_start, period_end), &on_call_shifts).await?
+        };
 
         // What employees have already been told for days of this period that lie
         // in published or locked months (see TaskDTO::published_roster).
@@ -391,7 +535,7 @@ impl OptimizerService {
         let planned: std::collections::HashSet<Uuid> = employees.iter().map(|e| e.id).collect();
         let published_roster = published_roster(&published_rows, &statuses, &planned);
 
-        let holidays: Vec<String> = crate::services::holiday::dates_in_range(state, tenant_id, history_start, period_end)
+        let holidays: Vec<String> = crate::services::holiday::dates_in_range(state, tenant_id, history_start, later_end)
             .await?
             .into_iter()
             .map(|d| d.to_string())
@@ -473,6 +617,8 @@ impl OptimizerService {
                     is_pool: limits.is_pool,
                     max_lent_per_month: limits.max_lent_per_month,
                     fairness_balance: balance_map.remove(&emp.id),
+                    absence_days: absence_map.remove(&emp.id).unwrap_or_default(),
+                    sundays_worked: sundays_map.remove(&emp.id).unwrap_or_default(),
                 }
             }).collect();
 
@@ -507,6 +653,7 @@ impl OptimizerService {
             employees: employee_tasks,
             capabilities: capability_tasks,
             history,
+            later_shifts,
             holidays,
             published_roster,
             skill_mix_rules,
@@ -650,6 +797,19 @@ pub fn start_result_subscriber(state: AppState) {
         };
         println!("Subscribed to NATS subject '{}'", NATS_RESULTS_SUBJECT);
 
+        match nats_client.subscribe(NATS_PROGRESS_SUBJECT).await {
+            Ok(mut reports) => {
+                let progress = state.plan_progress.clone();
+                tokio::spawn(async move {
+                    while let Some(msg) = reports.next().await {
+                        progress.on_message(&msg.payload);
+                    }
+                });
+            }
+            // Plans still run and finish; only the page shows no progress.
+            Err(e) => eprintln!("Failed to subscribe to {}: {}", NATS_PROGRESS_SUBJECT, e),
+        }
+
         let mut sub = sub;
         while let Some(msg) = sub.next().await {
             let state = state.clone();
@@ -707,27 +867,61 @@ pub async fn handle_result_message(
     // (a legacy message), since a background job has no token to resolve one from.
     let task = state.planning_task_repo.find_planning_task(job_id).await?;
     let tenant_id = task.as_ref().map_or(state.default_tenant_id.as_str(), |t| t.tenant_id.as_str());
+    state.plan_progress.clear(job_id);
+
+    // A job that was redelivered answers twice, and a cancelled one may still
+    // answer: neither may store a plan.
+    if let Some(finished) = task.as_ref().filter(|t| matches!(t.status.as_str(), "done" | "cancelled")) {
+        println!("Ignored a result for task {} — already {}", job_id, finished.status);
+        return Ok(());
+    }
 
     // Check status field for errors from optimizer
     let opt_status = raw.get("status").and_then(|v| v.as_str()).unwrap_or("unknown");
-    if opt_status == "error" || opt_status == "validation_error" {
+    // `stopped`: a planner stopped the run before it had a first plan.
+    if matches!(opt_status, "error" | "validation_error" | "stopped") {
         let msg = raw.get("message").and_then(|v| v.as_str()).unwrap_or("optimizer error").to_string();
         eprintln!("Optimizer reported error for task {}: {}", job_id, msg);
-        state.planning_task_repo.update_planning_task_error(tenant_id, job_id, msg.clone()).await?;
-        if let Some(task) = task.as_ref().filter(|t| t.source == "auto") {
+        let failed = state.planning_task_repo.update_planning_task_error(tenant_id, job_id, msg.clone()).await?;
+        if let Some(task) = task.as_ref().filter(|t| failed && t.source == "auto") {
             crate::services::auto_plan::on_failure(&state, task, &msg).await;
         }
         return Ok(());
     }
 
-    // Deserialize the result, store it, update task
+    // Deserialize the result, store it, update task. With several proposals the
+    // alternatives are stored first, as results of their own: the balanced one is
+    // then both the task's result and the latest proposal.
     let mut result_dto: TaskResultDto = serde_json::from_value(raw.clone())?;
-    result_dto.source = task.as_ref().map(|t| t.source.clone());
-    result_dto.scenario = task.as_ref().and_then(|t| t.payload.get("scenario").cloned());
-    let result_json = serde_json::to_value(&result_dto)?;
-    let stored = state.optimized_shift_result_repo.create_optimized_shift_result(tenant_id, result_json).await?;
-    state.planning_task_repo.update_planning_task_done(tenant_id, job_id, stored.id).await?;
-    println!("Task {} done — result stored as {}", job_id, stored.id);
+    let mut alternatives: Vec<TaskResultDto> = Vec::new();
+    for alternative in raw.get("alternatives").and_then(|v| v.as_array()).into_iter().flatten() {
+        alternatives.push(serde_json::from_value(alternative.clone())?);
+    }
+    if alternatives.is_empty() {
+        result_dto.proposal = None;
+    }
+    let mut stored_ids = Vec::new();
+    for dto in alternatives.iter_mut().chain(std::iter::once(&mut result_dto)) {
+        dto.source = task.as_ref().map(|t| t.source.clone());
+        dto.scenario = task.as_ref().and_then(|t| t.payload.get("scenario").cloned());
+        dto.proposal_group = dto.proposal.is_some().then(|| job_id.to_string());
+        let stored = state
+            .optimized_shift_result_repo
+            .create_optimized_shift_result(tenant_id, serde_json::to_value(&*dto)?)
+            .await?;
+        stored_ids.push(stored.id);
+    }
+    let result_id = *stored_ids.last().ok_or("no result stored")?;
+    let completed = state.planning_task_repo.update_planning_task_done(tenant_id, job_id, result_id).await?;
+    if !completed && task.is_some() {
+        // Cancelled, or completed by another instance, while this one stored it.
+        for id in stored_ids {
+            state.optimized_shift_result_repo.delete_optimized_shift_result(tenant_id, id).await?;
+        }
+        println!("Dropped a result for task {} — it had finished meanwhile", job_id);
+        return Ok(());
+    }
+    println!("Task {} done — result stored as {}", job_id, result_id);
     if let Some(task) = task.as_ref().filter(|t| t.source == "auto") {
         crate::services::auto_plan::on_result(&state, task, &result_dto).await;
     }
@@ -780,6 +974,12 @@ pub(crate) async fn build_constraints(
                 fairness_weight: Some(if s.fairness_horizon_months > 0 { s.fairness_weight } else { 0 }),
                 labor_law_profile: Some(s.labor_law_profile.clone()),
                 labor_law_averaging_weeks: Some(s.labor_law_averaging_weeks),
+                max_consecutive_nights: Some(s.max_consecutive_nights),
+                min_free_sundays_per_year: Some(s.min_free_sundays_per_year),
+                isolated_day_weight: Some(s.isolated_day_weight),
+                backward_rotation_weight: Some(s.backward_rotation_weight),
+                split_weekend_weight: Some(s.split_weekend_weight),
+                proposals: None,
             }
         }
         Err(e) => {
@@ -802,11 +1002,16 @@ pub async fn trigger_plan(
         return Err(AppError::Internal);
     }
 
+    let proposals = request.proposals.unwrap_or(1);
+    if !(1..=3).contains(&proposals) {
+        return Err(AppError::Validation("proposals must be between 1 and 3".into()));
+    }
     let task_id = Uuid::new_v4();
     let employee_ids = request.employee_ids.clone();
     let start_date = request.start_date.clone();
     let end_date = request.end_date.clone();
-    let constraints = Some(build_constraints(&state, &tenant.0, request.monthly_hours_target_weight).await);
+    let mut constraints = build_constraints(&state, &tenant.0, request.monthly_hours_target_weight).await;
+    constraints.proposals = Some(proposals);
 
     let svc = OptimizerService::new(state.clone());
     if let Err(e) = svc.schedule(
@@ -815,7 +1020,7 @@ pub async fn trigger_plan(
         employee_ids.as_deref(),
         start_date.as_deref(),
         end_date.as_deref(),
-        constraints,
+        Some(constraints),
         "manual",
     ).await {
         let msg = e.to_string();
@@ -841,14 +1046,83 @@ pub async fn get_plan_status(
     let status = match task.status.as_str() {
         "done" => "completed",
         "error" => "failed",
+        "cancelled" => "cancelled",
         _ => "running",
     };
+    let progress = (status == "running").then(|| state.plan_progress.get(task_id)).flatten();
 
     Ok(Json(PlanTaskStatusResponse {
         task_id,
         status: status.to_string(),
         result_id: task.result_id,
+        error_message: task.error_message,
+        progress,
     }))
+}
+
+/// The caller's running task, or why it cannot be steered.
+async fn running_task(state: &AppState, tenant_id: &str, task_id: Uuid) -> Result<PlanningTaskDomain, AppError> {
+    let task = state.planning_task_repo.get_planning_task(tenant_id, task_id).await?.ok_or(AppError::NotFound)?;
+    if task.status != "scheduled" {
+        return Err(AppError::Conflict("This run has already finished".into()));
+    }
+    Ok(task)
+}
+
+async fn send_control(state: &AppState, task_id: Uuid, action: &str) -> Result<(), AppError> {
+    let nats = state.nats_client.as_ref().ok_or(AppError::Internal)?;
+    let payload = serde_json::json!({ "job_id": task_id, "action": action }).to_string();
+    let sent = async {
+        nats.publish(NATS_CONTROL_SUBJECT, payload.into()).await.map_err(|e| e.to_string())?;
+        nats.flush().await.map_err(|e| e.to_string())
+    }
+    .await;
+    sent.map_err(|e| {
+        eprintln!("Failed to send '{action}' for task {task_id}: {e}");
+        AppError::Internal
+    })
+}
+
+/// POST /planner/plan/:task_id/stop — end the search and keep the best plan so
+/// far; it arrives like any finished run. Refused while there is no plan yet.
+/// (Mutations under /planner need a planner or an admin, see RoleContext.)
+pub async fn stop_plan(
+    tenant: TenantContext,
+    actor: AuditActor,
+    Path(task_id): Path<Uuid>,
+    State(state): State<AppState>,
+) -> Result<StatusCode, AppError> {
+    running_task(&state, &tenant.0, task_id).await?;
+    if !state.plan_progress.get(task_id).is_some_and(|p| p.has_plan) {
+        return Err(AppError::Conflict("The run has no plan yet: wait for the first one, or cancel it".into()));
+    }
+    send_control(&state, task_id, "stop").await?;
+    audit_log::record(&state, &tenant.0, actor.0, "planner.stop", "planning_task", Some(task_id.to_string()), None).await;
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// POST /planner/plan/:task_id/cancel — discard the run, waiting or running.
+/// The task is cancelled even when the planner cannot be reached: whatever it
+/// still sends is ignored.
+pub async fn cancel_plan(
+    tenant: TenantContext,
+    actor: AuditActor,
+    Path(task_id): Path<Uuid>,
+    State(state): State<AppState>,
+) -> Result<StatusCode, AppError> {
+    let task = running_task(&state, &tenant.0, task_id).await?;
+    if !state.planning_task_repo.cancel_planning_task(&tenant.0, task_id).await? {
+        return Err(AppError::Conflict("This run has already finished".into()));
+    }
+    state.plan_progress.clear(task_id);
+    if let Err(e) = send_control(&state, task_id, "cancel").await {
+        eprintln!("Task {task_id} is cancelled, but the planner was not told: {e}");
+    }
+    if task.source == "auto" {
+        crate::services::auto_plan::on_cancelled(&state, &task).await;
+    }
+    audit_log::record(&state, &tenant.0, actor.0, "planner.cancel", "planning_task", Some(task_id.to_string()), None).await;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn list_tasks(tenant: TenantContext, State(state): State<AppState>) -> Result<Json<ListTasksResponse>, AppError> {

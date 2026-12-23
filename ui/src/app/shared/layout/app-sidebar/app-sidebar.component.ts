@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, QueryList, ViewChildren, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, ElementRef, inject, QueryList, ViewChildren, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { SidebarService } from '../../services/sidebar.service';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { SafeHtmlPipe } from '../../pipe/safe-html.pipe';
@@ -8,6 +8,8 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { combineLatest, Subscription } from 'rxjs';
 import { UserService } from '../../services/user.service';
 import { NAV_ITEMS, NavItem } from './nav-items';
+import { FeatureService } from '../../services/feature.service';
+import { isPathDisabled } from '../../services/feature-catalogue';
 
 /** The URL without query string or fragment: `/scheduler?tab=runs` is still the scheduler's entry. */
 /** The menu path a URL belongs to; a form page (`…/new`, `…/:id/edit`) counts as its list. */
@@ -40,6 +42,12 @@ export class AppSidebarComponent {
   readonly isHovered$;
 
   private subscription: Subscription = new Subscription();
+  private features = inject(FeatureService);
+  // A save on the Features page changes the menu at once.
+  private featureEffect = effect(() => {
+    this.features.disabled();
+    this.rebuild();
+  });
 
   constructor(
     public sidebarService: SidebarService,
@@ -80,26 +88,18 @@ export class AppSidebarComponent {
       )
     );
 
-    // Admin-only entries are hidden rather than disabled: the backend rejects the
-    // write anyway, so a non-admin has nothing to do on that screen.
+    // Entries the user may not open are hidden rather than disabled: admin-only ones
+    // (the backend rejects the write anyway), planner-only ones (reports over everyone's
+    // data) and the modules an admin switched off under Configuration → Features.
     this.subscription.add(
-      this.userService.isAdmin().subscribe(isAdmin => {
-        if (!isAdmin) {
-          this.hideItems(subItem => !!subItem.adminOnly);
-          this.cdr.detectChanges();
+      combineLatest([this.userService.isAdmin(), this.userService.canPlan(), this.features.ready()]).subscribe(
+        ([isAdmin, canPlan]) => {
+          this.isAdmin = isAdmin;
+          this.canPlan = canPlan;
+          this.rebuild();
         }
-      })
+      )
     );
-    // Planner-only entries (reports over everyone's data) the same way.
-    this.subscription.add(
-      this.userService.canPlan().subscribe(canPlan => {
-        if (!canPlan) {
-          this.hideItems(subItem => !!subItem.plannerOnly);
-          this.cdr.detectChanges();
-        }
-      })
-    );
-
     // Initial load
     this.setActiveMenuFromRoute(this.router.url);
   }
@@ -109,13 +109,21 @@ export class AppSidebarComponent {
     this.subscription.unsubscribe();
   }
 
-  private hideItems(hidden: (subItem: NonNullable<NavItem['subItems']>[number]) => boolean) {
-    for (const nav of this.navItems) {
-      if (nav.subItems) {
-        nav.subItems = nav.subItems.filter(subItem => !hidden(subItem));
-      }
-    }
-    this.navItems = this.navItems.filter(nav => !nav.subItems || nav.subItems.length > 0);
+  private isAdmin = true;
+  private canPlan = true;
+
+  /** The menu from the full list: what this role may open, minus the modules switched off. */
+  private rebuild() {
+    const disabled = this.features.disabled();
+    this.navItems = NAV_ITEMS
+      .map((nav) => ({
+        ...nav,
+        subItems: nav.subItems
+          ?.filter((sub) => !(sub.adminOnly && !this.isAdmin) && !(sub.plannerOnly && !this.canPlan) && !isPathDisabled(sub.path, disabled))
+          .map((sub) => ({ ...sub })),
+      }))
+      .filter((nav) => !nav.subItems || nav.subItems.length > 0);
+    this.cdr.detectChanges();
   }
 
   isActive(path: string): boolean {

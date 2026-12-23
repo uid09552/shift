@@ -127,6 +127,7 @@ impl TestApp {
             "realm_access": { "roles": roles },
             "email": email,
             "preferred_username": email,
+            "email_verified": true,
         });
         self.keys.sign(payload)
     }
@@ -444,7 +445,8 @@ async fn clearing_the_window_actually_clears_it() {
     app.cleanup();
 }
 
-/// The read side of `shift-viewer`: every safe method, on every resource. A viewer
+/// The read side of `shift-viewer`: every safe method, on every
+/// resource but the planners' own (the audit log, see `audit_log.rs`). A viewer
 /// who cannot list shifts cannot use the app at all, and the failure looks like a
 /// backend bug when it is usually a realm one — hence the explicit coverage.
 #[tokio::test]
@@ -464,7 +466,6 @@ async fn a_viewer_may_read_every_resource() {
         "/confirmed-shift-plans",
         "/planner/tasks",
         "/planner/optimized-shifts",
-        "/audit-logs",
         "/self",
     ];
     for path in paths {

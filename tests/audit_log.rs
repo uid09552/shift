@@ -74,9 +74,13 @@ impl TestApp {
     }
 
     fn token(&self) -> String {
+        self.token_for("shift-planner")
+    }
+
+    fn token_for(&self, role: &str) -> String {
         let payload = json!({
             "tenant": [self.tenant],
-            "realm_access": { "roles": ["shift-planner"] },
+            "realm_access": { "roles": [role] },
             "email": "planner@test.invalid",
         });
         self.keys.sign(payload)
@@ -135,6 +139,23 @@ fn actions(page: &Value) -> Vec<String> {
         .iter()
         .map(|e| e["action"].as_str().unwrap_or_default().to_string())
         .collect()
+}
+
+/// The log names absences and draft months, which a viewer's roster hides.
+#[tokio::test]
+async fn only_planners_and_admins_read_it() {
+    let Some(app) = TestApp::spawn().await else { return };
+    for (role, expected) in [("shift-viewer", 403), ("shift-planner", 200), ("shift-admin", 200)] {
+        for path in ["/audit-logs", "/audit-logs/facets"] {
+            let response = reqwest::Client::new()
+                .get(format!("{}{path}", app.base_url))
+                .header("x-access-token", app.token_for(role))
+                .send()
+                .await
+                .expect("request");
+            assert_eq!(response.status().as_u16(), expected, "{role} {path}");
+        }
+    }
 }
 
 #[tokio::test]

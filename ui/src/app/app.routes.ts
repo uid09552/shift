@@ -29,12 +29,15 @@ import { NotificationSettingsComponent } from './pages/configuration/notificatio
 import { StaffingRulesComponent } from './pages/configuration/staffing-rules/staffing-rules.component';
 import { SetupComponent } from './pages/configuration/setup/setup.component';
 import { ScenariosComponent } from './pages/planner/scenarios/scenarios.component';
+import { featureGuard } from './shared/guards/feature.guard';
+import { FeaturesComponent } from './pages/configuration/features/features.component';
 import { ForecastComponent } from './pages/reports/forecast/forecast.component';
 
 export const routes: Routes = [
   {
     path:'',
     component:AppLayoutComponent,
+    canActivateChild:[featureGuard],
     children:[
       {
         path: '',
@@ -244,6 +247,13 @@ export const routes: Routes = [
         title:'title.wishSettings'
       },
       {
+        path:'features',
+        component:FeaturesComponent,
+        canActivate:[adminGuard],
+        data:{ listPath:'/' },
+        title:'title.features'
+      },
+      {
         path:'users',
         component:UsersComponent,
         title:'title.users'
@@ -280,7 +290,8 @@ export const routes: Routes = [
       {
         path:'audit-log',
         component:AuditLogComponent,
-        title:'title.auditLog'
+        title:'title.auditLog',
+        canActivate:[writerGuard],
       },
     ]
   },

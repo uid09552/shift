@@ -16,6 +16,13 @@ IMAGES := backend planner ui agent
 
 all: up
 
+.PHONY: init
+
+# Create .env and iam/.env from their templates and fill empty secrets with
+# random ones. Safe to run again: values that are set stay as they are.
+init:
+	@../release/init-secrets.sh .
+
 up:
 	docker-compose up -d
 

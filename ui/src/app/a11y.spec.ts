@@ -21,6 +21,7 @@ import { Component } from '@angular/core';
 import { ForecastComponent } from './pages/reports/forecast/forecast.component';
 import { MyShiftsComponent } from './pages/dashboard/my-shifts/my-shifts.component';
 import { ScenariosComponent } from './pages/planner/scenarios/scenarios.component';
+import { FeaturesComponent } from './pages/configuration/features/features.component';
 import { formatDate } from './pages/planner/kalender/roster-cell';
 
 /**
@@ -120,6 +121,16 @@ describe('Accessibility (axe)', () => {
     await expectAccessible(fixture.nativeElement, { contrast: true });
   });
 
+  it('Features, colour contrast included', async () => {
+    configure();
+    const fixture = TestBed.createComponent(FeaturesComponent);
+    fixture.detectChanges();
+    answer('/feature-flags', { available: ['leave', 'fairness'], disabled: ['fairness'] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="feature-leave"]')).not.toBeNull();
+    await expectAccessible(fixture.nativeElement, { contrast: true });
+  });
+
   it('Scheduler', async () => {
     configure();
     const fixture = TestBed.createComponent(SchedulerComponent);
@@ -159,6 +170,7 @@ describe('Accessibility (axe)', () => {
         keep_fixed_assignments: true, change_weight: 100000, labor_law_profile: 'none', default_weekly_working_hours: 40,
         priority_weights: { high: 10000, medium: 1000, low: 100 }, preference_weight: 5000, fatigue_weight: 0,
         solver_time_limit_seconds: 120, solver_num_workers: 8, break_minutes: 0, labor_law_averaging_weeks: 24,
+        max_consecutive_nights: 1, min_free_sundays_per_year: 15, isolated_day_weight: 0, backward_rotation_weight: 0, split_weekend_weight: 0,
         auto_plan_enabled: false, auto_plan_every_weeks: 1, auto_plan_weekday: 0, auto_plan_time: '02:00',
         auto_plan_start_date: null, auto_plan_horizon: '4w', auto_plan_last_run_on: null, auto_plan_last_outcome: null,
         auto_plan_last_note: null, auto_plan_last_task_id: null,
@@ -207,6 +219,7 @@ describe('Accessibility (axe)', () => {
     answer('/workstations', [ward]);
     answer('/shifts', [shift]);
     answer('/capabilities', [{ id: 'c1', name: 'General care' }]);
+    answer('/feature-flags', { available: [], disabled: [] });
     fixture.detectChanges();
     await expectAccessible(fixture.nativeElement, { contrast: true });
   });

@@ -20,7 +20,7 @@ generated:
 ```bash
 docker network create backend
 docker network create dev_backend
-cp deploy/.env.example deploy/.env
+make -C deploy init                  # creates the .env files with random secrets; add the LLM keys
 cd deploy && make up
 ```
 

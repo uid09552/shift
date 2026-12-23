@@ -215,6 +215,11 @@ diesel::table! {
         auto_plan_last_started_at -> Nullable<Timestamp>,
         fairness_horizon_months -> Int2,
         fairness_weight -> Int4,
+        max_consecutive_nights -> Int2,
+        min_free_sundays_per_year -> Int2,
+        isolated_day_weight -> Int4,
+        backward_rotation_weight -> Int4,
+        split_weekend_weight -> Int4,
     }
 }
 
@@ -234,6 +239,15 @@ diesel::table! {
         home_workstation_id -> Nullable<Uuid>,
         is_pool -> Bool,
         max_lent_per_month -> Nullable<Int2>,
+    }
+}
+
+diesel::table! {
+    feature_settings (tenant_id) {
+        tenant_id -> Varchar,
+        disabled_features -> Array<Text>,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
     }
 }
 
@@ -604,6 +618,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     audit_logs,
     planner_settings,
     wish_settings,
+    feature_settings,
     rotation_patterns,
     employee_personal_limits,
     shift_swap_requests,

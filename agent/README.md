@@ -53,7 +53,7 @@ Website chat widget · scheduler page
 - **`graph.py`** — the agent itself: a ReAct loop (`agent` node calls the LLM,
   `tools` node runs whatever it asked for via the MCP client, loop until the
   model answers in plain text). Conversation history is kept in memory per
-  `session_id` via LangGraph's `MemorySaver` checkpointer.
+  tenant, user and `session_id` via LangGraph's `MemorySaver` checkpointer.
 
 - **`knowledge.py`** — the agent's only tools of its own: `searchKnowledge`,
   `readKnowledgeDoc` and `listKnowledgeTopics` over the Open Knowledge Format
@@ -319,7 +319,7 @@ curl -X POST http://localhost:8899/api/v1/chat \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"message": "take me to the planner settings page"}'
-# {"session_id": "default", "reply": "...", "ui_action": {"action": "navigate", "path": "/planner-settings"}}
+# {"session_id": "3f0c1f0e-7f0b-4a55-9a43-0a7a4d1f6b1e", "reply": "...", "ui_action": {"action": "navigate", "path": "/planner-settings"}}
 
 curl -X POST http://localhost:8899/api/v1/chat \
   -H "Content-Type: application/json" \

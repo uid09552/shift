@@ -42,8 +42,8 @@ echarts.use([
 
 export type ChartTheme = 'light' | 'dark';
 
-/** Series colours, from the app's palette (styles.css), in the order series get them. */
-export const SERIES_COLORS = ['#0057d2', '#12b76a', '#f79009', '#0ba5ec', '#f04438', '#7a5af8', '#fb6514', '#667085'];
+/** Series colours: Cloudscape's categorical palette (Design.md, data visualisation), in the order series get them. */
+export const SERIES_COLORS = ['#688ae8', '#c33d69', '#2ea597', '#8456ce', '#e07941', '#3759ce', '#962249', '#096f64'];
 
 function theme(text: string, muted: string, grid: string, tooltip: string) {
   const axis = {
@@ -56,7 +56,7 @@ function theme(text: string, muted: string, grid: string, tooltip: string) {
   return {
     color: SERIES_COLORS,
     backgroundColor: 'transparent',
-    textStyle: { fontFamily: "'Inter Variable', system-ui, sans-serif", color: text },
+    textStyle: { fontFamily: "'Open Sans Variable', 'Open Sans', 'Helvetica Neue', Arial, sans-serif", color: text },
     title: { textStyle: { color: text, fontSize: 14, fontWeight: 600 }, subtextStyle: { color: muted } },
     legend: { textStyle: { color: muted } },
     tooltip: { backgroundColor: tooltip, borderColor: grid, textStyle: { color: text } },

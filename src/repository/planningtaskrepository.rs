@@ -10,6 +10,10 @@ use crate::models::{NewPlanningTask, PlanningTask};
 use crate::schema::planning_tasks;
 use super::domain::{PlanningTaskDomain, PlanningTaskRepository};
 
+/// Statuses nothing changes any more. `error` is not one: the planner retries a
+/// failed job, and a later success still counts.
+const FINISHED: [&str; 2] = ["done", "cancelled"];
+
 #[derive(Clone)]
 pub struct DieselPlanningTaskRepository {
     pub pool: Arc<DbPool>,
@@ -116,24 +120,26 @@ impl PlanningTaskRepository for DieselPlanningTaskRepository {
         tenant_id: &str,
         id: Uuid,
         result_id: Uuid,
-    ) -> Result<(), AppError> {
+    ) -> Result<bool, AppError> {
         let tenant_id = tenant_id.to_string();
         let pool = Arc::clone(&self.pool);
         telemetry::db_blocking(move || {
             let mut conn = pool.get().map_err(|_| AppError::DbError)?;
-            diesel::update(
+            let count = diesel::update(
                 planning_tasks::table
                     .filter(planning_tasks::id.eq(id))
-                    .filter(planning_tasks::tenant_id.eq(&tenant_id)),
+                    .filter(planning_tasks::tenant_id.eq(&tenant_id))
+                    .filter(planning_tasks::status.ne_all(FINISHED)),
             )
                 .set((
                     planning_tasks::status.eq("done"),
                     planning_tasks::result_id.eq(Some(result_id)),
+                    planning_tasks::error_message.eq(None::<String>),
                     planning_tasks::updated_at.eq(diesel::dsl::now),
                 ))
                 .execute(&mut conn)
                 .map_err(|_| AppError::DbError)?;
-            Ok(())
+            Ok(count > 0)
         })
         .await.map_err(|_| AppError::Internal)?
     }
@@ -143,15 +149,16 @@ impl PlanningTaskRepository for DieselPlanningTaskRepository {
         tenant_id: &str,
         id: Uuid,
         error_message: String,
-    ) -> Result<(), AppError> {
+    ) -> Result<bool, AppError> {
         let tenant_id = tenant_id.to_string();
         let pool = Arc::clone(&self.pool);
         telemetry::db_blocking(move || {
             let mut conn = pool.get().map_err(|_| AppError::DbError)?;
-            diesel::update(
+            let count = diesel::update(
                 planning_tasks::table
                     .filter(planning_tasks::id.eq(id))
-                    .filter(planning_tasks::tenant_id.eq(&tenant_id)),
+                    .filter(planning_tasks::tenant_id.eq(&tenant_id))
+                    .filter(planning_tasks::status.ne_all(FINISHED)),
             )
                 .set((
                     planning_tasks::status.eq("error"),
@@ -160,7 +167,29 @@ impl PlanningTaskRepository for DieselPlanningTaskRepository {
                 ))
                 .execute(&mut conn)
                 .map_err(|_| AppError::DbError)?;
-            Ok(())
+            Ok(count > 0)
+        })
+        .await.map_err(|_| AppError::Internal)?
+    }
+
+    async fn cancel_planning_task(&self, tenant_id: &str, id: Uuid) -> Result<bool, AppError> {
+        let tenant_id = tenant_id.to_string();
+        let pool = Arc::clone(&self.pool);
+        telemetry::db_blocking(move || {
+            let mut conn = pool.get().map_err(|_| AppError::DbError)?;
+            let count = diesel::update(
+                planning_tasks::table
+                    .filter(planning_tasks::id.eq(id))
+                    .filter(planning_tasks::tenant_id.eq(&tenant_id))
+                    .filter(planning_tasks::status.eq("scheduled")),
+            )
+                .set((
+                    planning_tasks::status.eq("cancelled"),
+                    planning_tasks::updated_at.eq(diesel::dsl::now),
+                ))
+                .execute(&mut conn)
+                .map_err(|_| AppError::DbError)?;
+            Ok(count > 0)
         })
         .await.map_err(|_| AppError::Internal)?
     }

@@ -189,6 +189,22 @@ const DEFAULT_BAND: { min: number; max: number } = { min: 30, max: 45 };
             </app-setting-row>
 
             <app-setting-row
+              controlId="maxConsecutiveNights"
+              [label]="'plannerSettings.maxConsecutiveNights.label' | t"
+              [description]="'plannerSettings.maxConsecutiveNights.hint' | t"
+              [tooltip]="'plannerSettings.maxConsecutiveNights.tooltip' | t"
+            >
+              <app-range-slider
+                id="maxConsecutiveNights"
+                data-testid="planner-settings-max-nights"
+                [min]="1" [max]="7" [step]="1"
+                [value]="form.max_consecutive_nights"
+                [valueLabel]="nightsLabel(form.max_consecutive_nights)"
+                (valueChange)="onSliderChange('max_consecutive_nights', $event)"
+              />
+            </app-setting-row>
+
+            <app-setting-row
               controlId="minRestHours"
               [label]="'plannerSettings.minRestHours.label' | t"
               [description]="'plannerSettings.minRestHours.hint' | t"
@@ -416,6 +432,33 @@ const DEFAULT_BAND: { min: number; max: number } = { min: 30, max: 45 };
                 />
               }
             </app-setting-row>
+
+            <app-setting-row
+              controlId="isolatedDayWeight"
+              [label]="'plannerSettings.isolatedDayWeight.label' | t"
+              [description]="'plannerSettings.isolatedDayWeight.hint' | t"
+              [tooltip]="'plannerSettings.isolatedDayWeight.tooltip' | t"
+            >
+              <ng-container [ngTemplateOutlet]="levelControl" [ngTemplateOutletContext]="{ field: 'isolated_day_weight', id: 'isolatedDayWeight', label: ('plannerSettings.isolatedDayWeight.label' | t) }" />
+            </app-setting-row>
+
+            <app-setting-row
+              controlId="backwardRotationWeight"
+              [label]="'plannerSettings.backwardRotationWeight.label' | t"
+              [description]="'plannerSettings.backwardRotationWeight.hint' | t"
+              [tooltip]="'plannerSettings.backwardRotationWeight.tooltip' | t"
+            >
+              <ng-container [ngTemplateOutlet]="levelControl" [ngTemplateOutletContext]="{ field: 'backward_rotation_weight', id: 'backwardRotationWeight', label: ('plannerSettings.backwardRotationWeight.label' | t) }" />
+            </app-setting-row>
+
+            <app-setting-row
+              controlId="splitWeekendWeight"
+              [label]="'plannerSettings.splitWeekendWeight.label' | t"
+              [description]="'plannerSettings.splitWeekendWeight.hint' | t"
+              [tooltip]="'plannerSettings.splitWeekendWeight.tooltip' | t"
+            >
+              <ng-container [ngTemplateOutlet]="levelControl" [ngTemplateOutletContext]="{ field: 'split_weekend_weight', id: 'splitWeekendWeight', label: ('plannerSettings.splitWeekendWeight.label' | t) }" />
+            </app-setting-row>
           </div>
         </section>
 
@@ -519,6 +562,15 @@ const DEFAULT_BAND: { min: number; max: number } = { min: 30, max: 45 };
                     [value]="form.labor_law_averaging_weeks" [min]="1" [max]="52" [widthRem]="4"
                     [ariaLabel]="'plannerSettings.laborLaw.averagingWeeks' | t"
                     (valueChange)="form.labor_law_averaging_weeks = $event"
+                  />
+                </label>
+                <label class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                  {{ 'plannerSettings.laborLaw.freeSundays' | t }}
+                  <app-compact-number
+                    data-testid="planner-settings-free-sundays"
+                    [value]="form.min_free_sundays_per_year" [min]="0" [max]="52" [widthRem]="4"
+                    [ariaLabel]="'plannerSettings.laborLaw.freeSundays' | t"
+                    (valueChange)="form.min_free_sundays_per_year = $event"
                   />
                 </label>
               }
@@ -835,7 +887,7 @@ const DEFAULT_BAND: { min: number; max: number } = { min: 30, max: 45 };
                     (valueChange)="form.solver_time_limit_seconds = $event"
                   />
                   <app-compact-number
-                    [value]="form.solver_num_workers" [min]="1" [max]="64" [widthRem]="5.5"
+                    [value]="form.solver_num_workers" [min]="0" [max]="64" [widthRem]="5.5"
                     [ariaLabel]="'plannerSettings.solverNumWorkers.label' | t"
                     (valueChange)="form.solver_num_workers = $event"
                   />
@@ -922,6 +974,11 @@ export class PlannerSettingsComponent implements OnInit {
     change_weight: 100000,
     fairness_horizon_months: 6,
     fairness_weight: 2000,
+    max_consecutive_nights: 1,
+    min_free_sundays_per_year: 15,
+    isolated_day_weight: 0,
+    backward_rotation_weight: 0,
+    split_weekend_weight: 0,
     labor_law_profile: 'none',
     labor_law_averaging_weeks: 24,
     use_case: null,
@@ -1117,6 +1174,10 @@ export class PlannerSettingsComponent implements OnInit {
 
   monthsLabel(value: number): string {
     return value === 0 ? this.translations.t('plannerSettings.fairnessHorizon.off') : this.translations.t('plannerSettings.fairnessHorizon.months', { count: value });
+  }
+
+  nightsLabel(value: number): string {
+    return this.translations.t(value === 1 ? 'plannerSettings.unit.night' : 'plannerSettings.unit.nights', { value });
   }
 
   daysLabel(value: number): string {
@@ -1327,6 +1388,9 @@ export class PlannerSettingsComponent implements OnInit {
 
   /** Spells out what the chosen effort means, so the numbers stay visible without expert mode. */
   get solverEffortDescription(): string {
+    if (this.form.solver_num_workers === 0) {
+      return this.translations.t('plannerSettings.solverEffort.hintAuto', { seconds: this.form.solver_time_limit_seconds });
+    }
     return this.translations.t('plannerSettings.solverEffort.hint', {
       seconds: this.form.solver_time_limit_seconds,
       workers: this.form.solver_num_workers,

@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  inject,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -23,6 +24,8 @@ import { ShiftService } from '../../services/shift.service';
 import { CapabilityService } from '../../services/capability.service';
 import { NAV_ITEMS } from '../../layout/app-sidebar/nav-items';
 import { CommandPaletteService } from './command-palette.service';
+import { FeatureService } from '../../services/feature.service';
+import { isPathDisabled } from '../../services/feature-catalogue';
 import { isoDay, matchScore, parseDateQuery } from './palette-search';
 
 export type PaletteKind = 'date' | 'action' | 'page' | 'employee' | 'workstation' | 'shift' | 'capability';
@@ -57,6 +60,7 @@ export function paletteItems(
   data: { employees: Named[]; workstations: Named[]; shifts: Named[]; capabilities: Named[] },
   today: Date,
   locale: string,
+  disabledFeatures: ReadonlySet<string> = new Set(),
 ): PaletteItem[] {
   const items: PaletteItem[] = [];
   const month = (offset: number) => new Date(today.getFullYear(), today.getMonth() + offset, 1);
@@ -133,7 +137,7 @@ export function paletteItems(
   editable('workstation', data.workstations, '/workstations');
   editable('shift', data.shifts, '/shifts');
   editable('capability', data.capabilities, '/capabilities');
-  return items;
+  return disabledFeatures.size ? items.filter((item) => !isPathDisabled(item.url, disabledFeatures)) : items;
 }
 
 /** The entries for a query: a named day first, then by match, actions and pages ahead of data. */
@@ -256,6 +260,7 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
   private loaded = false;
   private returnFocus: HTMLElement | null = null;
   private sub?: Subscription;
+  private features = inject(FeatureService);
 
   constructor(
     private palette: CommandPaletteService,
@@ -387,7 +392,8 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
       workstations: quiet(this.workstations.getWorkstations()),
       shifts: quiet(this.shifts.getShifts()),
       capabilities: quiet(this.capabilities.getCapabilities()),
-    }).subscribe(({ self, employees, workstations, shifts, capabilities }) => {
+      disabled: this.features.ready(),
+    }).subscribe(({ self, employees, workstations, shifts, capabilities, disabled }) => {
       const roles = self.roles ?? [];
       this.items = paletteItems(
         (key, params) => this.i18n.t(key, params),
@@ -395,6 +401,7 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
         { employees, workstations, shifts, capabilities },
         new Date(),
         this.i18n.locale,
+        disabled,
       );
       this.loading = false;
       const keep = this.results[this.active]?.id;

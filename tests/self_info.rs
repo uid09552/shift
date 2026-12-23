@@ -81,6 +81,18 @@ impl TestApp {
         }))
     }
 
+    /// A login whose username is not an e-mail address.
+    fn named_token(&self, username: &str, email: &str, verified: bool) -> String {
+        self.keys.sign(json!({
+            "sub": format!("sub-{username}"),
+            "tenant": [self.tenant],
+            "realm_access": { "roles": ["shift-viewer"] },
+            "email": email,
+            "email_verified": verified,
+            "preferred_username": username,
+        }))
+    }
+
     async fn get_self(&self, email: &str, role: &str, userinfo: Option<Value>) -> Value {
         let mut request = reqwest::Client::new()
             .get(format!("{}/self", self.base_url))
@@ -137,6 +149,31 @@ async fn self_works_without_the_gateway_and_names_the_callers_employee() {
     assert_eq!(named["name"], "Anna Müller");
     assert_eq!(named["email"], "anna@clinic.test", "kept from the token");
     assert_eq!(named["employee_id"], anna.to_string());
+
+    app.cleanup();
+}
+
+/// Users may edit their own address in Keycloak, which leaves it unverified.
+#[tokio::test]
+async fn an_unverified_address_does_not_make_the_caller_that_employee() {
+    let Some(app) = TestApp::spawn().await else { return };
+    let anna = app.employee("Anna", "anna@clinic.test");
+
+    for (verified, expected) in [(true, json!(anna.to_string())), (false, Value::Null)] {
+        let token = app.named_token("ben", "anna@clinic.test", verified);
+        let client = reqwest::Client::new();
+        let get = |path: &str| client.get(format!("{}{path}", app.base_url)).header("x-access-token", &token);
+        let me: Value = get("/self").send().await.expect("request").json().await.expect("json");
+        assert_eq!(me["employee_id"], expected, "verified: {verified}");
+
+        let link = client
+            .post(format!("{}/calendar-feed", app.base_url))
+            .header("x-access-token", &token)
+            .send()
+            .await
+            .expect("request");
+        assert_eq!(link.status().is_success(), verified, "calendar link, verified: {verified}");
+    }
 
     app.cleanup();
 }

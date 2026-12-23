@@ -27,9 +27,10 @@ and **off by default**. Planners and admins change it; everyone may read it.
   instances. A run day whose time had already passed when the schedule was
   switched on or changed does not run.
 
-A run plans from the day after the last confirmed day that has a shift (at
-least tomorrow) up to the end of the range. If the roster already reaches that
-far, nothing is planned and the outcome says until when it is planned.
+A run plans from the first day after the run day that has no confirmed shift, up
+to the end of the range or the day before the next planned one, so a gap in the
+roster is filled and planned days are left alone. If nothing in the range is
+open, nothing is planned and the outcome says until when it is planned.
 
 It is an ordinary [planning run](/concepts/planning-task.md): every employee,
 the current data and settings, labor law included. It is listed among the runs

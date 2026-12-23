@@ -31,7 +31,7 @@ sources:
 ```bash
 docker network create backend
 docker network create dev_backend
-cp deploy/.env.example deploy/.env   # fill in LLM keys, Keycloak URLs
+make -C deploy init                  # creates the .env files with random secrets; add the LLM keys
 cd deploy && make up
 ```
 

@@ -35,6 +35,10 @@ judge.
 * at most **48 hours a week on average** over `labor_law_averaging_weeks`
   (default 24), counting the confirmed history before the period;
 * at least **11 hours of rest** between shifts;
+* at least `min_free_sundays_per_year` (default 15) **free Sundays** a calendar
+  year, counting the Sundays already worked and planned outside the period;
+* a **replacement rest day** for work on a Sunday (within two weeks) or on a
+  public holiday that falls on a weekday (within eight weeks);
 * **breaks**: a shift over 6 hours needs at least 30 break minutes, over 9 hours
   at least 45 — a shift the plan uses with less is reported once.
 

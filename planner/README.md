@@ -12,7 +12,10 @@ Given a JSON input describing employees, workstations, shifts, skills, unavailab
 - **Shift availability** — employees can only work shifts they are available for
 - **Unavailability** — respects employee date-specific unavailability
 - **Shift wishes** — rewards fulfilling an employee's wish to work a specific shift on a specific date (`wish_weight`, soft)
-- **Night shift recovery** — employees get 2 days off after a night shift
+- **Night shift recovery** — employees get 2 days off after a block of up to `max_consecutive_nights` night shifts (1 = after every night)
+- **Healthier patterns** — optional weights against single days, changes to an earlier shift and half weekends
+- **Several proposals** — `constraints.proposals` (1–3): balanced, most wishes, fairest; same coverage, shared time limit
+- **Explained conflicts** — an infeasible input names the locks and hard rules that cannot all hold (`conflicts`)
 - **Fixed assignments** — `employees[].fixed_shifts` (`{date, shift_id}`, `shift_id: null` for a day off; rotation patterns write them) are kept ahead of coverage and every other goal; any a rule forbids is listed in `message`, never a reason for `infeasible`. `constraints.keep_fixed_assignments: false` ignores them
 - **Coverage first** — minimum staffing is solved for before any other goal; balance, wishes and fatigue are optimised afterwards without un-filling a slot. Slots still short are listed in `message`
 - **Stable re-planning** — `published_roster` (`{employee_id, date, shift_id, workstation_id}`, `shift_id: null` for a day not working) is what employees have been told. Right after coverage and soft personal limits, the solver minimises the employee-days that differ from it, ahead of balance, wishes and fatigue, so a re-solve over a published month moves only the people it must. The result reports `changes_vs_published`. `constraints.change_weight: 0` ignores the roster (default 100000 = on)
@@ -32,6 +35,10 @@ shift_planner/           # Main package
 ├── cli.py               # CLI entry point (Click commands)
 ├── models.py            # Pydantic data models & validation
 ├── optimizer.py         # CP-SAT solver logic
+├── legal.py             # Labor-law rules (copied to the agent)
+├── skill_mix.py         # Skill-mix and pairing rules (copied to the agent)
+├── control.py           # Progress, stop and cancel of a running solve
+├── explain.py           # What makes an input infeasible
 ├── server.py            # Flask REST API
 └── nats_handler.py      # NATS JetStream subscriber
 input.json               # Example input
@@ -64,6 +71,8 @@ See [`output.json`](output.json) (generated). Key sections:
 | `objective_value` | Solver objective score |
 | `schedule` | Per-day list of assignments (employee → shift → workstation) |
 | `employee_summary` | Per-employee totals (shifts, night shifts, assigned dates) |
+| `conflicts` | Infeasible only: what cannot all hold — `rule`, `text` and the date, shift, workstation or employee |
+| `proposal`, `alternatives` | With `constraints.proposals` > 1: this plan's priorities, and the other plans |
 | `changes_vs_published` | Employee-days that differ from `published_roster`; `null` without one |
 
 ## Installation
@@ -108,6 +117,14 @@ make nats
 # Custom options
 uv run shift-planner nats --queue-name scheduling --stream-name SCHEDULING --broker-url nats://localhost:4222
 ```
+
+Jobs are pulled one at a time and kept alive while they solve, so a long run is
+never delivered twice. Besides the job and result subjects:
+
+| Subject | Direction | Payload |
+|---|---|---|
+| `scheduling.progress` | planner → backend | `{job_id, phase, has_plan, seats_short, elapsed_seconds, seconds_since_improvement}` |
+| `scheduling.control` | backend → planner | `{job_id, action}`: `stop` returns the best plan so far, `cancel` returns nothing |
 
 ### REST API mode (Flask)
 
@@ -185,7 +202,7 @@ uv run python -m shift_planner api --port 8080
 
 1. **One assignment per slot** — at most one employee per (day, shift, workstation) and at most one workstation per (employee, day, shift)
 2. **No double shifts** — at most one shift per employee per day
-3. **Night recovery** — 2 full days off after any night shift
+3. **Night recovery** — 2 full days off after the last night of a block; a block is at most `max_consecutive_nights` nights (default 1)
 4. **Weekly limit** — max 5 working days per employee per calendar week
 5. **Skill match** — employee must possess all required skills for the workstation
 6. **Shift availability** — employee must be available for the shift
@@ -195,7 +212,10 @@ uv run python -m shift_planner api --port 8080
    hard, and stricter-of with the settings above. Hours are net of the shift's
    `break_minutes`:
    - ArbZG: at most 10 h a day; on average 48 h a week over
-     `labor_law_averaging_weeks` (24), counting `history`; 11 h rest
+     `labor_law_averaging_weeks` (24), counting `history`; 11 h rest;
+     `min_free_sundays_per_year` (15) free Sundays a year, counting
+     `employees[].sundays_worked`, and a rest day in return for a worked Sunday
+     (within two weeks) or weekday holiday (within eight)
    - employees under 18 on the day (`date_of_birth`, JArbSchG): 8 h a day,
      40 h and 5 days a calendar week, 12 h rest, nothing 20:00–06:00, no
      Sundays or public holidays

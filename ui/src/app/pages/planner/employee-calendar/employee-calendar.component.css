@@ -82,7 +82,7 @@
 
 .calendar-cell.today .day-number {
   /* brand-500 — the accent the rest of the app marks "now" with. */
-  background-color: #0057d2;
+  background-color: #006ce0;
   color: #ffffff;
   border-radius: 50%;
   width: 22px;

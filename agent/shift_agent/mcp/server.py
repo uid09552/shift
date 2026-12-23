@@ -186,7 +186,8 @@ def _register_navigation(mcp: FastMCP) -> None:
 # overridden per call. Anything else in `constraints` is refused rather than
 # silently ignored, so a typo doesn't look like a setting that had no effect.
 OPTIMIZER_CONSTRAINT_KEYS = {
-    "night_shift_recovery_days", "min_rest_hours", "max_consecutive_days",
+    "night_shift_recovery_days", "max_consecutive_nights", "min_free_sundays_per_year",
+    "isolated_day_weight", "backward_rotation_weight", "split_weekend_weight", "min_rest_hours", "max_consecutive_days",
     "max_working_days_per_week", "equality_weight", "priority_weights",
     "shift_continuity_weight", "shift_continuity_week_bonus",
     "monthly_hours_target_weight", "weekly_min_hours", "weekly_max_hours",

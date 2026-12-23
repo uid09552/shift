@@ -38,6 +38,7 @@ describe('CommandPaletteComponent', () => {
     http.match((r) => r.url.endsWith('/workstations')).forEach((r) => r.flush([{ id: 'w1', name: 'ICU' }]));
     http.match((r) => r.url.endsWith('/shifts')).forEach((r) => r.flush([]));
     http.match((r) => r.url.endsWith('/capabilities')).forEach((r) => r.flush([]));
+    http.match((r) => r.url.endsWith('/feature-flags')).forEach((r) => r.flush({ available: [], disabled: [] }));
     fixture.detectChanges();
   }
 

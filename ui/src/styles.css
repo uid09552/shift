@@ -1,4 +1,4 @@
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/open-sans";
 
 @import "tailwindcss";
 @import "swiper/css/bundle";
@@ -6,27 +6,28 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Design system: /Design.md (mandatory — see CLAUDE.md, "Design system").
-  Its tokens live here, so every page picks them up through the utilities it
-  already uses: one acting blue (brand-*), a slate text ladder (gray-* in the
-  light theme), flat surfaces (no shadow), 8px controls / 12px panels, one
-  variable typeface with a 350–700 weight range and no letter-spacing.
+  Design system: /Design.md — Cloudscape (mandatory, see CLAUDE.md, "Design
+  system"). Its tokens live here, so every page picks them up through the
+  utilities it already uses: white and neutral grey surfaces, one acting blue
+  (brand-*), status colours for status, borders (not shadows) for structure
+  and a shadow only on what overlaps, a 4px grid, Open Sans, and 8px controls /
+  16px containers / 20px buttons.
 */
 @theme {
   --font-*: initial;
-  /* One family only (Design.md: "no second family and no monospace"); figures
-     line up through tabular-nums, not a monospace face. */
-  --font-outfit: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Open Sans (Cloudscape); figures line up through tabular-nums. */
+  --font-outfit: 'Open Sans Variable', 'Open Sans', 'Helvetica Neue', Roboto, Arial, sans-serif;
+  --font-mono: Monaco, Menlo, Consolas, 'Courier Prime', Courier, 'Courier New', monospace;
 
-  /* Weights: 350 list items, 400 body / nav, 500 headings and buttons, 700 display. */
-  --font-weight-list: 350;
+  /* Weights: 300 display, 400 body, 700 headings, buttons and emphasis. */
+  --font-weight-light: 300;
+  --font-weight-list: 400;
   --font-weight-normal: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 500;
+  --font-weight-medium: 700;
+  --font-weight-semibold: 700;
   --font-weight-bold: 700;
 
-  /* No letter-spacing anywhere (Design.md). */
+  /* No letter-spacing anywhere. */
   --tracking-tighter: 0em;
   --tracking-tight: 0em;
   --tracking-normal: 0em;
@@ -34,31 +35,33 @@
   --tracking-wider: 0em;
   --tracking-widest: 0em;
 
-  /* Corners: 4px inline anchors, 8px controls, 12px panels, dialogs and media. Nothing larger. */
+  /* Corners (Cloudscape): 4px badges and focus rings, 8px inputs, items,
+     dropdowns, popovers and tokens, 12px alerts and flashbars, 16px containers
+     and cards, 20px buttons (app-button). */
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 8px;
   --radius-xl: 12px;
-  --radius-2xl: 12px;
-  --radius-3xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 16px;
 
   /* Design.md colour tokens, by name. */
   --color-canvas: #ffffff;
-  --color-chrome: #f5f6f7;
-  --color-band: #eaecee;
-  --color-band-blue: #ebf8ff;
-  --color-band-lavender: #f7f4ff;
-  --color-ink: #000000;
-  --color-ink-lead: #3c3c3c;
-  --color-ink-body: #223548;
-  --color-ink-list: #354a5f;
-  --color-ink-meta: #475e75;
-  --color-ink-nav: #545454;
-  --color-hairline: #475e75;
-  --color-primary: #0057d2;
-  --color-primary-deep: #0040b0;
-  --color-navy: #022879;
-  --color-sky: #6bc0ff;
+  --color-chrome: #f6f6f9;
+  --color-band: #ebebf0;
+  --color-band-blue: #f0fbff;
+  --color-band-lavender: #f6f6f9;
+  --color-ink: #0f141a;
+  --color-ink-lead: #424650;
+  --color-ink-body: #0f141a;
+  --color-ink-list: #424650;
+  --color-ink-meta: #656871;
+  --color-ink-nav: #0f141a;
+  --color-hairline: #8c8c94;
+  --color-primary: #006ce0;
+  --color-primary-deep: #004a9e;
+  --color-navy: #002b66;
+  --color-sky: #75cfff;
 
   --breakpoint-*: initial;
   --breakpoint-2xsm: 375px;
@@ -85,26 +88,26 @@
   --text-theme-sm: 14px;
   --text-theme-sm--line-height: 20px;
   --text-theme-xs: 12px;
-  --text-theme-xs--line-height: 18px;
+  --text-theme-xs--line-height: 16px;
 
   --color-current: currentColor;
   --color-transparent: transparent;
   --color-white: #ffffff;
-  --color-black: #101828;
+  --color-black: #0f141a;
 
   /* The one acting colour: SAP Blue (500) and Deep Blue (600); 50 is Band Blue. */
-  --color-brand-25: #f5fbff;
-  --color-brand-50: #ebf8ff;
-  --color-brand-100: #d6ecff;
-  --color-brand-200: #b0d8fb;
-  --color-brand-300: #6bc0ff;
-  --color-brand-400: #4c9bf0;
-  --color-brand-500: #0057d2;
-  --color-brand-600: #0040b0;
-  --color-brand-700: #00339a;
-  --color-brand-800: #022879;
-  --color-brand-900: #021d57;
-  --color-brand-950: #01123a;
+  --color-brand-25: #f8fdff;
+  --color-brand-50: #f0fbff;
+  --color-brand-100: #d1f1ff;
+  --color-brand-200: #b8e7ff;
+  --color-brand-300: #75cfff;
+  --color-brand-400: #42b4ff;
+  --color-brand-500: #006ce0;
+  --color-brand-600: #004a9e;
+  --color-brand-700: #002b66;
+  --color-brand-800: #001f4d;
+  --color-brand-900: #001129;
+  --color-brand-950: #000a1a;
 
   --color-blue-light-25: #f5fbff;
   --color-blue-light-50: #f0f9ff;
@@ -119,19 +122,19 @@
   --color-blue-light-900: #0b4a6f;
   --color-blue-light-950: #062c41;
 
-  --color-gray-25: #fcfcfd;
-  --color-gray-50: #f9fafb;
-  --color-gray-100: #f2f4f7;
-  --color-gray-200: #e4e7ec;
-  --color-gray-300: #d0d5dd;
-  --color-gray-400: #98a2b3;
-  --color-gray-500: #667085;
-  --color-gray-600: #475467;
-  --color-gray-700: #344054;
-  --color-gray-800: #1d2939;
-  --color-gray-900: #101828;
-  --color-gray-950: #0c111d;
-  --color-gray-dark: #1a2231;
+  --color-gray-25: #f9f9fa;
+  --color-gray-50: #f6f6f9;
+  --color-gray-100: #ebebf0;
+  --color-gray-200: #c6c6cd;
+  --color-gray-300: #8c8c94;
+  --color-gray-400: #656871;
+  --color-gray-500: #656871;
+  --color-gray-600: #424650;
+  --color-gray-700: #424650;
+  --color-gray-800: #0f141a;
+  --color-gray-900: #0f141a;
+  --color-gray-950: #0f141a;
+  --color-gray-dark: #161d26;
 
   --color-orange-25: #fffaf5;
   --color-orange-50: #fff6ed;
@@ -146,51 +149,53 @@
   --color-orange-900: #7e2410;
   --color-orange-950: #511c10;
 
-  --color-success-25: #f6fef9;
-  --color-success-50: #ecfdf3;
-  --color-success-100: #d1fadf;
-  --color-success-200: #a6f4c5;
-  --color-success-300: #6ce9a6;
-  --color-success-400: #32d583;
-  --color-success-500: #12b76a;
-  --color-success-600: #039855;
-  --color-success-700: #027a48;
-  --color-success-800: #05603a;
-  --color-success-900: #054f31;
-  --color-success-950: #053321;
+  --color-success-25: #f6fff7;
+  --color-success-50: #effff1;
+  --color-success-100: #d1f5d9;
+  --color-success-200: #a3e6b3;
+  --color-success-300: #6bd488;
+  --color-success-400: #2bb534;
+  --color-success-500: #1e9a2c;
+  --color-success-600: #00802f;
+  --color-success-700: #006b27;
+  --color-success-800: #00561f;
+  --color-success-900: #004419;
+  --color-success-950: #002e12;
 
-  --color-error-25: #fffbfa;
-  --color-error-50: #fef3f2;
-  --color-error-100: #fee4e2;
-  --color-error-200: #fecdca;
-  --color-error-300: #fda29b;
-  --color-error-400: #f97066;
-  --color-error-500: #f04438;
-  --color-error-600: #d92d20;
-  --color-error-700: #b42318;
-  --color-error-800: #912018;
-  --color-error-900: #7a271a;
-  --color-error-950: #55160c;
+  --color-error-25: #fffafa;
+  --color-error-50: #fff5f5;
+  --color-error-100: #ffe0e0;
+  --color-error-200: #ffc4c4;
+  --color-error-300: #ff9a9a;
+  --color-error-400: #ff7a7a;
+  --color-error-500: #e93b3b;
+  --color-error-600: #db0000;
+  --color-error-700: #b80000;
+  --color-error-800: #8f0000;
+  --color-error-900: #6e0000;
+  --color-error-950: #4a0000;
 
-  --color-warning-25: #fffcf5;
-  --color-warning-50: #fffaeb;
-  --color-warning-100: #fef0c7;
-  --color-warning-200: #fedf89;
-  --color-warning-300: #fec84b;
-  --color-warning-400: #fdb022;
-  --color-warning-500: #f79009;
-  --color-warning-600: #dc6803;
-  --color-warning-700: #b54708;
-  --color-warning-800: #93370d;
-  --color-warning-900: #7a2e0e;
-  --color-warning-950: #4e1d09;
+  --color-warning-25: #fffff8;
+  --color-warning-50: #fffef0;
+  --color-warning-100: #fff6c2;
+  --color-warning-200: #ffe347;
+  --color-warning-300: #fbd332;
+  --color-warning-400: #f0b800;
+  --color-warning-500: #c98a00;
+  --color-warning-600: #a36b00;
+  --color-warning-700: #855900;
+  --color-warning-800: #664400;
+  --color-warning-900: #4d3300;
+  --color-warning-950: #332200;
 
   --color-theme-pink-500: #ee46bc;
 
   --color-theme-purple-500: #7a5af8;
 
-  /* Flat by default (Design.md "Elevation & Depth"): controls, cards and
-     panels carry no shadow; separation is a band colour or a hairline. */
+  /* Flat by default (Design.md "Elevation, borders and fills"): containers,
+     cards, tables and buttons carry no shadow; separation is a border or a
+     fill. Only what overlaps the page — dropdowns, popovers, modals, sticky
+     headers — takes shadow-overlay. */
   --shadow-theme-md: none;
   --shadow-theme-lg: none;
   --shadow-theme-sm: none;
@@ -201,10 +206,10 @@
   --shadow-lg: none;
   --shadow-xl: none;
   --shadow-2xl: none;
-  --shadow-datepicker: -5px 0 0 #262d3c, 5px 0 0 #262d3c;
-  --shadow-focus-ring: 0px 0px 0px 4px rgba(0, 87, 210, 0.16);
-  --shadow-slider-navigation: 0px 1px 2px 0px rgba(16, 24, 40, 0.1),
-    0px 1px 3px 0px rgba(16, 24, 40, 0.1);
+  --shadow-overlay: 0px 4px 20px 1px rgba(0, 7, 22, 0.1);
+  --shadow-datepicker: none;
+  --shadow-focus-ring: 0px 0px 0px 2px rgba(0, 108, 224, 0.4);
+  --shadow-slider-navigation: none;
   --shadow-tooltip: none;
 
   --drop-shadow-4xl: 0 35px 35px rgba(0, 0, 0, 0.25),
@@ -245,24 +250,21 @@
   }
   h1,
   h2,
-  h3 {
+  h3,
+  h4,
+  h5 {
     text-wrap: balance;
-    font-weight: 500;
+    font-weight: 700;
   }
-  /* Headings in true black (Design.md: the hue shift from black headings to
-     slate body carries the hierarchy). */
-  :root:not(.dark) :is(h1, h2, h3, h4) {
+  /* Headings in the ink colour (Cloudscape: heading, body and label share
+     #0f141a; secondary text is #424650, descriptions #656871). */
+  :root:not(.dark) :is(h1, h2, h3, h4, h5) {
     color: var(--color-ink);
   }
   /* Keyboard focus is always visible; mouse clicks do not draw a ring. */
   :focus-visible {
     outline: 2px solid var(--color-brand-500);
     outline-offset: 2px;
-  }
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible {
-    outline: none;
   }
   /* Digits line up in grids, tables and counters. */
   table,
@@ -272,27 +274,27 @@
     font-variant-numeric: tabular-nums;
   }
   /*
-    Light theme: the gray scale is Design.md's text and surface ladder, so the
-    utilities every page uses resolve to it — 50 Chrome, 100 Band, 200–300
-    rules, 400–600 Ink Meta (captions, hints), 700 Ink List, 800 Ink Body,
-    900 Ink. All text tiers stay at 4.5:1 or more on Canvas and Chrome. The
-    dark theme keeps its own scale (Design.md has none).
+    The gray scale above is Cloudscape's light neutral ladder: 25-50 shaded
+    surfaces, 100 fills and disabled, 200 dividers, 300 control borders, 400-500
+    descriptions and meta text (#656871), 600-700 secondary text (#424650), 800-950
+    heading and body (#0f141a). Text tiers stay at 4.5:1 or more on white and on
+    the shaded surfaces. The dark theme maps the same names onto Cloudscape's dark
+    neutrals (page #161d26, text #ebebf0, accent #42b4ff).
   */
-  :root:not(.dark) {
-    --color-gray-25: #fbfbfc;
-    --color-gray-50: #f5f6f7;
-    --color-gray-100: #eaecee;
-    --color-gray-200: #dde1e5;
-    --color-gray-300: #8494a5;
-    --color-gray-400: #5d7186;
-    --color-gray-500: #4d6379;
-    --color-gray-600: #475e75;
-    --color-gray-700: #354a5f;
-    --color-gray-800: #223548;
-    --color-gray-900: #000000;
-  }
   :root.dark {
-    --color-gray-400: #98a2b3;
+    --color-gray-25: #f9f9fa;
+    --color-gray-50: #f3f3f7;
+    --color-gray-100: #ebebf0;
+    --color-gray-200: #dedee3;
+    --color-gray-300: #c6c6cd;
+    --color-gray-400: #a4a4ad;
+    --color-gray-500: #8c8c94;
+    --color-gray-600: #656871;
+    --color-gray-700: #424650;
+    --color-gray-800: #232b37;
+    --color-gray-900: #161d26;
+    --color-gray-950: #0f141a;
+    --color-gray-dark: #161d26;
   }
   ::selection {
     background: var(--color-brand-100);
@@ -319,12 +321,12 @@
 }
 
 @utility menu-item {
-  @apply relative flex items-center w-full gap-3 px-3 py-2 font-medium rounded-lg text-theme-sm transition-colors duration-150;
+  @apply relative flex items-center w-full gap-3 px-3 py-1.5 font-normal rounded-sm text-theme-sm transition-colors duration-[115ms];
 }
 
-/* Design.md ex-app-shell-row: active marked by the primary blue, not a fill. */
+/* Cloudscape side navigation: the active link is marked by the accent colour and a 3px bar, not a fill. */
 @utility menu-item-active {
-  @apply text-brand-500 shadow-[inset_3px_0_0_var(--color-brand-500)] dark:bg-brand-500/[0.12] dark:text-brand-400;
+  @apply font-bold text-brand-500 shadow-[inset_3px_0_0_var(--color-brand-500)] dark:text-brand-400 dark:shadow-[inset_3px_0_0_var(--color-brand-400)];
 }
 
 @utility menu-item-inactive {
@@ -362,10 +364,10 @@
 }
 
 @utility menu-dropdown-item {
-  @apply relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-theme-sm font-normal;
+  @apply relative flex items-center gap-3 rounded-sm px-3 py-1.5 text-theme-sm font-normal;
 }
 @utility menu-dropdown-item-active {
-  @apply font-medium text-brand-500 shadow-[inset_3px_0_0_var(--color-brand-500)] dark:bg-brand-500/[0.12] dark:text-brand-400;
+  @apply font-bold text-brand-500 shadow-[inset_3px_0_0_var(--color-brand-500)] dark:text-brand-400 dark:shadow-[inset_3px_0_0_var(--color-brand-400)];
 }
 
 @utility menu-dropdown-item-inactive {
@@ -425,7 +427,7 @@
 /* List and data tables. Header and body cells share one horizontal padding so
    columns line up at every width; pages add only what is specific to a cell. */
 @utility table-card {
-  @apply overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03];
+  @apply overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03];
 }
 
 @utility table-scroll {
@@ -436,17 +438,17 @@
   @apply w-full text-theme-sm text-gray-700 dark:text-gray-300;
 }
 
-/* Design.md ex-data-table-cell: header on canvas, hairline row rules, 12px 16px cells. */
+/* Cloudscape table: bold header on the container, 1px dividers, 16px cell padding. */
 @utility table-head {
-  @apply border-b border-gray-300 bg-white dark:border-white/[0.08] dark:bg-white/[0.02];
+  @apply border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.02];
 }
 
 @utility table-th {
-  @apply px-4 py-3 text-start text-theme-sm font-medium whitespace-nowrap text-ink dark:text-gray-300;
+  @apply px-4 py-3 text-start text-theme-sm font-bold whitespace-nowrap text-ink dark:text-gray-300;
 }
 
 @utility table-tr {
-  @apply border-b border-gray-200 transition-colors last:border-0 hover:bg-brand-50 dark:border-white/[0.05] dark:hover:bg-white/[0.05];
+  @apply border-b border-gray-100 transition-colors last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-white/[0.05];
 }
 
 /* Zebra rows. :where() keeps the stripe weaker than a row's hover. */
@@ -481,24 +483,39 @@
   @apply px-4 py-10 text-center text-gray-500 dark:text-gray-500;
 }
 
-/* Design.md typography roles as utilities, for new UI. */
+/* Design.md typography styles as utilities (Cloudscape): heading-xl 24/30 page
+   title, heading-l 20/24 container title, heading-m 18/22 card section title,
+   body-m 14/20, body-s 12/16, label. The type-section-title / type-subhead /
+   type-list-item / type-nav-link names stay as aliases of the closest style. */
+@utility type-page-title {
+  @apply text-[24px] leading-[30px] font-bold text-ink dark:text-gray-100;
+}
+@utility type-container-title {
+  @apply text-[20px] leading-[24px] font-bold text-ink dark:text-gray-100;
+}
+@utility type-card-title {
+  @apply text-[18px] leading-[22px] font-bold text-ink dark:text-gray-100;
+}
+@utility type-label {
+  @apply text-[14px] leading-[20px] font-bold text-ink dark:text-gray-200;
+}
 @utility type-section-title {
-  @apply text-[32px] leading-[35.2px] font-medium text-ink dark:text-white/90;
+  @apply text-[24px] leading-[30px] font-bold text-ink dark:text-gray-100;
 }
 @utility type-subhead {
-  @apply text-[20px] leading-[22px] font-medium text-ink dark:text-white/90;
+  @apply text-[20px] leading-[24px] font-bold text-ink dark:text-gray-100;
 }
 @utility type-body {
-  @apply text-base leading-6 font-normal text-ink-body dark:text-gray-300;
+  @apply text-[14px] leading-[20px] font-normal text-ink-body dark:text-gray-300;
 }
 @utility type-list-item {
-  @apply text-[15px] leading-[21px] font-list text-ink-list dark:text-gray-300;
+  @apply text-[14px] leading-[20px] font-normal text-ink-list dark:text-gray-300;
 }
 @utility type-nav-link {
-  @apply text-[15px] leading-[21px] font-normal text-ink-nav dark:text-gray-400;
+  @apply text-[14px] leading-[20px] font-normal text-ink-nav dark:text-gray-300;
 }
 @utility type-caption {
-  @apply text-sm leading-[21px] font-normal text-ink-meta dark:text-gray-400;
+  @apply text-[12px] leading-[16px] font-normal text-ink-meta dark:text-gray-400;
 }
 /* Full-width flat bands that separate sections: square, never rounded. */
 @utility band-neutral {
@@ -751,13 +768,13 @@ span.flatpickr-weekday,
 .flatpickr-day.selected.nextMonthDay,
 .flatpickr-day.startRange.nextMonthDay,
 .flatpickr-day.endRange.nextMonthDay {
-  background: #0057d2;
+  background: #006ce0;
   @apply !border-brand-500 !bg-brand-500 hover:!border-brand-500 hover:!bg-brand-500;
 }
 .flatpickr-day.selected.startRange + .endRange:not(:nth-child(7n + 1)),
 .flatpickr-day.startRange.startRange + .endRange:not(:nth-child(7n + 1)),
 .flatpickr-day.endRange.startRange + .endRange:not(:nth-child(7n + 1)) {
-  box-shadow: -10px 0 0 #0057d2;
+  box-shadow: -10px 0 0 #006ce0;
 }
 
 .flatpickr-months .flatpickr-prev-month svg,
@@ -1207,4 +1224,192 @@ pre[class*="language-"].line-numbers {
 }
 .dark .md-body th {
   background-color: rgb(255 255 255 / 0.06);
+}
+
+
+/*
+  Top navigation: follows the theme (white with a divider in light, the Cloudscape
+  dark #0f141a bar in dark), 56px. Controls inside it read as outlined buttons;
+  dropdown panels it opens keep the normal page styling. Unlayered, so these
+  beat the utility classes on the same elements.
+*/
+.top-nav {
+  background-color: #ffffff;
+  color: #0f141a;
+  border-bottom: 1px solid #c6c6cd;
+}
+.top-nav .top-nav-btn,
+.top-nav .top-nav-user {
+  background-color: transparent;
+  color: #0f141a;
+  border: 1px solid transparent;
+  transition: background-color 115ms cubic-bezier(0, 0, 0, 1), color 115ms cubic-bezier(0, 0, 0, 1);
+}
+.top-nav .top-nav-btn {
+  border-color: #8c8c94;
+}
+.top-nav .top-nav-btn:hover,
+.top-nav .top-nav-user:hover,
+.top-nav .top-nav-btn.is-active {
+  background-color: #f3f3f7;
+  color: #0f141a;
+}
+.top-nav .top-nav-btn:focus-visible,
+.top-nav .top-nav-user:focus-visible,
+.top-nav .top-nav-search:focus-visible {
+  outline: 2px solid #006ce0;
+  outline-offset: 2px;
+}
+.top-nav .top-nav-user svg,
+.top-nav .top-nav-user svg path {
+  stroke: #0f141a;
+}
+.top-nav .top-nav-icon {
+  fill: #656871;
+}
+.top-nav .top-nav-search {
+  background-color: #ffffff;
+  border-color: #8c8c94;
+  color: #0f141a;
+}
+.top-nav .top-nav-search::placeholder {
+  color: #656871;
+}
+.top-nav kbd {
+  background-color: #f3f3f7;
+  border-color: #8c8c94;
+  color: #424650;
+}
+
+:root.dark .top-nav {
+  background-color: #0f141a;
+  color: #f9f9fa;
+  border-bottom: 1px solid #333843;
+}
+:root.dark .top-nav .top-nav-btn,
+:root.dark .top-nav .top-nav-user {
+  background-color: transparent;
+  color: #f9f9fa;
+  border: 1px solid transparent;
+  transition: background-color 115ms cubic-bezier(0, 0, 0, 1), color 115ms cubic-bezier(0, 0, 0, 1);
+}
+:root.dark .top-nav .top-nav-btn {
+  border-color: #656871;
+}
+:root.dark .top-nav .top-nav-btn:hover,
+:root.dark .top-nav .top-nav-user:hover,
+:root.dark .top-nav .top-nav-btn.is-active {
+  background-color: #232b37;
+  color: #ffffff;
+}
+:root.dark .top-nav .top-nav-btn:focus-visible,
+:root.dark .top-nav .top-nav-user:focus-visible,
+:root.dark .top-nav .top-nav-search:focus-visible {
+  outline: 2px solid #75cfff;
+  outline-offset: 2px;
+}
+:root.dark .top-nav .top-nav-user svg,
+:root.dark .top-nav .top-nav-user svg path {
+  stroke: #f9f9fa;
+}
+:root.dark .top-nav .top-nav-icon {
+  fill: #a4a4ad;
+}
+:root.dark .top-nav .top-nav-search {
+  background-color: #161d26;
+  border-color: #656871;
+  color: #f9f9fa;
+}
+:root.dark .top-nav .top-nav-search::placeholder {
+  color: #a4a4ad;
+}
+:root.dark .top-nav kbd {
+  background-color: #232b37;
+  border-color: #656871;
+  color: #dedee3;
+}
+
+
+/*
+  Form controls (Cloudscape): 8px-radius inputs with a #8c8c94 border, a 2px accent
+  focus outline, an error-red border when marked invalid, accent-coloured native
+  checkboxes and radios. Unlayered, so one rule styles every page's fields.
+*/
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="hidden"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 0;
+  border-color: var(--color-brand-500);
+}
+:root.dark input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]):focus-visible,
+:root.dark select:focus-visible,
+:root.dark textarea:focus-visible {
+  outline-color: var(--color-brand-400);
+  border-color: var(--color-brand-400);
+}
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--color-error-600);
+}
+:root.dark input[aria-invalid="true"],
+:root.dark select[aria-invalid="true"],
+:root.dark textarea[aria-invalid="true"] {
+  border-color: var(--color-error-400);
+}
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--color-brand-500);
+}
+:root.dark input[type="checkbox"],
+:root.dark input[type="radio"],
+:root.dark input[type="range"] {
+  accent-color: var(--color-brand-400);
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+}
+
+/*
+  Cloudscape follow-ups, unlayered so they beat the utilities.
+  - Text buttons (toolbars, header, dropdown toggles) take the 20px button radius;
+    icon-only squares and form fields keep theirs.
+  - Dark mode: filled accent surfaces use the light accent with dark text (4.5:1).
+  - Disabled normal buttons: grey border and text, no fade.
+*/
+button.rounded-lg.border.px-3,
+a.rounded-lg.border.px-3,
+button.rounded-lg.border.h-8:not(.w-8),
+button:is(.rounded-md, .rounded-lg):is(.px-2, .px-2\.5, .px-3, .px-3\.5, .px-4):not(.w-full, [role="menuitem"], [role="tab"], [role="option"]),
+a.rounded-md:is(.px-3, .px-4):not(.w-full),
+.top-nav-btn,
+.top-nav-user {
+  border-radius: 20px;
+}
+:root.dark .bg-brand-500:not(input) {
+  background-color: var(--color-brand-400);
+  color: var(--color-gray-900);
+}
+:root.dark .hover\:bg-brand-700:hover {
+  background-color: var(--color-brand-300);
+}
+button:disabled.border-2,
+button[disabled].border-2 {
+  opacity: 1;
+  color: var(--color-gray-400);
+  border-color: var(--color-gray-300);
+  background-color: transparent;
+}
+:root.dark .bg-brand-500:disabled,
+:root.dark .bg-brand-500[disabled],
+.bg-brand-500:disabled,
+.bg-brand-500[disabled] {
+  opacity: 1;
+  background-color: var(--color-gray-100);
+  color: var(--color-gray-400);
+  cursor: not-allowed;
 }

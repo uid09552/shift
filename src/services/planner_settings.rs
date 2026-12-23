@@ -57,6 +57,11 @@ pub struct PlannerSettingsResponse {
     pub fairness_horizon_months: i16,
     /// Weight of that balance in the optimizer (2000, 0 = off).
     pub fairness_weight: i32,
+    pub max_consecutive_nights: i16,
+    pub min_free_sundays_per_year: i16,
+    pub isolated_day_weight: i32,
+    pub backward_rotation_weight: i32,
+    pub split_weekend_weight: i32,
     /// `none` (default) or `arbzg_de`: the legal rule set enforced as hard rules.
     pub labor_law_profile: String,
     /// Reference period of the 48 h weekly average, in weeks (24).
@@ -122,6 +127,11 @@ impl From<PlannerSettingsDomain> for PlannerSettingsResponse {
             change_weight: s.change_weight,
             fairness_horizon_months: s.fairness_horizon_months,
             fairness_weight: s.fairness_weight,
+            max_consecutive_nights: s.max_consecutive_nights,
+            min_free_sundays_per_year: s.min_free_sundays_per_year,
+            isolated_day_weight: s.isolated_day_weight,
+            backward_rotation_weight: s.backward_rotation_weight,
+            split_weekend_weight: s.split_weekend_weight,
             labor_law_profile: s.labor_law_profile,
             labor_law_averaging_weeks: s.labor_law_averaging_weeks,
             auto_plan_next_run,
@@ -190,6 +200,16 @@ pub struct UpdatePlannerSettingsRequest {
     pub fairness_horizon_months: i16,
     #[serde(default = "default_fairness_weight")]
     pub fairness_weight: i32,
+    #[serde(default = "default_max_consecutive_nights")]
+    pub max_consecutive_nights: i16,
+    #[serde(default = "default_min_free_sundays_per_year")]
+    pub min_free_sundays_per_year: i16,
+    #[serde(default = "default_isolated_day_weight")]
+    pub isolated_day_weight: i32,
+    #[serde(default = "default_backward_rotation_weight")]
+    pub backward_rotation_weight: i32,
+    #[serde(default = "default_split_weekend_weight")]
+    pub split_weekend_weight: i32,
     #[serde(default = "default_labor_law_profile")]
     pub labor_law_profile: String,
     #[serde(default = "default_labor_law_averaging_weeks")]
@@ -303,6 +323,11 @@ fn default_publish_lead_days() -> i16 { 28 }
 fn default_freeze_days() -> i16 { 7 }
 fn default_change_weight() -> i32 { 100000 }
 fn default_fairness_horizon_months() -> i16 { 6 }
+fn default_max_consecutive_nights() -> i16 { 1 }
+fn default_min_free_sundays_per_year() -> i16 { 15 }
+fn default_isolated_day_weight() -> i32 { 0 }
+fn default_backward_rotation_weight() -> i32 { 0 }
+fn default_split_weekend_weight() -> i32 { 0 }
 fn default_fairness_weight() -> i32 { 2000 }
 
 fn default_weekly_working_hours() -> f64 { 40.0 }
@@ -370,6 +395,11 @@ impl PlannerSettingsService {
             change_weight: body.change_weight,
             fairness_horizon_months: body.fairness_horizon_months,
             fairness_weight: body.fairness_weight,
+            max_consecutive_nights: body.max_consecutive_nights,
+            min_free_sundays_per_year: body.min_free_sundays_per_year,
+            isolated_day_weight: body.isolated_day_weight,
+            backward_rotation_weight: body.backward_rotation_weight,
+            split_weekend_weight: body.split_weekend_weight,
             labor_law_profile: body.labor_law_profile,
             labor_law_averaging_weeks: body.labor_law_averaging_weeks,
             use_case: body.use_case.clone(),
@@ -417,8 +447,23 @@ fn validate(body: &UpdatePlannerSettingsRequest) -> Result<(), AppError> {
     if body.solver_time_limit_seconds <= 0.0 {
         return Err(AppError::Validation("solver_time_limit_seconds must be > 0".into()));
     }
-    if !(1..=64).contains(&body.solver_num_workers) {
-        return Err(AppError::Validation("solver_num_workers must be between 1 and 64".into()));
+    if !(0..=64).contains(&body.solver_num_workers) {
+        return Err(AppError::Validation("solver_num_workers must be between 0 (automatic) and 64".into()));
+    }
+    if !(1..=7).contains(&body.max_consecutive_nights) {
+        return Err(AppError::Validation("max_consecutive_nights must be between 1 and 7".into()));
+    }
+    if !(0..=52).contains(&body.min_free_sundays_per_year) {
+        return Err(AppError::Validation("min_free_sundays_per_year must be between 0 and 52".into()));
+    }
+    for (name, weight) in [
+        ("isolated_day_weight", body.isolated_day_weight),
+        ("backward_rotation_weight", body.backward_rotation_weight),
+        ("split_weekend_weight", body.split_weekend_weight),
+    ] {
+        if weight < 0 {
+            return Err(AppError::Validation(format!("{name} must be >= 0")));
+        }
     }
     if let (Some(min_h), Some(max_h)) = (body.weekly_min_hours, body.weekly_max_hours) {
         if min_h > max_h {

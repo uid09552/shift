@@ -11,6 +11,7 @@ pub mod analysisrepository;
 pub mod auditlogrepository;
 pub mod plannersettingsrepository;
 pub mod wishsettingsrepository;
+pub mod featuresettingsrepository;
 pub mod rotationpatternrepository;
 pub mod personallimitsrepository;
 pub mod holidayrepository;
@@ -45,6 +46,7 @@ use self::analysisrepository::DieselAnalysisRepository;
 use self::auditlogrepository::DieselAuditLogRepository;
 use self::plannersettingsrepository::DieselPlannerSettingsRepository;
 use self::wishsettingsrepository::DieselWishSettingsRepository;
+use self::featuresettingsrepository::DieselFeatureSettingsRepository;
 use self::rotationpatternrepository::DieselRotationPatternRepository;
 use self::personallimitsrepository::DieselPersonalLimitsRepository;
 use self::holidayrepository::DieselHolidayRepository;
@@ -74,6 +76,7 @@ pub struct AppState {
     pub audit_log_repo: DieselAuditLogRepository,
     pub planner_settings_repo: DieselPlannerSettingsRepository,
     pub wish_settings_repo: DieselWishSettingsRepository,
+    pub feature_settings_repo: DieselFeatureSettingsRepository,
     pub rotation_pattern_repo: DieselRotationPatternRepository,
     pub personal_limits_repo: DieselPersonalLimitsRepository,
     pub holiday_repo: DieselHolidayRepository,
@@ -90,6 +93,8 @@ pub struct AppState {
     pub pool: Arc<DbPool>,
     pub nats_client: Option<async_nats::Client>,
     pub jetstream_status: JetStreamStatus,
+    /// How far the running plans are, by task id; see services::optimizer.
+    pub plan_progress: crate::services::optimizer::PlanProgress,
     pub optimizer_url: String,
     /// The agent's base URL (e.g. `http://agent:5000`), asked for the rule
     /// warnings on a shift swap. Empty: swaps are shown without warnings.
@@ -128,6 +133,7 @@ impl AppState {
             audit_log_repo: DieselAuditLogRepository { pool: Arc::clone(&pool) },
             planner_settings_repo: DieselPlannerSettingsRepository { pool: Arc::clone(&pool) },
             wish_settings_repo: DieselWishSettingsRepository { pool: Arc::clone(&pool) },
+            feature_settings_repo: DieselFeatureSettingsRepository { pool: Arc::clone(&pool) },
             rotation_pattern_repo: DieselRotationPatternRepository { pool: Arc::clone(&pool) },
             personal_limits_repo: DieselPersonalLimitsRepository { pool: Arc::clone(&pool) },
             holiday_repo: DieselHolidayRepository { pool: Arc::clone(&pool) },
@@ -143,6 +149,7 @@ impl AppState {
             pool,
             nats_client: None,
             jetstream_status: JetStreamStatus::Unavailable,
+            plan_progress: Default::default(),
             optimizer_url: "http://localhost:8888".to_string(),
             agent_url: String::new(),
             mailer: None,
@@ -172,6 +179,7 @@ impl AppState {
             audit_log_repo: DieselAuditLogRepository { pool: Arc::clone(&pool) },
             planner_settings_repo: DieselPlannerSettingsRepository { pool: Arc::clone(&pool) },
             wish_settings_repo: DieselWishSettingsRepository { pool: Arc::clone(&pool) },
+            feature_settings_repo: DieselFeatureSettingsRepository { pool: Arc::clone(&pool) },
             rotation_pattern_repo: DieselRotationPatternRepository { pool: Arc::clone(&pool) },
             personal_limits_repo: DieselPersonalLimitsRepository { pool: Arc::clone(&pool) },
             holiday_repo: DieselHolidayRepository { pool: Arc::clone(&pool) },
@@ -187,6 +195,7 @@ impl AppState {
             pool,
             nats_client: Some(nats_client),
             jetstream_status,
+            plan_progress: Default::default(),
             optimizer_url,
             agent_url: String::new(),
             mailer: None,

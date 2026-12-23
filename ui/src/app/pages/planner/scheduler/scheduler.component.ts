@@ -11,6 +11,7 @@ import { CalculateTabComponent } from './calculate-tab/calculate-tab.component';
 import { ProposalTabComponent } from './proposal-tab/proposal-tab.component';
 import { CheckTabComponent } from './check-tab/check-tab.component';
 import { CompareTabComponent } from './compare-tab/compare-tab.component';
+import { RunProgressComponent } from './run-progress/run-progress.component';
 import { RunsTabComponent } from './runs-tab/runs-tab.component';
 
 /**
@@ -31,6 +32,7 @@ import { RunsTabComponent } from './runs-tab/runs-tab.component';
     CheckTabComponent,
     CompareTabComponent,
     RunsTabComponent,
+    RunProgressComponent,
   ],
   providers: [SchedulerStore, PlanCheckState, ProposalChangesState],
   templateUrl: './scheduler.component.html',

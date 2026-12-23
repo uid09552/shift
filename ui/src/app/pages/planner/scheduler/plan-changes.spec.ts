@@ -50,6 +50,13 @@ describe('changesVsPublished', () => {
     expect(summarize(changes)).toEqual({ people: 1, days: 2, frozen: 0 });
   });
 
+  it('takes a workstation the solver settles for a published shift as no change', () => {
+    const bare = { ...roster('anna', MON, 'early'), workstation_id: null };
+    const compare = (shift: string) => changesVsPublished(proposal({ anna: [on(MON, shift)] }), [bare], published, '2026-08-01', 7);
+    expect(compare('early')).toEqual([]);
+    expect(compare('late').length).toBe(1);
+  });
+
   it('counts a roster entry the proposal leaves out as a change', () => {
     const changes = changesVsPublished(
       proposal({ anna: [on(MON, 'early')] }),

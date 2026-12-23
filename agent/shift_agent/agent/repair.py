@@ -138,7 +138,7 @@ invent one. Leave a list empty when the note says nothing about it.
 - "don't change Y's roster" / "leave Y alone" -> protect.
 - "plan it again", "re-optimize", "start the optimizer" -> "resolve": true.
 - A named rule the planner wants relaxed for this run goes in constraints, using \
-the exact setting name: night_shift_recovery_days, min_rest_hours, \
+the exact setting name: night_shift_recovery_days, max_consecutive_nights, min_rest_hours, \
 max_consecutive_days, max_working_days_per_week, wish_weight, \
 min_staffing_mode ("soft"/"hard"), personal_limits_mode ("soft"/"hard"), \
 equality_weight, preference_weight.
@@ -386,6 +386,8 @@ class _Rules:
 
         cfg = {
             "night_shift_recovery_days": 2,
+            "max_consecutive_nights": 1,
+            "min_free_sundays_per_year": legal.MIN_FREE_SUNDAYS,
             "min_rest_hours": 11.0,
             "max_consecutive_days": 6,
             "max_working_days_per_week": 5,
@@ -401,6 +403,17 @@ class _Rules:
         # before the period, per employee and day, for the hour windows.
         self.legal = legal.rules_for(cfg["labor_law_profile"], cfg["labor_law_averaging_weeks"])
         self.history_hours: dict[str, dict[date, float]] = defaultdict(dict)
+        # What the confirmed roster holds just outside the period: employee ->
+        # {day: shift id}. It carries recovery days and streaks over the
+        # period's edges and uses up the monthly limits.
+        self.outside: dict[str, dict[date, str]] = defaultdict(dict)
+        for row in [*(rules.get("history") or []), *(rules.get("later_shifts") or [])]:
+            try:
+                day = _parse_date(row["date"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not self.start <= day <= self.days[-1] and row.get("employee_id") and row.get("shift_id"):
+                self.outside[row["employee_id"]][day] = row["shift_id"]
         for row in rules.get("history") or []:
             try:
                 day = _parse_date(row["date"])
@@ -463,6 +476,55 @@ class _Rules:
 
     def weekday_time(self, shift_id: str, day: date) -> dict | None:
         return self.shift_wt.get((shift_id, _weekday(day, self.holidays)))
+
+    def shift_on(self, employee_id: str, day: date, plan: _Plan) -> str | None:
+        """The shift of that day, in the plan or in the roster around it."""
+        cell = plan.get(employee_id, day)
+        return cell[0] if cell else self.outside.get(employee_id, {}).get(day)
+
+    def worked_days(self, employee_id: str, plan: _Plan) -> set[date]:
+        return set(plan.days_by_employee.get(employee_id) or ()) | set(self.outside.get(employee_id, ()))
+
+    def block_night(self, shift_id: str | None) -> bool:
+        """A night shift that may be worked several nights in a row, with the
+        recovery days after the last one (max_consecutive_nights > 1)."""
+        shift = self.shifts.get(shift_id or "") or {}
+        return bool(
+            (self.cfg["max_consecutive_nights"] or 1) > 1
+            and shift.get("is_night_shift") and self.needs_rest(shift_id)
+        )
+
+    def _recovery_reasons(self, employee_id: str, day: date, shift_id: str, plan: _Plan) -> Iterator[str]:
+        """Recovery days, in both directions: what this shift owes afterwards,
+        and what an earlier shift still owes on this day. A night next to
+        another night joins its block instead."""
+        def night(offset: int) -> bool:
+            return self.block_night(self.shift_on(employee_id, day + timedelta(days=offset), plan))
+
+        joins = self.block_night(shift_id)
+        if joins:
+            before = after = 0
+            while night(-before - 1):
+                before += 1
+            while night(after + 1):
+                after += 1
+            limit = self.cfg["max_consecutive_nights"]
+            if before + 1 + after > limit:
+                yield f"would be {before + 1 + after} night shifts in a row (limit {limit})"
+        owed = self.recovery_days(shift_id, day)
+        if not (joins and night(1)):
+            for offset in range(1, owed + 1):
+                if self.shift_on(employee_id, day + timedelta(days=offset), plan):
+                    yield f"owes {owed} recovery day(s) afterwards"
+                    break
+        if joins and night(-1):
+            return
+        for offset in range(1, 8):
+            earlier = day - timedelta(days=offset)
+            worked = self.shift_on(employee_id, earlier, plan)
+            if worked and self.recovery_days(worked, earlier) >= offset:
+                yield f"still recovering from the {self.shift_name(worked)} on {earlier.isoformat()}"
+                break
 
     def recovery_days(self, shift_id: str, day: date) -> int:
         """Free days owed after working this shift on this day."""
@@ -597,6 +659,9 @@ class _Rules:
                     worked(last - timedelta(days=13), last) > person.max_double_week_hours + 1e-9
                 ):
                     return f"labor law: {legal.group_label(person)}, hours in two weeks ({legal.MUSCHG_HOURS})"
+        reason = self._sunday_reason(employee_id, day, shift_id, plan)
+        if reason:
+            return reason
         monday = day - timedelta(days=day.weekday())
         sunday = monday + timedelta(days=6)
         if person.max_week_hours and worked(monday, sunday) > person.max_week_hours + 1e-9:
@@ -606,6 +671,27 @@ class _Rules:
             days |= {d for d in self.history_hours.get(employee_id, {}) if monday <= d <= sunday}
             if len(days | {day}) > person.max_week_days:
                 return f"labor law: {legal.group_label(person)}, days in a week ({legal.JARBSCHG_WEEK})"
+        return None
+
+    def _sunday_reason(self, employee_id: str, day: date, shift_id: str, plan: _Plan) -> str | None:
+        """ArbZG §11 with this shift added: free Sundays in the year, and a
+        replacement rest day for each worked Sunday and holiday."""
+        if not self.needs_rest(shift_id):
+            return None
+        duties = {
+            d for d in self.worked_days(employee_id, plan)
+            if d != day and self.needs_rest(self.shift_on(employee_id, d, plan))
+        }
+        last = self.days[-1]
+        min_free = self.cfg["min_free_sundays_per_year"] or 0
+        if day.weekday() == 6 and min_free > 0:
+            already = (self.employees.get(employee_id) or {}).get("sundays_worked") or {}
+            planned = sum(1 for d in duties if self.start <= d <= last and d.weekday() == 6 and d.year == day.year)
+            if planned + 1 + int(already.get(str(day.year)) or 0) > legal.max_worked_sundays(day.year, min_free):
+                return f"labor law: fewer than {min_free} free Sundays in the year ({legal.ARBZG_SUNDAY})"
+        before = legal.missing_rest_days(duties, self.start, last, self.holidays)
+        if len(legal.missing_rest_days(duties | {day}, self.start, last, self.holidays)) > len(before):
+            return f"labor law: no replacement rest day after a Sunday or holiday ({legal.ARBZG_SUNDAY})"
         return None
 
     def blocking_reason(
@@ -642,18 +728,7 @@ class _Rules:
 
         worked = plan.days_by_employee.get(employee_id) or set()
 
-        # Recovery days, in both directions: what this shift owes afterwards,
-        # and what an earlier shift still owes on this day.
-        for offset in range(1, self.recovery_days(shift_id, day) + 1):
-            if (day + timedelta(days=offset)) in worked:
-                yield f"owes {self.recovery_days(shift_id, day)} recovery day(s) afterwards"
-                break
-        for offset in range(1, 8):
-            earlier = day - timedelta(days=offset)
-            cell = plan.get(employee_id, earlier)
-            if cell and self.recovery_days(cell[0], earlier) >= offset:
-                yield f"still recovering from the {self.shift_name(cell[0])} on {earlier.isoformat()}"
-                break
+        yield from self._recovery_reasons(employee_id, day, shift_id, plan)
 
         # Minimum rest to the day before and the day after. Night shifts are
         # excluded on the earlier side, as in the solver — their recovery days
@@ -733,15 +808,14 @@ class _Rules:
                 cell_of, slot_people, self.skills, self.mix_catalog, self.employee_name,
             )
 
-        # Working days per seven-day block, counted from the start of the
-        # period exactly as the solver buckets them.
+        # Working days per calendar week, Monday to Sunday, as in the solver:
+        # the days worked just outside the period count.
         weekly = self.cfg["max_working_days_per_week"] or 0
         if weekly > 0:
-            offset = (day - self.start).days // 7 * 7
-            block = self.days[offset : offset + 7]
-            if sum(1 for d in block if d in worked) + 1 > weekly:
+            monday = day - timedelta(days=day.weekday())
+            week = {monday + timedelta(days=i) for i in range(7)} - {day}
+            if len(week & self.worked_days(employee_id, plan)) + 1 > weekly:
                 yield f"would be more than {weekly} working days in that week"
-
 
     def _personal_limit_reason(
         self, employee_id: str, day: date, shift_id: str, plan: _Plan
@@ -749,16 +823,21 @@ class _Rules:
         if self.cfg["personal_limits_mode"] != "hard":
             return None
         employee = self.employees.get(employee_id) or {}
-        worked = [
-            d for d in plan.days_by_employee.get(employee_id) or set()
-            if (d.year, d.month) == (day.year, day.month)
+        # The calendar month, with what the confirmed roster holds of it
+        # outside the period.
+        month = [
+            self.shifts.get(self.shift_on(employee_id, d, plan) or "") or {}
+            for d in self.worked_days(employee_id, plan)
+            if (d.year, d.month) == (day.year, day.month) and d != day
         ]
+        on_call = legal.duty_type(self.shifts.get(shift_id)) == "on_call"
+        max_on_call = employee.get("max_on_call_per_month")
+        if max_on_call is not None and on_call:
+            if sum(1 for shift in month if legal.duty_type(shift) == "on_call") + 1 > max_on_call:
+                return f"would be more than {max_on_call} on-call duties this month (personal limit)"
         max_nights = employee.get("max_nights_per_month")
-        if max_nights is not None and (self.shifts.get(shift_id) or {}).get("is_night_shift"):
-            nights = sum(
-                1 for d in worked
-                if (self.shifts.get((plan.get(employee_id, d) or ("", None))[0]) or {}).get("is_night_shift")
-            )
+        if max_nights is not None and not on_call and (self.shifts.get(shift_id) or {}).get("is_night_shift"):
+            nights = sum(1 for shift in month if shift.get("is_night_shift") and legal.duty_type(shift) != "on_call")
             if nights + 1 > max_nights:
                 return f"would be more than {max_nights} night shifts this month (personal limit)"
         max_weekends = employee.get("max_weekends_per_month")
@@ -766,7 +845,7 @@ class _Rules:
             saturday = _weekend_key(day, self.holidays)
             weekends = {
                 _weekend_key(d, self.holidays)
-                for d in plan.days_by_employee.get(employee_id) or set()
+                for d in self.worked_days(employee_id, plan)
                 if _weekend_key(d, self.holidays) is not None
             }
             weekends = {s for s in weekends if (s.year, s.month) == (saturday.year, saturday.month)}
@@ -1140,6 +1219,7 @@ _RULE_PATTERNS = [
     ("unknown workstation", "unknown_workstation"),
     ("outside the planning period", "outside_period"),
     ("is already full", "shift_over_max"),
+    ("night shifts in a row", "max_consecutive_nights"),
     ("recovery day", "recovery_day_violation"),
     ("still recovering", "recovery_day_violation"),
     ("rest", "min_rest"),
@@ -1314,6 +1394,87 @@ def fix(
     }
     report["headline"] = fix_headline(report)
     return report
+
+
+MAX_CELL_FIXES = 3
+
+
+def cell_fixes(
+    rules: dict, result: dict, employee_id: str, day: date,
+    capability_names: dict[str, str] | None = None,
+) -> list[dict]:
+    """What a planner could do about one flagged employee-day, each option
+    already checked against the rules.
+
+    * ``move`` — somebody free that day who may legally take the same shift at
+      the same station, fewest hours first (the repair's own fairness order);
+    * ``relocate`` — the same person on another station or shift;
+    * ``leave_empty`` — take the person off. Never breaks a hard rule; it can
+      leave the slot short, which the option says.
+
+    Each carries ``edits``: employee-days to set (``status`` is ``assigned`` or
+    ``unassigned``), so the page applies it as ordinary edits. Reasons a
+    colleague may *not* take the slot are not returned: a protected group is
+    named by its law only, and the person asking need not see the rest.
+    """
+    repairer = Repairer(rules, result, None, capability_names)
+    plan, ruleset = repairer.plan, repairer.rules
+    cell = plan.get(employee_id, day)
+    if cell is None:
+        return []
+    shift_id, workstation_id = cell
+    name = ruleset.employee_name(employee_id)
+
+    def edit(emp: str, target: Cell | None) -> dict:
+        return {
+            "employee_id": emp, "date": day.isoformat(),
+            "status": "assigned" if target else "unassigned",
+            "shift_id": target[0] if target else None,
+            "workstation_id": target[1] if target else None,
+        }
+
+    fixes: list[dict] = []
+
+    # Everything below asks "may X work this" with the flagged person's cell gone.
+    plan.clear(employee_id, day)
+    candidates: list[tuple[float, str]] = []
+    for other in ruleset.employees:
+        if other == employee_id or plan.get(other, day) is not None:
+            continue
+        if ruleset.blocking_reason(other, day, shift_id, workstation_id, plan) is None:
+            candidates.append((repairer.hours.get(other, 0.0), other))
+    for _, other in sorted(candidates)[:MAX_CELL_FIXES]:
+        fixes.append({
+            "kind": "move",
+            "employee_id": other,
+            "employee_name": ruleset.employee_name(other),
+            "from_employee_name": name,
+            "description": ruleset.describe(cell),
+            "edits": [edit(employee_id, None), edit(other, cell)],
+        })
+
+    elsewhere = repairer._relocate(employee_id, day, shift_id)
+    if elsewhere is not None and elsewhere != cell:
+        fixes.append({
+            "kind": "relocate",
+            "employee_id": employee_id,
+            "employee_name": name,
+            "description": ruleset.describe(elsewhere),
+            "edits": [edit(employee_id, elsewhere)],
+        })
+
+    minimum = (ruleset.workstations.get(workstation_id or "") or {}).get("min_employees")
+    minimum = 1 if minimum is None else minimum
+    staffed_after = plan.per_ws.get((day, shift_id, workstation_id), 0) if workstation_id else 0
+    fixes.append({
+        "kind": "leave_empty",
+        "employee_id": employee_id,
+        "employee_name": name,
+        "description": ruleset.describe(cell),
+        "leaves_short": bool(workstation_id) and staffed_after < minimum,
+        "edits": [edit(employee_id, None)],
+    })
+    return fixes
 
 
 def _verdict(report: dict) -> dict:

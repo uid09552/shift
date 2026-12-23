@@ -1,5 +1,19 @@
 # Bundle Update Log
 
+## 2026-12-22
+
+* **Revision**: [Planner settings reference](/solver/planner-settings-reference.md),
+  [Infeasibility playbook](/solver/infeasibility-playbook.md),
+  [NATS subjects](/interfaces/nats-subjects.md),
+  [Labor-law profile](/concepts/labor-law-profile.md) and
+  [Automatic planning](/concepts/automatic-planning.md): night blocks, free
+  Sundays, pattern weights, several proposals, explained conflicts, progress,
+  stop and cancel.
+* **Revision**: [Audit log](/concepts/audit-log.md),
+  [Agent and MCP service](/architecture/agent-and-mcp-service.md) and
+  [Production checklist](/operations/production-checklist.md): the audit log is for
+  planners and admins, a chat belongs to its user, secrets are generated.
+
 ## 2026-10-31
 
 * **Creation**: [Roster lifecycle](/concepts/roster-lifecycle.md),

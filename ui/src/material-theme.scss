@@ -13,7 +13,7 @@ html {
       primary: mat.$azure-palette,
       tertiary: mat.$blue-palette,
     ),
-    typography: (plain-family: ('Inter Variable', system-ui, sans-serif), brand-family: ('Inter Variable', system-ui, sans-serif)),
+    typography: (plain-family: ('Open Sans Variable', 'Open Sans', 'Helvetica Neue', Arial, sans-serif), brand-family: ('Open Sans Variable', 'Open Sans', 'Helvetica Neue', Arial, sans-serif)),
     density: 0,
   ));
 }
@@ -30,13 +30,15 @@ body {
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
-  font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-feature-settings: 'calt', 'ss03';
+  font-family: 'Open Sans Variable', 'Open Sans', 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 
-  // Soft grey canvas so white cards read as raised surfaces.
-  --mat-sys-surface: var(--color-gray-50, #f9fafb);
+  // Cloudscape toolbar layout: a light neutral page under white containers.
+  --mat-sys-surface: var(--color-gray-50, #f6f6f9);
+  // The one acting colour (Cloudscape accent).
+  --mat-sys-primary: var(--color-brand-500, #006ce0);
+  --mat-sys-on-primary: #ffffff;
 
   // Reset the user agent margin.
   margin: 0;
@@ -52,7 +54,9 @@ html.dark {
   color-scheme: dark;
 
   body {
-    --mat-sys-surface: var(--color-gray-900, #101828);
-    --mat-sys-on-surface: rgba(255, 255, 255, 0.9);
+    --mat-sys-surface: var(--color-gray-900, #161d26);
+    --mat-sys-on-surface: #ebebf0;
+    --mat-sys-primary: var(--color-brand-400, #42b4ff);
+    --mat-sys-on-primary: #0f141a;
   }
 }

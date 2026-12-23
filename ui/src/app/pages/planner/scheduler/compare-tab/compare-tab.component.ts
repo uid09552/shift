@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Subscription, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ShiftWish, ShiftWishService } from '../../../../shared/services/shift-wish.service';
+import { ButtonComponent } from '../../../../shared/components/ui/button/button.component';
+import { OptimizedShiftResultResponse } from '../../../../shared/services/planner.service';
 import { TranslatePipe } from '../../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../../shared/i18n/translation.service';
 import { CellChange, PlanComparison, Slot, comparePlans } from '../plan-comparison';
@@ -18,7 +20,7 @@ import { SchedulerStore } from '../scheduler.store';
 @Component({
   selector: 'app-scheduler-compare-tab',
   standalone: true,
-  imports: [DecimalPipe, NgTemplateOutlet, FormsModule, TranslatePipe],
+  imports: [DecimalPipe, NgTemplateOutlet, FormsModule, ButtonComponent, TranslatePipe],
   templateUrl: './compare-tab.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
@@ -59,9 +61,22 @@ export class CompareTabComponent implements OnInit, OnDestroy {
     if (fromUrl && !store.compareBId && candidates.some((r) => r.id === fromUrl)) store.compareBId = fromUrl;
     if (!store.compareAId || !candidates.some((r) => r.id === store.compareAId)) store.compareAId = a;
     if (!store.compareBId || store.compareBId === store.compareAId || !candidates.some((r) => r.id === store.compareBId)) {
-      store.compareBId = candidates.find((r) => r.id !== store.compareAId)?.id ?? null;
+      // Another proposal of the same run first: they belong side by side.
+      const others = [...store.proposalsOf(candidates.find((r) => r.id === store.compareAId)), ...candidates];
+      store.compareBId = others.find((r) => r.id !== store.compareAId)?.id ?? null;
     }
     this.runComparison();
+  }
+
+  /** The proposals of plan A's run. */
+  get group(): OptimizedShiftResultResponse[] {
+    return this.store.proposalsOf(this.store.compareCandidates.find((r) => r.id === this.store.compareAId));
+  }
+
+  /** Puts one of them on the Proposal tab, to edit and take. */
+  open(result: OptimizedShiftResultResponse): void {
+    this.store.loadResultById(result.id);
+    this.store.setTab('proposal');
   }
 
   swapCompare(): void {

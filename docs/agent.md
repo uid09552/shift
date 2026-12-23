@@ -205,6 +205,22 @@ uv run shift-agent validate <result-id> --json     # the raw report
 uv run shift-agent validate <result-id> --no-explain
 ```
 
+## Flagged cells: findings and fixes in place
+
+Every finding about an employee-day carries `cells` — each `{employee_id, date}`
+it is broken on, not only the few named in `examples` (at most 500 per finding;
+rules about a slot or a whole period have none). The Scheduler's Proposal tab
+(employee view) flags those cells after a check and shows the findings, with the
+law's statute, on hover or focus.
+
+`POST /api/v1/plan/cell-fixes` — `{result_id, employee_id, date}` — answers what
+could be done about one such cell, read-only: `move` (a colleague who may legally
+take the same shift and station, fewest hours first), `relocate` (the same person
+elsewhere) and `leave_empty` (`leaves_short` says the post then drops below its
+minimum). Each option carries `edits` the page applies as ordinary, undoable
+proposal edits. The options come from the repair's rules (`repair.cell_fixes`);
+why a colleague may not take the slot is never returned.
+
 ## Plan repair
 
 `POST /api/v1/plan/fix` answers the planner's next question: *then put it
@@ -422,11 +438,15 @@ curl -X POST http://localhost:8899/api/v1/chat \
 
 ```json
 {
-  "session_id": "default",
+  "session_id": "3f0c1f0e-7f0b-4a55-9a43-0a7a4d1f6b1e",
   "reply": "...",
   "ui_action": {"action": "navigate", "path": "/planner-settings"}
 }
 ```
+
+Send the returned `session_id` with the next message to continue; without one a new
+conversation starts. A conversation belongs to the user who started it: it is kept
+per tenant, user and session, so another user's id leads nowhere.
 
 Attaching a roster file is the same conversation, over multipart:
 
@@ -434,7 +454,7 @@ Attaching a roster file is the same conversation, over multipart:
 curl -X POST http://localhost:8899/api/v1/chat/upload \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@dienstplan_september.xlsx" \
-  -F "session_id=default" \
+  -F "session_id=3f0c1f0e-7f0b-4a55-9a43-0a7a4d1f6b1e" \
   -F "message=this is September"
 ```
 

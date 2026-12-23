@@ -14,6 +14,30 @@ export interface ValidationFinding {
   more?: number;
   /** The law a labor-law finding rests on, e.g. "ArbZG §3". */
   statute?: string;
+  /** Every employee-day the rule is broken on, so a grid can flag the cell. Absent for rules about a slot or a period. */
+  cells?: { employee_id: string; date: string }[];
+}
+
+/** One change to one employee-day, as the repair would make it. */
+export interface CellFixEdit {
+  employee_id: string;
+  date: string;
+  status: 'assigned' | 'unassigned';
+  shift_id: string | null;
+  workstation_id: string | null;
+}
+
+/** An option for one flagged cell, already checked against the rules. */
+export interface CellFix {
+  /** `move` — a colleague takes it; `relocate` — the same person elsewhere; `leave_empty` — take the person off. */
+  kind: 'move' | 'relocate' | 'leave_empty';
+  employee_id: string;
+  employee_name: string;
+  /** The shift and station the cell has (move, leave_empty) or would get (relocate). */
+  description: string | null;
+  /** `leave_empty` only: the post drops below its minimum. */
+  leaves_short?: boolean;
+  edits: CellFixEdit[];
 }
 
 /**
@@ -124,6 +148,15 @@ export class PlanValidationService {
   validatePlan(resultId: string): Observable<PlanValidationReport> {
     return this.http.post<PlanValidationReport>(`${this.apiUrl}/plan/validate`, {
       result_id: resultId,
+    });
+  }
+
+  /** What could be done about one flagged employee-day; read-only, nothing is changed. */
+  cellFixes(resultId: string, employeeId: string, date: string): Observable<{ fixes: CellFix[] }> {
+    return this.http.post<{ fixes: CellFix[] }>(`${this.apiUrl}/plan/cell-fixes`, {
+      result_id: resultId,
+      employee_id: employeeId,
+      date,
     });
   }
 

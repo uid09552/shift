@@ -80,9 +80,19 @@
     <span class="text-xs font-medium text-gray-600 dark:text-gray-400">{{ 'scheduler.matchMonthlyHours' | t }}</span>
   </label>
 
+  <!-- How many proposals -->
+  <label class="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 dark:border-gray-700" [title]="'scheduler.proposals.title' | t">
+    <span class="text-xs font-medium text-gray-600 dark:text-gray-400">{{ 'scheduler.proposals.label' | t }}</span>
+    <select [(ngModel)]="inputs.proposals" data-testid="scheduler-proposals" class="border-0 bg-transparent py-0 text-sm font-medium text-gray-700 focus:ring-0 dark:text-gray-300">
+      <option [ngValue]="1">{{ 'scheduler.proposals.one' | t }}</option>
+      <option [ngValue]="2">{{ 'scheduler.proposals.two' | t }}</option>
+      <option [ngValue]="3">{{ 'scheduler.proposals.three' | t }}</option>
+    </select>
+  </label>
+
   <!-- Employee selector -->
   <div class="relative">
-    <button (click)="showEmployeeDropdown = !showEmployeeDropdown" class="flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05]">
+    <button (click)="showEmployeeDropdown = !showEmployeeDropdown" class="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
       <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle>
         <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
@@ -113,7 +123,7 @@
   </div>
 
     <span class="grow"></span>
-  <button (click)="triggerPlan()" [disabled]="store.isPlanning" class="flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50">
+  <button (click)="triggerPlan()" [disabled]="store.isPlanning" class="flex items-center gap-2 rounded-[20px] bg-brand-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
     @if (store.isPlanning) {
       <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
         <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
