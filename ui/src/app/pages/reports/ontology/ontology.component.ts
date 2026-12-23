@@ -1,679 +1,384 @@
-import {
-  AfterViewInit,
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  OnDestroy,
-  OnInit,
-  ViewChild,
-  ViewEncapsulation,
-} from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
-import { Subscription, forkJoin, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
-import { drag } from 'd3-drag';
-import {
-  Simulation,
-  SimulationLinkDatum,
-  SimulationNodeDatum,
-  forceCenter,
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  forceX,
-  forceY,
-} from 'd3-force';
-import { Selection, select } from 'd3-selection';
-import { ZoomBehavior, zoom, zoomIdentity } from 'd3-zoom';
+import { DecimalPipe, NgClass } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, of, Subject, Subscription, switchMap } from 'rxjs';
+
 import { PageBreadcrumbComponent } from '../../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
+import { ButtonComponent } from '../../../shared/components/ui/button/button.component';
+import { CalendarNavComponent } from '../../../shared/components/ui/calendar-nav/calendar-nav.component';
+import { EmptyStateComponent } from '../../../shared/components/ui/empty-state/empty-state.component';
 import { LoadErrorComponent } from '../../../shared/components/ui/load-error/load-error.component';
+import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
-import { CapabilityService } from '../../../shared/services/capability.service';
 import { ConfirmedShiftPlanService } from '../../../shared/services/confirmed-shift-plan.service';
-import { EmployeeService } from '../../../shared/services/employee.service';
-import { ShiftService } from '../../../shared/services/shift.service';
+import { DemandService, WorkstationDemand } from '../../../shared/services/demand.service';
+import { ALL_EMPLOYEES, Employee, EmployeeService } from '../../../shared/services/employee.service';
+import { Shift, ShiftService } from '../../../shared/services/shift.service';
+import { isClosedOn, WorkstationUnavailabilityService } from '../../../shared/services/workstation-unavailability.service';
 import { WorkstationService } from '../../../shared/services/workstation.service';
+import { isoWeek, Station } from '../../dashboard/roster-overview/roster-tree';
+import { formatDate, getMonday, initials, parseIsoDay } from '../../planner/kalender/roster-cell';
 import {
-  Graph,
-  GraphInput,
-  GraphLink,
-  GraphNode,
-  LINK_TYPES,
-  LinkType,
-  NODE_TYPES,
-  NodeType,
-  RosterEntry,
-  applyFilters,
-  buildGraph,
-  endId,
-  neighbourhood,
-} from './ontology-graph';
-import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
+  addDays,
+  arcPath,
+  backupDepth,
+  BackupRow,
+  buildClock,
+  ClockGap,
+  ClockRing,
+  ClockSegment,
+  ClockState,
+  clockTime,
+  pointAt,
+  shortByDay,
+  staffedPercent,
+  thinnest,
+} from './week-clock';
 
-type SimNode = GraphNode & SimulationNodeDatum;
-type SimLink = Omit<GraphLink, 'source' | 'target'> & SimulationLinkDatum<SimNode>;
+/** Every entry of the week: a cut-off page would show gaps that are none. */
+const ALL_PLANS = 70000;
+/** More rings than this cannot be read; the rest are a page further. */
+export const RINGS = 8;
+/** The dots a row shows before it only counts. */
+const MAX_DOTS = 40;
+const SIZE = 700;
+const INNER = 108;
+const OUTER = 276;
 
-/** Rest length of a link: tight for qualifications, looser for shifts. */
-const LINK_DISTANCE: Record<LinkType, number> = {
-  hasCapability: 55,
-  requires: 65,
-  mayWork: 85,
-  runs: 85,
-  assigned: 75,
-};
-
-/** Outline of each node type, centred on 0,0 — circle, diamond, square, hexagon. */
-const SHAPE: Record<NodeType, string> = {
-  employee: 'M -7 0 A 7 7 0 1 0 7 0 A 7 7 0 1 0 -7 0 Z',
-  capability: 'M 0 -9 L 9 0 L 0 9 L -9 0 Z',
-  workstation: 'M -7.5 -7.5 H 7.5 V 7.5 H -7.5 Z',
-  shift: 'M 8 0 L 4 6.9 L -4 6.9 L -8 0 L -4 -6.9 L 4 -6.9 Z',
-};
+interface DrawnRing {
+  ring: ClockRing;
+  number: number;
+  /** Middle of the ring's band, where its name stands. */
+  labelY: number;
+  lines: string[];
+  arcs: { segment: ClockSegment; path: string }[];
+}
 
 /**
- * Who can work where: employees, capabilities, workstations and shifts as one
- * force-directed network, with the confirmed roster of a day or a week on top
- * when asked for. Read-only — dragging pins a node on screen and nothing else.
+ * Reports › Week clock: when the confirmed roster runs thin — one turn is a
+ * week, one ring per workstation, red where people are missing — and below it
+ * the backup depth, how many people are qualified for each workstation against
+ * how many it takes. Read-only. What a stretch means is in `week-clock.ts`.
+ * (The page's address and feature key are still `ontology`, its first name.)
  */
 @Component({
   selector: 'app-ontology',
   standalone: true,
-  imports: [SkeletonComponent, CommonModule, FormsModule, RouterModule, PageBreadcrumbComponent, LoadErrorComponent, TranslatePipe],
+  imports: [
+    ButtonComponent, CalendarNavComponent, DecimalPipe, EmptyStateComponent, LoadErrorComponent, NgClass,
+    PageBreadcrumbComponent, RouterLink, SkeletonComponent, TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.Eager,
-  // d3 creates the SVG elements outside Angular's templates; the stylesheet
-  // scopes itself to the host class `rel` instead.
-  encapsulation: ViewEncapsulation.None,
-  host: { class: 'rel' },
-  styleUrl: './ontology.component.css',
-  template: `
-    <app-page-breadcrumb pageTitle="nav.ontology" />
-
-    <div class="table-card ontology-card" data-testid="ontology-page">
-      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-white/[0.05]">
-        <div class="min-w-0">
-          <h3 class="text-lg font-semibold tracking-tight text-gray-800 dark:text-white/90">{{ 'ontology.heading' | t }}</h3>
-          <p class="mt-0.5 max-w-2xl text-sm text-gray-500 dark:text-gray-400">{{ 'ontology.intro' | t }}</p>
-        </div>
-        <button
-          type="button"
-          (click)="resetLayout()"
-          [disabled]="!graph"
-          data-testid="ontology-reset"
-          class="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
-        >{{ 'ontology.reset' | t }}</button>
-      </div>
-
-      <!-- Toolbar: what to show, search, roster layer -->
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-gray-100 px-5 py-3 dark:border-white/[0.05]">
-        <div class="flex flex-wrap items-center gap-1.5" role="group" [attr.aria-label]="'ontology.show' | t">
-          <span class="mr-1 text-xs text-gray-500 dark:text-gray-400">{{ 'ontology.show' | t }}</span>
-          @for (type of nodeTypes; track type) {
-            <button
-              type="button"
-              (click)="toggleNodeType(type)"
-              [attr.aria-pressed]="shown.has(type)"
-              [attr.data-testid]="'ontology-toggle-' + type"
-              class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand-500"
-              [ngClass]="shown.has(type)
-                ? 'border-gray-300 bg-gray-100 text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-white'
-                : 'border-gray-200 text-gray-400 hover:text-gray-600 dark:border-gray-700 dark:text-gray-500 dark:hover:text-gray-300'"
-            >
-              <svg width="12" height="12" viewBox="-10 -10 20 20" aria-hidden="true"><path [attr.d]="shape[type]" [attr.class]="'swatch swatch-' + type" /></svg>
-              {{ 'ontology.type.' + type | t }}
-            </button>
-          }
-        </div>
-
-        <label class="relative flex items-center">
-          <span class="sr-only">{{ 'ontology.search' | t }}</span>
-          <input
-            type="search"
-            [(ngModel)]="search"
-            (ngModelChange)="onSearch()"
-            [placeholder]="'ontology.search' | t"
-            data-testid="ontology-search"
-            class="h-8 w-48 rounded-lg border border-gray-200 bg-transparent px-3 text-sm text-gray-700 placeholder:text-gray-400 focus:border-brand-300 focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:text-gray-300"
-          />
-        </label>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-            <input type="checkbox" [(ngModel)]="layerOn" (ngModelChange)="loadRoster()" data-testid="ontology-layer"
-              class="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-600" />
-            {{ 'ontology.layer' | t }}
-          </label>
-          @if (layerOn) {
-            <div class="flex items-center rounded-lg border border-gray-200 p-0.5 dark:border-gray-700" role="group">
-              @for (mode of layerModes; track mode) {
-                <button
-                  type="button"
-                  (click)="setLayerMode(mode)"
-                  [attr.aria-pressed]="layerMode === mode"
-                  [attr.data-testid]="'ontology-layer-' + mode"
-                  class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-                  [ngClass]="layerMode === mode
-                    ? 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-white'
-                    : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-                >{{ 'ontology.layer.' + mode | t }}</button>
-              }
-            </div>
-            <input type="date" [(ngModel)]="layerDate" (ngModelChange)="loadRoster()" data-testid="ontology-date"
-              class="h-8 rounded-lg border border-gray-200 bg-transparent px-2 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300 dark:[color-scheme:dark]" />
-            <span class="text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ periodLabel }}</span>
-          }
-        </div>
-      </div>
-
-      @if (partial.length) {
-        <p class="border-b border-gray-100 bg-warning-50 px-5 py-2 text-sm text-warning-700 dark:border-white/[0.05] dark:bg-warning-500/10 dark:text-warning-400">
-          {{ 'ontology.partial' | t: { names: partial.join(', ') } }}
-        </p>
-      }
-
-      @if (error) {
-        <app-load-error [message]="error | t" (retry)="load()" />
-      } @else if (!graph) {
-        <app-skeleton class="p-5" variant="chart" [label]="'ontology.loading' | t" />
-      } @else if (!graph.nodes.length) {
-        <div class="px-5 py-12 text-center" data-testid="ontology-empty">
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ 'ontology.empty' | t }}</p>
-          <p class="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
-            <a routerLink="/user-profiles" class="text-brand-500 hover:underline">{{ 'nav.userProfiles' | t }}</a>
-            <a routerLink="/capabilities" class="text-brand-500 hover:underline">{{ 'nav.capabilities' | t }}</a>
-            <a routerLink="/workstations" class="text-brand-500 hover:underline">{{ 'nav.workstations' | t }}</a>
-            <a routerLink="/shifts" class="text-brand-500 hover:underline">{{ 'nav.shifts' | t }}</a>
-          </p>
-        </div>
-      }
-
-      <div class="ontology-body" [hidden]="!graph || !graph.nodes.length">
-        <div class="ontology-canvas" #canvas data-testid="ontology-canvas"></div>
-
-        <!-- Legend: shapes and line styles -->
-        <div class="ontology-legend" data-testid="ontology-legend" [attr.aria-label]="'ontology.legend' | t">
-          @for (type of nodeTypes; track type) {
-            <span class="flex items-center gap-1.5">
-              <svg width="12" height="12" viewBox="-10 -10 20 20" aria-hidden="true"><path [attr.d]="shape[type]" [attr.class]="'swatch swatch-' + type" /></svg>
-              {{ 'ontology.type.' + type | t }}
-            </span>
-          }
-          <span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" class="legend-link" /></svg>{{ 'ontology.edge.hasCapability' | t }} · {{ 'ontology.edge.runs' | t }}</span>
-          @if (layerOn) {
-            <span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" class="legend-link assigned" /></svg>{{ 'ontology.edge.assigned' | t }}</span>
-            <span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" class="legend-link assigned uncovered" /></svg>{{ 'ontology.edge.uncovered' | t }}</span>
-          }
-          <span class="flex items-center gap-1.5"><svg width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="8.5" class="legend-spof" /></svg>{{ 'ontology.spof' | t }}</span>
-        </div>
-
-        <!-- Selected node -->
-        <aside class="ontology-panel" data-testid="ontology-panel" aria-live="polite">
-          @if (selected; as node) {
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ 'ontology.type.' + node.type | t }}</p>
-            <h4 class="mt-0.5 text-base font-semibold tracking-tight text-gray-800 dark:text-white/90">{{ node.name }}</h4>
-            <div class="mt-2 space-y-1 text-xs">
-              @if (node.closed) { <p class="text-gray-500 dark:text-gray-400">{{ 'ontology.closed' | t }}</p> }
-              @if (node.spof) { <p class="text-warning-700 dark:text-warning-400">{{ 'ontology.spof' | t }}</p> }
-              @if (isPinned(node.id)) { <p class="text-gray-500 dark:text-gray-400">{{ 'ontology.pinned' | t }}</p> }
-            </div>
-            <p class="mt-4 text-xs text-gray-500 tabular-nums dark:text-gray-400">{{ 'ontology.connections' | t: { count: connections.length } }}</p>
-            <ul class="mt-2 space-y-1 text-sm">
-              @for (c of connections; track c.id) {
-                <li class="flex items-center justify-between gap-2">
-                  <button type="button" (click)="selectNode(c.node.id)" class="min-w-0 truncate text-left text-gray-700 hover:text-brand-500 dark:text-gray-300">
-                    {{ c.node.name }}
-                  </button>
-                  <span class="shrink-0 text-xs text-gray-400 tabular-nums" [class.text-warning-700]="c.uncovered">
-                    @if (c.days) { {{ 'ontology.days' | t: { count: c.days } }} } @else { {{ 'ontology.edge.' + c.type | t }} }
-                  </span>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="text-sm text-gray-400 dark:text-gray-500">{{ 'ontology.hint' | t }}</p>
-          }
-        </aside>
-      </div>
-    </div>
-  `,
+  templateUrl: './ontology.component.html',
 })
-export class OntologyComponent implements OnInit, AfterViewInit, OnDestroy {
-  @ViewChild('canvas', { static: true }) canvas!: ElementRef<HTMLDivElement>;
+export class OntologyComponent implements OnInit, OnDestroy {
+  readonly size = SIZE;
+  readonly maxDots = MAX_DOTS;
+  readonly legend: ClockState[] = ['short', 'met', 'over', 'none'];
+  readonly initials = initials;
+  readonly time = clockTime;
 
-  readonly nodeTypes = NODE_TYPES;
-  readonly layerModes = ['day', 'week'] as const;
-  readonly shape = SHAPE;
+  loading = true;
+  failed = false;
+  monday = getMonday(new Date());
 
-  input: GraphInput | null = null;
-  graph: Graph | null = null;
-  error: string | null = null;
-  /** Workstations whose required capabilities could not be loaded. */
-  partial: string[] = [];
+  rings: ClockRing[] = [];
+  percent: number | null = null;
+  gaps: ClockGap[] = [];
+  backups: BackupRow[] = [];
+  table: { ring: ClockRing; days: number[] }[] = [];
 
-  /** Shifts start hidden: they connect to nearly everything. */
-  shown = new Set<NodeType>(['employee', 'capability', 'workstation']);
-  search = '';
-  layerOn = false;
-  layerMode: 'day' | 'week' = 'week';
-  layerDate = isoDate(new Date());
-  private roster: RosterEntry[] | null = null;
+  /** First ring shown; more than `RINGS` are paged, thinnest first. */
+  offset = 0;
+  drawn: DrawnRing[] = [];
+  days: { label: string; short: string; line: string; x: number; y: number; anchor: string }[] = [];
+  /** 12 px on screen in the drawing's own units, however wide it is shown. */
+  fontSize = 13;
+  /** Too narrow for names beside the rings: numbers, with the names listed below. */
+  narrow = false;
 
-  selected: SimNode | null = null;
-  connections: { id: string; node: SimNode; type: LinkType; days?: number; uncovered?: boolean }[] = [];
-  private hovered: string | null = null;
+  selected: { station: Station; segment: ClockSegment } | null = null;
+  tip: { x: number; y: number; station: Station; segment: ClockSegment } | null = null;
 
-  private simulation?: Simulation<SimNode, SimLink>;
-  private zoomBehaviour?: ZoomBehavior<SVGSVGElement, unknown>;
-  private svg?: Selection<SVGSVGElement, unknown, null, undefined>;
-  private layer?: Selection<SVGGElement, unknown, null, undefined>;
-  /** Positions survive re-renders (filters, roster), so the picture does not jump. */
-  private positions = new Map<string, { x?: number; y?: number; fx?: number | null; fy?: number | null }>();
-  private nodes: SimNode[] = [];
-  private links: SimLink[] = [];
-  /** Zoom to fit once the layout settles: on the first picture and after Reset layout. */
-  private fitPending = true;
-  private dragMoved = false;
-  private loadSub?: Subscription;
-  private rosterSub?: Subscription;
-  private resizeObserver?: ResizeObserver;
+  private employees: Employee[] = [];
+  private shifts: Shift[] = [];
+  private stations: Station[] = [];
+  private demand: WorkstationDemand[] = [];
+  private baseLoaded = false;
+  private readonly week$ = new Subject<void>();
+  private readonly subs = new Subscription();
+  private resize?: ResizeObserver;
+
+  /** The drawing appears after the first load; its width decides text size and labels. */
+  @ViewChild('clock') set clock(el: ElementRef<HTMLElement> | undefined) {
+    this.resize?.disconnect();
+    if (!el) return;
+    this.resize = new ResizeObserver(([entry]) => this.fit(entry.contentRect.width));
+    this.resize.observe(el.nativeElement);
+  }
 
   constructor(
-    private employees: EmployeeService,
-    private shifts: ShiftService,
-    private capabilities: CapabilityService,
-    private workstations: WorkstationService,
-    private plans: ConfirmedShiftPlanService,
-    private translations: TranslationService,
-    private cdr: ChangeDetectorRef,
+    private employeeService: EmployeeService,
+    private shiftService: ShiftService,
+    private stationService: WorkstationService,
+    private planService: ConfirmedShiftPlanService,
+    private closureService: WorkstationUnavailabilityService,
+    private demandService: DemandService,
+    private route: ActivatedRoute,
+    private router: Router,
+    private i18n: TranslationService,
   ) {}
 
   ngOnInit(): void {
+    const week = parseIsoDay(this.route.snapshot.queryParamMap.get('week'));
+    if (week) this.monday = getMonday(week);
+    this.subs.add(this.week$.pipe(switchMap(() => this.fetchWeek())).subscribe((answer) => this.show(answer)));
     this.load();
   }
 
-  ngAfterViewInit(): void {
-    const host = this.canvas.nativeElement;
-    this.svg = select(host).append('svg').attr('class', 'ontology-svg').attr('data-testid', 'ontology-svg');
-    this.layer = this.svg.append('g');
-    this.layer.append('g').attr('class', 'links');
-    this.layer.append('g').attr('class', 'link-labels');
-    this.layer.append('g').attr('class', 'nodes');
-    this.zoomBehaviour = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.2, 4])
-      .on('zoom', (event) => this.layer!.attr('transform', event.transform.toString()));
-    // Double-click releases a pinned node, so it must not also zoom.
-    this.svg.call(this.zoomBehaviour).on('dblclick.zoom', null);
-    this.svg.on('click', (event: MouseEvent) => {
-      if (event.target === this.svg!.node()) this.selectNode(null);
-    });
-    this.resizeObserver = new ResizeObserver(() => this.recentre());
-    this.resizeObserver.observe(host);
-    if (this.graph) this.render();
-  }
-
   ngOnDestroy(): void {
-    this.simulation?.stop();
-    this.resizeObserver?.disconnect();
-    this.loadSub?.unsubscribe();
-    this.rosterSub?.unsubscribe();
+    this.subs.unsubscribe();
+    this.resize?.disconnect();
   }
 
-  /** Configuration first; each workstation's requirements in parallel, a failure costing only that one. */
+  // ── Loading ──────────────────────────────────────────────────────
+
   load(): void {
-    this.error = null;
-    this.graph = null;
-    this.partial = [];
-    this.loadSub?.unsubscribe();
-    this.loadSub = forkJoin({
-      employees: this.employees.getEmployeeProfiles(1000, 0).pipe(map((r) => r.data)),
-      shifts: this.shifts.getShifts(),
-      capabilities: this.capabilities.getCapabilities(),
-      workstations: this.workstations.getWorkstations(),
-    })
-      .pipe(
-        switchMap((base) => {
-          const failed: string[] = [];
-          const requirements = base.workstations.map((w) =>
-            this.workstations.getRequiredCapabilities(w.id).pipe(
-              map((caps) => [w.id, caps.map((c) => c.id)] as const),
-              catchError(() => {
-                failed.push(w.name);
-                return of([w.id, [] as string[]] as const);
-              }),
-            ),
-          );
-          return (requirements.length ? forkJoin(requirements) : of([])).pipe(
-            map((pairs) => ({ base, required: Object.fromEntries(pairs), failed })),
-          );
-        }),
-      )
-      .subscribe({
-        next: ({ base, required, failed }) => {
-          this.input = { ...base, requiredCapabilities: required };
-          this.partial = failed;
-          this.rebuild();
-        },
-        error: () => {
-          this.error = 'ontology.failed';
-          this.cdr.markForCheck();
-        },
-      });
-  }
-
-  /** The confirmed roster of the chosen day or week — only while the layer is on. */
-  loadRoster(): void {
-    this.rosterSub?.unsubscribe();
-    if (!this.layerOn || !this.layerDate) {
-      this.roster = null;
-      this.rebuild();
+    this.loading = true;
+    this.failed = false;
+    if (this.baseLoaded) {
+      this.week$.next();
       return;
     }
-    const { from, to, days } = this.period;
-    const limit = Math.max(500, (this.input?.employees.length ?? 0) * days);
-    this.rosterSub = this.plans.getConfirmedShiftPlans(from, to, limit, 0).subscribe({
-      next: (r) => {
-        this.roster = r.data;
-        this.rebuild();
-      },
-      error: () => {
-        this.roster = null;
-        this.error = 'ontology.failed';
-        this.cdr.markForCheck();
-      },
-    });
+    this.subs.add(
+      forkJoin({
+        employees: this.employeeService.getEmployeeProfiles(ALL_EMPLOYEES, 0),
+        shifts: this.shiftService.getShifts(),
+        stations: this.stationService.getWorkstations(),
+        demand: this.demandService.all(),
+      }).subscribe({
+        next: ({ employees, shifts, stations, demand }) => {
+          this.employees = employees.data;
+          this.shifts = [...shifts].sort((a, b) => a.order - b.order);
+          this.stations = [...stations].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+          this.demand = demand;
+          this.baseLoaded = true;
+          this.week$.next();
+        },
+        error: () => this.fail(),
+      }),
+    );
   }
 
-  setLayerMode(mode: 'day' | 'week'): void {
-    if (this.layerMode === mode) return;
-    this.layerMode = mode;
-    this.loadRoster();
+  /** From the Sunday before, whose night shift reaches into Monday. A closure that did not load would look like a gap, so that fails too. */
+  private fetchWeek() {
+    const monday = this.monday;
+    const from = formatDate(addDays(monday, -1));
+    const to = formatDate(addDays(monday, 6));
+    return forkJoin({
+      monday: of(monday),
+      plans: this.planService.getConfirmedShiftPlans(from, to, ALL_PLANS, 0),
+      closures: this.closureService.getAllUnavailabilities(from, to),
+    }).pipe(catchError(() => of(null)));
   }
 
-  toggleNodeType(type: NodeType): void {
-    if (this.shown.has(type)) this.shown.delete(type);
-    else this.shown.add(type);
-    this.render();
-  }
-
-  /** Monday to Sunday around the chosen date, or that day alone. */
-  get period(): { from: string; to: string; days: number } {
-    const day = new Date(`${this.layerDate}T00:00:00`);
-    if (this.layerMode === 'day') return { from: this.layerDate, to: this.layerDate, days: 1 };
-    const monday = new Date(day);
-    monday.setDate(day.getDate() - ((day.getDay() + 6) % 7));
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    return { from: isoDate(monday), to: isoDate(sunday), days: 7 };
-  }
-
-  get periodLabel(): string {
-    const { from, to } = this.period;
-    const locale = this.translations.language() === 'de' ? 'de-DE' : 'en-GB';
-    const fmt = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-    return from === to ? fmt(from) : `${fmt(from)} – ${fmt(to)}`;
-  }
-
-  isPinned(id: string): boolean {
-    const n = this.nodes.find((node) => node.id === id);
-    return n?.fx != null;
-  }
-
-  selectNode(id: string | null): void {
-    this.selected = id ? this.nodes.find((n) => n.id === id) ?? null : null;
-    this.updateConnections();
-    this.applyHighlight();
-    this.cdr.markForCheck();
-  }
-
-  /** Unpins every node, recentres the view and lets the layout run again. */
-  resetLayout(): void {
-    this.positions.clear();
-    for (const n of this.nodes) {
-      n.fx = null;
-      n.fy = null;
-    }
-    if (this.svg && this.zoomBehaviour) this.svg.call(this.zoomBehaviour.transform, zoomIdentity);
-    this.fitPending = true;
-    this.recentre();
-    this.simulation?.alpha(1).restart();
-    this.cdr.markForCheck();
-  }
-
-  private rebuild(): void {
-    if (!this.input) return;
-    this.graph = buildGraph(this.input, this.layerOn ? this.roster : null);
-    this.cdr.markForCheck();
-    this.render();
-  }
-
-  /** Draws what the filters leave visible, keeping known nodes where they were. */
-  render(): void {
-    if (!this.graph || !this.layer) return;
-    for (const n of this.nodes) this.positions.set(n.id, { x: n.x, y: n.y, fx: n.fx, fy: n.fy });
-
-    const filtered = applyFilters(this.graph, {
-      nodeTypes: this.shown,
-      linkTypes: new Set(LINK_TYPES.filter((t) => t !== 'assigned' || this.layerOn)),
-      search: this.search,
-    });
-    this.nodes = filtered.nodes.map((n) => ({ ...n, ...this.positions.get(n.id) }));
-    this.links = filtered.links.map((l) => ({ ...l }));
-    this.searchHits = filtered.highlighted;
-
-    const { width, height } = this.size();
-    this.simulation?.stop();
-    this.simulation = forceSimulation<SimNode, SimLink>(this.nodes)
-      .force('link', forceLink<SimNode, SimLink>(this.links).id((n) => n.id).distance((l) => LINK_DISTANCE[l.type]))
-      // Weaker repulsion on large tenants keeps the layout from flying apart.
-      .force('charge', forceManyBody<SimNode>().strength(-Math.max(40, 220 - this.nodes.length / 3)))
-      .force('center', forceCenter(width / 2, height / 2))
-      // A weak pull to the middle: without it, parts that share no link
-      // (say, with workstations hidden) drift apart for good.
-      .force('x', forceX<SimNode>(width / 2).strength(0.06))
-      .force('y', forceY<SimNode>(height / 2).strength(0.06))
-      .force('collide', forceCollide<SimNode>(14))
-      // A known picture settles quietly; a new one gets a full run.
-      .alpha(this.positions.size ? 0.3 : 1)
-      .on('end', () => {
-        if (this.fitPending) {
-          this.fitPending = false;
-          this.fitToView();
-        }
-      });
-
-    const linkSel = this.layer
-      .select<SVGGElement>('g.links')
-      .selectAll<SVGLineElement, SimLink>('line')
-      .data(this.links, (l) => l.id)
-      .join('line')
-      .attr('class', (l) => `link link-${l.type}${l.uncovered ? ' uncovered' : ''}`)
-      .attr('stroke-width', (l) => (l.days ? 1.5 + Math.min(l.days, 7) * 0.4 : 1));
-
-    const labelSel = this.layer
-      .select<SVGGElement>('g.link-labels')
-      .selectAll<SVGTextElement, SimLink>('text')
-      .data(this.links.filter((l) => l.days), (l) => l.id)
-      .join('text')
-      .attr('class', (l) => `link-label${l.uncovered ? ' uncovered' : ''}`)
-      .text((l) => String(l.days));
-
-    const nodeSel = this.layer
-      .select<SVGGElement>('g.nodes')
-      .selectAll<SVGGElement, SimNode>('g.node')
-      .data(this.nodes, (n) => n.id)
-      .join((enter) => {
-        const g = enter.append('g').attr('tabindex', 0).attr('role', 'button');
-        g.append('circle').attr('class', 'spof-ring').attr('r', 12);
-        g.append('path').attr('class', 'shape');
-        g.append('text').attr('class', 'node-label').attr('x', 12).attr('dy', '0.32em');
-        return g;
-      })
-      .attr('class', (n) => `node node-${n.type}${n.closed ? ' closed' : ''}${n.spof ? ' spof' : ''}${n.fx != null ? ' pinned' : ''}`)
-      .attr('data-testid', (n) => `ontology-node-${n.id}`)
-      .attr('aria-label', (n) => `${this.translations.t('ontology.type.' + n.type)}: ${n.name}`);
-    nodeSel.select<SVGPathElement>('path.shape')
-      .attr('d', (n) => SHAPE[n.type])
-      .style('fill', (n) => (n.type === 'shift' && n.color ? n.color : null));
-    nodeSel.select<SVGTextElement>('text.node-label').text((n) => n.name);
-
-    nodeSel
-      .on('mouseenter', (_e, n) => {
-        this.hovered = n.id;
-        this.applyHighlight();
-      })
-      .on('mouseleave', () => {
-        this.hovered = null;
-        this.applyHighlight();
-      })
-      .on('click', (event: MouseEvent, n) => {
-        event.stopPropagation();
-        this.selectNode(n.id);
-      })
-      .on('keydown', (event: KeyboardEvent, n) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          this.selectNode(n.id);
-        }
-      })
-      // Release a pinned node.
-      .on('dblclick', (event: MouseEvent, n) => {
-        event.stopPropagation();
-        n.fx = null;
-        n.fy = null;
-        this.markPinned();
-        this.simulation?.alphaTarget(0).alpha(0.3).restart();
-      })
-      .call(
-        // A click runs start and end too, so only a real move pins the node.
-        drag<SVGGElement, SimNode>()
-          .on('start', () => (this.dragMoved = false))
-          .on('drag', (event, n) => {
-            if (!this.dragMoved) {
-              this.dragMoved = true;
-              this.simulation?.alphaTarget(0.3).restart();
-            }
-            n.fx = event.x;
-            n.fy = event.y;
-          })
-          // Pinned where it was dropped: fx/fy stay until a double-click.
-          .on('end', () => {
-            if (!this.dragMoved) return;
-            this.simulation?.alphaTarget(0);
-            this.markPinned();
-          }),
-      );
-
-    this.simulation.on('tick', () => {
-      linkSel
-        .attr('x1', (l) => (l.source as SimNode).x!)
-        .attr('y1', (l) => (l.source as SimNode).y!)
-        .attr('x2', (l) => (l.target as SimNode).x!)
-        .attr('y2', (l) => (l.target as SimNode).y!);
-      labelSel
-        .attr('x', (l) => ((l.source as SimNode).x! + (l.target as SimNode).x!) / 2)
-        .attr('y', (l) => ((l.source as SimNode).y! + (l.target as SimNode).y!) / 2);
-      nodeSel.attr('transform', (n) => `translate(${n.x},${n.y})`);
-    });
-
-    // A selection that is no longer visible is dropped.
-    if (this.selected && !this.nodes.some((n) => n.id === this.selected!.id)) this.selected = null;
-    else if (this.selected) this.selected = this.nodes.find((n) => n.id === this.selected!.id)!;
-    this.updateConnections();
-    this.applyHighlight();
-  }
-
-  private searchHits: Set<string> | null = null;
-
-  /** Searching only highlights — the layout stays as it is. */
-  onSearch(): void {
-    if (!this.graph) return;
-    this.searchHits = applyFilters({ nodes: this.nodes, links: this.links as unknown as GraphLink[] }, {
-      nodeTypes: this.shown,
-      linkTypes: new Set(LINK_TYPES),
-      search: this.search,
-    }).highlighted;
-    this.applyHighlight();
-  }
-
-  /** Scales and centres the view on every visible node, with a margin; never zooms in past 1.5. */
-  private fitToView(): void {
-    if (!this.svg || !this.zoomBehaviour || !this.nodes.length) return;
-    const { width, height } = this.size();
-    const xs = this.nodes.map((n) => n.x ?? 0);
-    const ys = this.nodes.map((n) => n.y ?? 0);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    // Labels run to the right of a node, so leave more room there; the
-    // legend floats along the bottom, so keep clear of it.
-    const margin = 32;
-    const legend = 40;
-    const usable = height - 2 * margin - legend;
-    const scale = Math.min(1.5, (width - 2 * margin) / Math.max(1, x1 - x0 + 120), usable / Math.max(1, y1 - y0 + 24));
-    const tx = width / 2 - scale * ((x0 + x1 + 100) / 2);
-    const ty = margin + usable / 2 - scale * ((y0 + y1) / 2);
-    this.svg.call(this.zoomBehaviour.transform, zoomIdentity.translate(tx, ty).scale(scale));
-  }
-
-  /** Hover beats selection beats search; everything outside the focus is dimmed. */
-  private applyHighlight(): void {
-    if (!this.layer) return;
-    const focusId = this.hovered ?? this.selected?.id ?? null;
-    const focus = focusId ? neighbourhood(this.links as unknown as GraphLink[], focusId) : this.searchHits;
-    this.layer.selectAll<SVGGElement, SimNode>('g.node')
-      .classed('dim', (n) => !!focus && !focus.has(n.id))
-      .classed('selected', (n) => n.id === this.selected?.id);
-    this.layer.selectAll<SVGLineElement, SimLink>('line.link').classed('dim', (l) => {
-      if (!focus) return false;
-      const s = endId(l.source as SimNode);
-      const t = endId(l.target as SimNode);
-      return focusId ? s !== focusId && t !== focusId : !(focus.has(s) && focus.has(t));
-    });
-    this.layer.selectAll<SVGTextElement, SimLink>('text.link-label').classed('dim', (l) => {
-      if (!focusId) return !!focus;
-      return endId(l.source as SimNode) !== focusId && endId(l.target as SimNode) !== focusId;
-    });
-  }
-
-  private updateConnections(): void {
-    const id = this.selected?.id;
-    if (!id) {
-      this.connections = [];
+  private show(answer: { monday: Date; plans: { data: Parameters<typeof buildClock>[0]['plans'] }; closures: Parameters<typeof isClosedOn>[0] } | null): void {
+    if (!answer) {
+      this.fail();
       return;
     }
-    const byId = new Map(this.nodes.map((n) => [n.id, n]));
-    this.connections = this.links
-      .filter((l) => endId(l.source as SimNode) === id || endId(l.target as SimNode) === id)
-      .map((l) => {
-        const other = endId(l.source as SimNode) === id ? endId(l.target as SimNode) : endId(l.source as SimNode);
-        return { id: l.id, node: byId.get(other)!, type: l.type, days: l.days, uncovered: l.uncovered };
-      })
-      .filter((c) => c.node)
-      .sort((a, b) => a.node.type.localeCompare(b.node.type) || a.node.name.localeCompare(b.node.name));
+    const rings = buildClock({
+      monday: answer.monday,
+      shifts: this.shifts,
+      stations: this.stations,
+      plans: answer.plans.data,
+      demand: this.demand,
+      isClosed: (id, date) => isClosedOn(answer.closures.filter((c) => c.workstation_id === id), date),
+    });
+    this.backups = backupDepth(rings, this.employees, formatDate(addDays(answer.monday, 6)));
+    this.percent = staffedPercent(rings);
+    this.gaps = thinnest(rings).slice(0, 6);
+    this.rings = rings.length > RINGS ? [...rings].sort((a, b) => b.shortHours - a.shortHours) : rings;
+    this.table = rings.map((ring) => ({ ring, days: shortByDay(ring) }));
+    this.offset = 0;
+    this.selected = null;
+    this.tip = null;
+    this.loading = false;
+    this.draw();
   }
 
-  private markPinned(): void {
-    this.layer?.selectAll<SVGGElement, SimNode>('g.node').classed('pinned', (n) => n.fx != null);
-    this.cdr.markForCheck();
+  private fail(): void {
+    this.loading = false;
+    this.failed = true;
   }
 
-  private size(): { width: number; height: number } {
-    const el = this.canvas.nativeElement;
-    return { width: el.clientWidth || 800, height: el.clientHeight || 500 };
+  // ── Week ─────────────────────────────────────────────────────────
+
+  step(weeks: number): void {
+    this.go(addDays(this.monday, weeks * 7));
   }
 
-  private recentre(): void {
-    if (!this.simulation || !this.svg) return;
-    const { width, height } = this.size();
-    this.svg.attr('viewBox', `0 0 ${width} ${height}`);
-    this.simulation.force('center', forceCenter(width / 2, height / 2));
-    this.simulation.alpha(Math.max(this.simulation.alpha(), 0.1)).restart();
+  goToday(): void {
+    this.go(getMonday(new Date()));
+  }
+
+  private go(monday: Date): void {
+    this.monday = monday;
+    const current = formatDate(monday) === formatDate(getMonday(new Date()));
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { week: current ? null : formatDate(monday) },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.load();
+  }
+
+  get locale(): string {
+    return this.i18n.locale;
+  }
+
+  get weekLabel(): string {
+    const range = new Intl.DateTimeFormat(this.i18n.locale, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(
+      this.monday,
+      addDays(this.monday, 6),
+    );
+    return this.i18n.t('rosterTree.week', { week: `${isoWeek(this.monday)}`, range });
+  }
+
+  // ── Drawing ──────────────────────────────────────────────────────
+
+  page(by: 1 | -1): void {
+    this.offset += by * RINGS;
+    this.tip = null;
+    this.draw();
+  }
+
+  get lastShown(): number {
+    return Math.min(this.offset + RINGS, this.rings.length);
+  }
+
+  private fit(width: number): void {
+    if (!width) return;
+    this.narrow = width < 520;
+    this.fontSize = (12 * SIZE) / width;
+    this.draw();
+  }
+
+  private draw(): void {
+    const shown = this.rings.slice(this.offset, this.offset + RINGS);
+    const band = Math.min(46, (OUTER - INNER) / Math.max(1, shown.length));
+    const outer = INNER + band * shown.length;
+    // The names stand in the open part of the turn, about 200 units wide.
+    const chars = Math.max(8, Math.floor(200 / (this.fontSize * 0.58)));
+    const maxLines = Math.max(1, Math.floor(band / (this.fontSize * 1.1)));
+    this.drawn = shown.map((ring, i) => {
+      const top = outer - i * band;
+      return {
+        ring,
+        number: this.offset + i + 1,
+        labelY: -(top - band / 2),
+        lines: this.narrow ? [`${this.offset + i + 1}`] : wrapName(ring.station.name, chars, maxLines),
+        arcs: ring.segments.map((segment) => ({ segment, path: arcPath(top - band + 3, top, segment.start, segment.end) })),
+      };
+    });
+    this.days = Array.from({ length: 7 }, (_, d) => {
+      const date = addDays(this.monday, d);
+      const from = pointAt(INNER - 2, d * 1440);
+      const to = pointAt(outer + 12, d * 1440);
+      const at = pointAt(outer + 14 + this.fontSize * 0.6, d * 1440 + 720);
+      const side = at.x / Math.hypot(at.x, at.y);
+      return {
+        label: date.toLocaleDateString(this.i18n.locale, { weekday: 'short', day: 'numeric' }),
+        short: date.toLocaleDateString(this.i18n.locale, { weekday: 'short' }),
+        line: `M${from.x} ${from.y}L${to.x} ${to.y}`,
+        x: at.x,
+        y: at.y,
+        anchor: Math.abs(side) < 0.3 ? 'middle' : side > 0 ? 'start' : 'end',
+      };
+    });
+  }
+
+  fill(state: ClockState): string {
+    return {
+      short: 'fill-error-600 dark:fill-error-400',
+      met: 'fill-brand-500/30 dark:fill-brand-400/35',
+      over: 'fill-brand-500 dark:fill-brand-400',
+      none: 'fill-gray-100 dark:fill-white/5',
+    }[state];
+  }
+
+  // ── Reading a stretch ────────────────────────────────────────────
+
+  hover(event: MouseEvent, station: Station, segment: ClockSegment): void {
+    this.tip = {
+      x: Math.min(event.clientX + 14, window.innerWidth - 280),
+      y: Math.min(event.clientY + 14, window.innerHeight - 100),
+      station,
+      segment,
+    };
+  }
+
+  select(station: Station, segment: ClockSegment): void {
+    this.selected = { station, segment };
+  }
+
+  when(s: ClockSegment): string {
+    const day = (minute: number) => addDays(this.monday, Math.floor(minute / 1440)).toLocaleDateString(this.i18n.locale, { weekday: 'short' });
+    return `${day(s.start)} ${clockTime(s.start)}–${clockTime(s.end, true)}`;
+  }
+
+  /** The days a gap falls on, by the day the shift starts. */
+  gapDays(gap: ClockGap): string {
+    return gap.segments
+      .map((s) => parseIsoDay(s.date)!.toLocaleDateString(this.i18n.locale, { weekday: 'short' }))
+      .join(', ');
+  }
+
+  /** The Schedule by workstation, narrowed to this one, in the week of `date`. */
+  scheduleLink(station: Station, date: string): Params {
+    return { group: 'workstation', week: formatDate(getMonday(parseIsoDay(date)!)), workstations: station.id };
+  }
+
+  /** The person's calendar in this month. */
+  personLink(employee: Employee): Params {
+    return { employeeId: employee.id, month: formatDate(this.monday).slice(0, 7) };
+  }
+
+  personHint(row: BackupRow['people'][number]): string {
+    const where = row.elsewhere.map((s) => s.name).join(', ');
+    return `${row.employee.name} — ${where ? this.i18n.t('weekClock.backup.also', { names: where }) : this.i18n.t('weekClock.backup.onlyHere')}`;
+  }
+
+  /** The line stands after the people the week takes: before dot `i`, or after the last one. */
+  markerAt(row: BackupRow, i: number): boolean {
+    return i > 0 && !row.missing && i === Math.ceil(row.needed);
+  }
+
+  get anyMissing(): boolean {
+    return this.backups.some((b) => b.missing > 0);
+  }
+
+  /** The words inside the ring, on two lines where it is small. */
+  get centreLines(): string[] {
+    return wrapName(this.i18n.t(this.percent === null ? 'weekClock.nothingRequired' : 'weekClock.staffed'), this.narrow ? 10 : 30, 2);
+  }
+
+  dots(count: number): number[] {
+    return Array.from({ length: Math.min(count, MAX_DOTS) }, (_, i) => i);
   }
 }
 
-function isoDate(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** `name` in at most `lines` lines of about `chars` characters; what does not fit ends in an ellipsis. */
+export function wrapName(name: string, chars: number, lines: number): string[] {
+  const out: string[] = [''];
+  for (const word of name.split(/\s+/)) {
+    const next = `${out[out.length - 1]} ${word}`.trim();
+    if (next.length > chars && out[out.length - 1]) out.push(word);
+    else out[out.length - 1] = next;
+  }
+  const kept = out.slice(0, lines);
+  if (out.length > lines) kept[lines - 1] += ' …';
+  return kept.map((l) => (l.length > chars + 2 ? `${l.slice(0, chars)}…` : l));
 }

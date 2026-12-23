@@ -154,7 +154,7 @@ backend/
 │       │   │   ├── scenarios/       # What-if scenarios (planners), compared on the scheduler's Compare tab
 │       │   │   └── employee-calendar/
 │       │   ├── reports/
-│       │   │   ├── ontology/        # Who can work where: d3 network, optional roster layer; read-only
+│       │   │   ├── ontology/        # Week clock (`/ontology`): when the roster runs thin, and backup depth; read-only
 │       │   │   ├── analytics/       # ECharts report: coverage, hours, absences, changes, audit, runs; read-only
 │       │   │   └── forecast/        # Capacity forecast: available vs required hours per month (planners)
 │       │   └── configuration/  # Admin settings
@@ -343,6 +343,16 @@ backend/
   (`/kalender?group=workstation|shift&week=&workstations=&shifts=&capabilities=`, ids
   comma-separated), person → `/employee-calendar?employeeId=&month=`. The page keeps its own
   period and filters in the address, so Back returns to the same view
+
+### Week clock
+- Reports › Week clock (`/ontology`, feature key `ontology`; planners and admins), in
+  `pages/reports/ontology/`: one turn is a week, one ring per workstation, red where fewer
+  people are planned than required; below it the backup depth, everyone qualified for a
+  workstation against how many people its week takes. `week-clock.ts` holds the logic
+  (pure, tested), SVG drawn by the template, no chart library
+- Staffing follows the rule of `/open-shifts/gaps`, a demand curve replacing it on its
+  weekday; on call from home is not presence. A gap leads to the Schedule in the
+  workstation lens. More than 8 workstations are paged, thinnest first
 
 ### Printable roster
 - The Schedule page's *Print* button (week/month, A4 or A3) builds

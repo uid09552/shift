@@ -125,7 +125,8 @@ export const routes: Routes = [
         title:'title.fairness'
       },
       {
-        // Lazy: the only page that needs d3. Viewers are sent to the overview.
+        // The week clock; the address dates from the network graph it replaced.
+        // Lazy. Viewers are sent to the overview.
         path:'ontology',
         loadComponent: () =>
           import('./pages/reports/ontology/ontology.component').then((m) => m.OntologyComponent),
