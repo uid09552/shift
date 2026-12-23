@@ -8,7 +8,7 @@ import {
   PlanProgress,
   PlanningTaskItem,
 } from '../../../shared/services/planner.service';
-import { Employee, EmployeeService } from '../../../shared/services/employee.service';
+import { ALL_EMPLOYEES, Employee, EmployeeService } from '../../../shared/services/employee.service';
 import { Shift, ShiftService } from '../../../shared/services/shift.service';
 import { Workstation, WorkstationService } from '../../../shared/services/workstation.service';
 import {
@@ -217,7 +217,7 @@ export class SchedulerStore implements OnDestroy {
   }
 
   private loadEmployees(): void {
-    this.employeeService.getEmployeeProfiles(100, 0).subscribe({
+    this.employeeService.getEmployeeProfiles(ALL_EMPLOYEES, 0).subscribe({
       next: (r) => { this.employees = r.data || []; },
       error: (e) => {
         console.error('Error loading employees:', e);

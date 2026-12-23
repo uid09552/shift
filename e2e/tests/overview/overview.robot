@@ -1,6 +1,6 @@
 *** Settings ***
-Documentation       The overview (dashboard) page — the first screen after signing
-...                 in. These tests check that every card on it renders with real
+Documentation       The dashboard (/dashboard), next to the weekly roster in the
+...                 Overview menu. These tests check that every card on it renders with real
 ...                 data from the backend, and that its links go where they say.
 ...
 ...                 The suite signs in once and reuses the session; each test is
@@ -21,7 +21,7 @@ Force Tags          overview
 
 *** Test Cases ***
 Overview Page Loads After Sign In
-    [Documentation]    The page a signed-in user lands on renders at all.
+    [Documentation]    The dashboard renders at all.
     [Tags]    smoke
     Overview Page Should Be Open
     Sidebar Should Be Shown

@@ -2,7 +2,7 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
-import { EmployeeService, Employee } from '../../../shared/services/employee.service';
+import { ALL_EMPLOYEES, EmployeeService, Employee } from '../../../shared/services/employee.service';
 import { ShiftService, Shift } from '../../../shared/services/shift.service';
 import { WorkstationService, Workstation } from '../../../shared/services/workstation.service';
 import { ConfirmedShiftPlanService, ConfirmedShiftPlan } from '../../../shared/services/confirmed-shift-plan.service';
@@ -20,7 +20,7 @@ import { apiErrorMessage } from '../../../shared/http/api-error';
 import { ReplacementRequest } from './replacement-dialog.component';
 import { followScheduleLinks } from './schedule-links';
 import { FilterOption } from './schedule-views.component';
-import { EMPTY_FILTERS, filterPeople, sameViewState, ScheduleView, ScheduleViewState } from './schedule-view-state';
+import { EMPTY_FILTERS, filterPeople, sameViewState, ScheduleFilters, ScheduleView, ScheduleViewState } from './schedule-view-state';
 import { buildGroupRows, CellDetail, DayInfo, GroupMode, ShiftRow, WorkstationRow } from './plan-groups';
 import {
   CellData,
@@ -36,6 +36,9 @@ import {
 } from './roster-cell';
 
 const SCHEDULE_VIEWS: readonly ScheduleView[] = ['day', 'week', 'month'];
+
+/** Lens, week and filters in the address: a link from the weekly roster. */
+const LINK_KEYS = ['group', 'week', 'workstations', 'shifts', 'capabilities', 'employees'];
 
 /** The Schedule page's undo entries; dropped when the page closes. */
 export const SCHEDULE_UNDO_SCOPE = 'schedule';
@@ -113,12 +116,15 @@ export class ScheduleStore implements OnDestroy {
   /** The employee the signed-in user is (matched by e-mail), if any. */
   meId: string | null = null;
 
-  /** Which workstations, capabilities and people the grid shows (empty = all); a saved view sets them. */
-  filters: Pick<ScheduleViewState, 'workstations' | 'capabilities' | 'employees'> = { ...EMPTY_FILTERS };
+  /** Which workstations, shifts, capabilities and people the grid shows (empty = all); a saved view sets them. */
+  filters: ScheduleFilters = { ...EMPTY_FILTERS };
   private searchTerm = '';
   /** The address named a view, month or day: a saved default view must not override a link. */
   linkedView = false;
+  /** The address carries lens and filters (a link from the weekly roster): it is kept up to date. */
+  private linkedState = false;
   workstationOptions: FilterOption[] = [];
+  shiftOptions: FilterOption[] = [];
   capabilityOptions: FilterOption[] = [];
   employeeOptions: FilterOption[] = [];
 
@@ -134,7 +140,8 @@ export class ScheduleStore implements OnDestroy {
     const params = this.route.snapshot.queryParamMap;
     // `?view=day|month` opens that view (old /day-view links redirect here).
     const view = params.get('view');
-    this.linkedView = ['view', 'month', 'date'].some((key) => params.has(key));
+    this.linkedState = LINK_KEYS.some((key) => params.has(key));
+    this.linkedView = this.linkedState || ['view', 'month', 'date'].some((key) => params.has(key));
     if (SCHEDULE_VIEWS.includes(view as ScheduleView)) this.viewMode = view as ScheduleView;
     // `?month=YYYY-MM` — the overview's publish-deadline link — opens that month.
     const month = /^(\d{4})-(\d{2})$/.exec(params.get('month') ?? '');
@@ -147,6 +154,15 @@ export class ScheduleStore implements OnDestroy {
     if (day) {
       this.viewMode = 'day';
       this.anchorDate = day;
+    }
+    // `?group=&week=&workstations=&shifts=&capabilities=&employees=` — the weekly
+    // roster's links — opens that lens and week, narrowed to those ids.
+    const list = (key: string) => (params.get(key) ?? '').split(',').filter(Boolean);
+    this.filters = { workstations: list('workstations'), shifts: list('shifts'), capabilities: list('capabilities'), employees: list('employees') };
+    if (this.viewMode === 'week') {
+      const group = params.get('group');
+      if (group === 'workstation' || group === 'shift') this.groupMode = group;
+      this.anchorDate = parseIsoDay(params.get('week')) ?? this.anchorDate;
     }
     this.computeDays();
     this.loadAll();
@@ -161,6 +177,23 @@ export class ScheduleStore implements OnDestroy {
 
   mergeQuery(queryParams: Record<string, string | null>): void {
     this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** After a change of view, lens, period or filter: a linked address follows, so a reload shows the same. */
+  private syncAddress(): void {
+    if (!this.linkedState) return;
+    const list = (ids: string[]) => ids.join(',') || null;
+    this.mergeQuery({
+      view: this.viewMode === 'week' ? null : this.viewMode,
+      group: this.groupMode === 'employee' ? null : this.groupMode,
+      week: this.viewMode === 'week' ? formatDate(getMonday(this.anchorDate)) : null,
+      month: this.viewMode === 'month' ? formatDate(this.anchorDate).substring(0, 7) : null,
+      date: this.viewMode === 'day' ? formatDate(this.anchorDate) : null,
+      workstations: list(this.filters.workstations),
+      shifts: list(this.filters.shifts),
+      capabilities: list(this.filters.capabilities),
+      employees: list(this.filters.employees),
+    });
   }
 
   /** Who is looking: a planner, or which employee — that decides what the swap tools do. */
@@ -184,17 +217,13 @@ export class ScheduleStore implements OnDestroy {
   }
 
   /**
-   * The search, then the filters. The workstation filter keeps whoever is
-   * planned there in the visible period, so it follows the loaded plans; the
+   * The search, then the filters. The workstation and shift filters keep whoever
+   * is planned there in the visible period, so it follows the loaded plans; the
    * grouped lenses show the same people, so they follow too.
    */
   applyFilters(): void {
     this.employees = filterPeople(this.allEmployees, this.filters, this.searchTerm, (employeeId) => {
-      const at = new Set<string>();
-      for (const plan of this.planMap.get(employeeId)?.values() ?? []) {
-        if (plan.is_present && plan.workstation_id) at.add(plan.workstation_id);
-      }
-      return at;
+      return [...(this.planMap.get(employeeId)?.values() ?? [])].filter((plan) => plan.is_present);
     });
     this.buildGroups();
   }
@@ -208,11 +237,12 @@ export class ScheduleStore implements OnDestroy {
 
   /** Shows a saved view, or the filter panel's change. */
   applyViewState(state: ScheduleViewState): void {
-    this.filters = { workstations: state.workstations, capabilities: state.capabilities, employees: state.employees };
+    this.filters = { workstations: state.workstations, shifts: state.shifts, capabilities: state.capabilities, employees: state.employees };
     this.setViewMode(state.view);
     if (this.viewMode === 'week') this.setGroupMode(state.group);
     if (this.viewMode === 'month' && this.wishesOnly !== state.wishesOnly) this.toggleWishesOnly();
     this.applyFilters();
+    this.syncAddress();
   }
 
   // ── Period and view ──────────────────────────────────────────────
@@ -225,11 +255,12 @@ export class ScheduleStore implements OnDestroy {
     if (this.viewMode === mode) return;
     this.viewMode = mode;
     // Keep the view in the address, so a reload or a shared link opens it.
-    this.mergeQuery({ view: mode === 'week' ? null : mode });
+    if (!this.linkedState) this.mergeQuery({ view: mode === 'week' ? null : mode });
     // Wishes are a month-view lens; leaving the month view drops back to the plan.
     if (mode !== 'month') this.wishesOnly = false;
     // A month of workstation or shift rows leaves no room for the people in a cell.
     if (mode !== 'week') this.setGroupMode('employee');
+    this.syncAddress();
     this.detail = null;
     this.computeDays();
     this.loadPeriod();
@@ -246,6 +277,7 @@ export class ScheduleStore implements OnDestroy {
     this.groupMode = mode;
     this.detail = null;
     this.buildGroups();
+    this.syncAddress();
   }
 
   toggleWishesOnly(): void {
@@ -272,12 +304,14 @@ export class ScheduleStore implements OnDestroy {
     } else {
       this.anchorDate = new Date(a.getFullYear(), a.getMonth() + by, 1);
     }
+    this.syncAddress();
     this.computeDays();
     this.loadPeriod();
   }
 
   goToday(): void {
     this.anchorDate = normalizeDate(new Date());
+    this.syncAddress();
     this.computeDays();
     this.loadPeriod();
   }
@@ -300,7 +334,7 @@ export class ScheduleStore implements OnDestroy {
     this.loading = true;
     this.error = null;
     forkJoin({
-      employees: this.employeeService.getEmployeeProfiles(100, 0),
+      employees: this.employeeService.getEmployeeProfiles(ALL_EMPLOYEES, 0),
       shifts: this.shiftService.getShifts(),
       workstations: this.workstationService.getWorkstations(),
     }).subscribe({
@@ -309,6 +343,7 @@ export class ScheduleStore implements OnDestroy {
         this.shifts = shifts;
         this.workstations = workstations;
         this.workstationOptions = workstations.map((w) => ({ id: w.id, name: w.name }));
+        this.shiftOptions = shifts.map((s) => ({ id: s.id, name: s.name }));
         const capabilities = new Map<string, string>();
         for (const e of this.allEmployees) for (const c of e.capabilities ?? []) capabilities.set(c.id, c.name);
         this.capabilityOptions = [...capabilities].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
@@ -350,7 +385,7 @@ export class ScheduleStore implements OnDestroy {
     const from = formatDate(this.periodStart);
     const to = formatDate(this.periodEnd);
     // A month spans far more employee×day cells than the week's fixed 7 columns.
-    const limit = Math.max(500, this.employees.length * this.days.length);
+    const limit = Math.max(500, this.allEmployees.length * this.days.length);
     forkJoin({
       plans: this.plansService.getConfirmedShiftPlans(from, to, limit, 0),
       // Only feeds the grouped lenses' "closed" marks, so it may fail quietly.
@@ -457,7 +492,8 @@ export class ScheduleStore implements OnDestroy {
       plans: this.planMap,
       shifts: this.shifts,
       workstations: this.workstations,
-      pickedWorkstations: this.filters.workstations,
+      picks: this.filters,
+      partial: !!(this.filters.capabilities.length || this.filters.employees.length || this.searchTerm.trim()),
       isClosed: (ws, day) => this.isClosed(ws, day),
       dateKey: formatDate,
     });

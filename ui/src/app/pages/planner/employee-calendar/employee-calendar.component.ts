@@ -186,6 +186,8 @@ export class EmployeeCalendarComponent implements OnInit {
   saveError: string | null = null;
 
   selectedEmployeeId: string = '';
+  /** The address's month is read once; from then on the arrows decide. */
+  private monthLinked = false;
   currentYear: number;
   currentMonth: number; // 0-based (0 = January)
 
@@ -332,6 +334,14 @@ export class EmployeeCalendarComponent implements OnInit {
       if (SECTIONS.includes(tab)) {
         this.activeTab = tab;
       }
+
+      // `?month=YYYY-MM`: the weekly roster's links open the month they were followed from.
+      const month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params['month'] ?? '');
+      if (month && !this.monthLinked) {
+        this.currentYear = Number(month[1]);
+        this.currentMonth = Number(month[2]) - 1;
+      }
+      this.monthLinked = true;
 
       const employeeId = params['employeeId'];
       if (employeeId && !this.selectedEmployeeId) {

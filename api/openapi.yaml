@@ -2459,6 +2459,50 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /open-shifts/candidates:
+    get:
+      tags:
+        - Open Shifts
+      summary: Who may take a slot
+      description: >
+        `shift-planner` / `shift-admin` only. Every employee, with the reasons they
+        may not take this slot; the same check as for an offered slot. Read-only.
+      operationId: listOpenShiftCandidates
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: shift_id
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: workstation_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: One entry per employee
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [employee_id, eligible, reasons]
+                  properties:
+                    employee_id: { type: string, format: uuid }
+                    eligible: { type: boolean }
+                    reasons:
+                      type: array
+                      items: { type: string }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /open-shifts/{openShiftId}/volunteer:
     post:
       tags:

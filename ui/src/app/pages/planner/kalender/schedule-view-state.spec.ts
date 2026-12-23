@@ -2,9 +2,9 @@ import { activeFilterCount, filterPeople, normalizeViewState, sameViewState } fr
 
 describe('schedule view state', () => {
   it('makes a stored view safe to apply', () => {
-    expect(normalizeViewState(null)).toEqual({ view: 'week', group: 'employee', wishesOnly: false, workstations: [], capabilities: [], employees: [] });
+    expect(normalizeViewState(null)).toEqual({ view: 'week', group: 'employee', wishesOnly: false, workstations: [], shifts: [], capabilities: [], employees: [] });
     const odd = normalizeViewState({ view: 'year', group: 'shift', wishesOnly: true, workstations: ['w1', 'w1', 3], employees: 'e1', extra: 1 });
-    expect(odd).toEqual({ view: 'week', group: 'shift', wishesOnly: false, workstations: ['w1'], capabilities: [], employees: [] });
+    expect(odd).toEqual({ view: 'week', group: 'shift', wishesOnly: false, workstations: ['w1'], shifts: [], capabilities: [], employees: [] });
     // Lenses are the week's, wishes the month's, as on the page itself.
     expect(normalizeViewState({ view: 'month', group: 'shift', wishesOnly: true })).toEqual(
       jasmine.objectContaining({ view: 'month', group: 'employee', wishesOnly: true }),
@@ -26,12 +26,14 @@ describe('schedule view state', () => {
     ];
     const at: Record<string, string[]> = { e1: ['w1'], e2: ['w1'], e3: ['w2'] };
     const of = (state: object, term = '') =>
-      filterPeople(people, normalizeViewState(state), term, (id) => new Set(at[id])).map((p) => p.id);
+      filterPeople(people, normalizeViewState(state), term, (id) => at[id].map((w) => ({ workstation_id: w, shift_id: w === 'w1' ? 's1' : 's2' }))).map((p) => p.id);
     expect(of({})).toEqual(['e1', 'e2', 'e3']);
     expect(of({}, 'an')).toEqual(['e1']);
     expect(of({ capabilities: ['icu'] })).toEqual(['e1', 'e3']);
     expect(of({ workstations: ['w1'] })).toEqual(['e1', 'e2']);
     expect(of({ workstations: ['w1'], capabilities: ['icu'] })).toEqual(['e1'], 'filters add up');
+    expect(of({ shifts: ['s2'] })).toEqual(['e3']);
+    expect(of({ shifts: ['s2'], workstations: ['w1'] })).toEqual([], 'one entry has to fit both');
     expect(of({ employees: ['e2', 'e3'] })).toEqual(['e2', 'e3']);
   });
 });

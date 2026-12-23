@@ -372,3 +372,26 @@ async fn an_offer_mails_only_the_people_who_may_take_it() {
     drop_wards(&app);
     app.cleanup();
 }
+
+#[tokio::test]
+async fn a_planner_sees_who_may_take_a_slot_without_offering_it() {
+    let app = app!();
+    let ward = ward(&app, 1);
+    give_times(&app, app.early, 6, 14);
+    may_work(&app, app.anna.id, app.early);
+    let path = format!("/open-shifts/candidates?date={}&shift_id={}&workstation_id={ward}", day(10), app.early);
+
+    assert_eq!(app.get(&path, &app.viewer(&app.anna)).await.0, 403);
+    let (status, answer) = app.get(&path, &app.planner()).await;
+    assert_eq!(status, 200, "{answer}");
+    let of = |id: Uuid| answer.as_array().unwrap().iter().find(|c| c["employee_id"] == json!(id)).cloned().expect("listed");
+    assert_eq!(of(app.anna.id)["eligible"], true, "{answer}");
+    assert_eq!(of(app.ben.id)["eligible"], false);
+    assert!(of(app.ben.id)["reasons"][0].as_str().unwrap().starts_with("Not available for the"), "{answer}");
+
+    let (_, offers) = app.get("/open-shifts", &app.planner()).await;
+    assert_eq!(offers, json!([]), "asking offers nothing");
+    let unknown = format!("/open-shifts/candidates?date={}&shift_id={}", day(10), Uuid::new_v4());
+    assert_eq!(app.get(&unknown, &app.planner()).await.0, 404);
+    drop_wards(&app);
+}

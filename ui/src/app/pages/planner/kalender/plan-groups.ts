@@ -10,6 +10,7 @@
 import { ConfirmedShiftPlan } from '../../../shared/services/confirmed-shift-plan.service';
 import { Shift, WeekdayTime } from '../../../shared/services/shift.service';
 import { Workstation } from '../../../shared/services/workstation.service';
+import { inPicks } from './schedule-view-state';
 
 export interface DayInfo {
   date: Date;
@@ -116,8 +117,10 @@ export interface GroupInput {
   plans: ReadonlyMap<string, ReadonlyMap<string, ConfirmedShiftPlan>>;
   shifts: readonly Shift[];
   workstations: readonly Workstation[];
-  /** The workstation filter: only these stations get a row (empty = all). */
-  pickedWorkstations: readonly string[];
+  /** The workstation and shift filters: only these get rows and people (empty = all). */
+  picks: { workstations: string[]; shifts: string[] };
+  /** Some people are filtered out, so a count against a minimum would say nothing. */
+  partial?: boolean;
   /** Deactivated, or inside a closure period, on that day. */
   isClosed: (workstation: Workstation | null, day: DayInfo) => boolean;
   /** `YYYY-MM-DD` of a day. */
@@ -144,7 +147,7 @@ function collectAssignments(input: GroupInput): Map<string, AssignedPerson[]> {
     for (const day of input.days) {
       const dateStr = input.dateKey(day.date);
       const plan = plans.get(dateStr);
-      if (!plan || !plan.is_present || !plan.shift_id) continue;
+      if (!plan || !plan.is_present || !plan.shift_id || !inPicks(plan, input.picks)) continue;
       byDate.get(dateStr)!.push({
         employeeId: employee.id,
         employeeName: employee.name,
@@ -189,7 +192,7 @@ function groupedCell(input: GroupInput, day: DayInfo, buckets: ShiftBucket[], cl
 
 /** A station's minimum on one day: none while it is closed. */
 function stationMinimum(input: GroupInput, workstation: Workstation | null, day: DayInfo): number {
-  return input.isClosed(workstation, day) ? 0 : (workstation?.min_employees ?? 0);
+  return input.partial || input.isClosed(workstation, day) ? 0 : (workstation?.min_employees ?? 0);
 }
 
 /**
@@ -198,7 +201,7 @@ function stationMinimum(input: GroupInput, workstation: Workstation | null, day:
  * workstation collect in a trailing row, and only when there are any.
  */
 function buildWorkstationRows(input: GroupInput, byDate: Map<string, AssignedPerson[]>): WorkstationRow[] {
-  const picked = input.pickedWorkstations;
+  const picked = input.picks.workstations;
   const stations: (Workstation | null)[] = input.workstations.filter((w) => !picked.length || picked.includes(w.id));
   if ([...byDate.values()].some((people) => people.some((p) => !p.workstation))) stations.push(null);
 
@@ -225,20 +228,23 @@ function buildWorkstationRows(input: GroupInput, byDate: Map<string, AssignedPer
  * should be covered but is not still shows up.
  */
 function buildShiftRows(input: GroupInput, byDate: Map<string, AssignedPerson[]>): ShiftRow[] {
-  return input.shifts.map((shift) => {
+  const picked = input.picks;
+  const wholeShift = !input.partial && !picked.workstations.length;
+  return input.shifts.filter((s) => !picked.shifts.length || picked.shifts.includes(s.id)).map((shift) => {
     const peopleOn = (day: DayInfo): AssignedPerson[] =>
       (byDate.get(input.dateKey(day.date)) ?? []).filter((p) => p.shift?.id === shift.id);
 
     const cells = input.days.map((day) =>
       groupedCell(input, day, [
-        { shift, people: peopleOn(day), required: weekdayTimeFor(shift, day.date)?.min_employees ?? 0 },
+        { shift, people: peopleOn(day), required: wholeShift ? (weekdayTimeFor(shift, day.date)?.min_employees ?? 0) : 0 },
       ]),
     );
 
     const stations: (Workstation | null)[] = input.workstations.filter(
       (w) =>
-        (w.available && w.active_shift_ids?.includes(shift.id)) ||
-        input.days.some((day) => peopleOn(day).some((p) => p.workstation?.id === w.id)),
+        (!picked.workstations.length || picked.workstations.includes(w.id)) &&
+        ((w.available && w.active_shift_ids?.includes(shift.id)) ||
+          input.days.some((day) => peopleOn(day).some((p) => p.workstation?.id === w.id))),
     );
     if (input.days.some((day) => peopleOn(day).some((p) => !p.workstation))) stations.push(null);
 

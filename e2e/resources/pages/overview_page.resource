@@ -1,5 +1,5 @@
 *** Settings ***
-Documentation       Page object for the overview (dashboard) page — the locators and
+Documentation       Page object for the dashboard (/dashboard) — the locators and
 ...                 the vocabulary a test uses to talk about it. Tests never write a
 ...                 selector themselves, so a markup change is fixed here once.
 ...
@@ -41,7 +41,7 @@ ${SCHEDULE_DAY_VIEW}            [data-testid="day-view"]
 
 *** Keywords ***
 Open Overview Page
-    Open Page    ${APP_PATH}
+    Open Page    ${APP_PATH}dashboard
     Overview Page Should Be Open
 
 Overview Page Should Be Open

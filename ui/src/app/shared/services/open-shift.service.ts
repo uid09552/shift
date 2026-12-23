@@ -42,6 +42,12 @@ export interface OpenShiftGap {
   min_employees: number;
 }
 
+export interface SlotCandidate {
+  employee_id: string;
+  eligible: boolean;
+  reasons: string[];
+}
+
 export interface CreateOpenShift {
   date: string;
   shift_id: string;
@@ -74,6 +80,12 @@ export class OpenShiftService {
   /** Planners only: slots below their minimum that nobody has offered yet. */
   gaps(from: string, to: string): Observable<OpenShiftGap[]> {
     return this.http.get<OpenShiftGap[]>(`${this.apiUrl}/gaps`, { params: new HttpParams().set('from', from).set('to', to) });
+  }
+
+  /** Everyone, with why they may not take this slot; nothing is offered (planners only). */
+  candidates(date: string, shiftId: string, workstationId: string): Observable<SlotCandidate[]> {
+    const params = new HttpParams().set('date', date).set('shift_id', shiftId).set('workstation_id', workstationId);
+    return this.http.get<SlotCandidate[]>(`${this.apiUrl}/candidates`, { params });
   }
 
   create(body: CreateOpenShift): Observable<OpenShift> {

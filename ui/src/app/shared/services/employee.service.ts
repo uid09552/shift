@@ -88,6 +88,9 @@ export interface ImportResult {
   errors: { row: number; message: string }[];
 }
 
+/** Page size for screens that need every employee: a cut-off list shows people as missing. */
+export const ALL_EMPLOYEES = 2000;
+
 @Injectable({
   providedIn: 'root',
 })

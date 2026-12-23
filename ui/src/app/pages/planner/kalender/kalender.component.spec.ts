@@ -4,6 +4,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { firstValueFrom, of } from 'rxjs';
 
+import { ALL_EMPLOYEES } from '../../../shared/services/employee.service';
 import { KalenderComponent } from './kalender.component';
 import { ScheduleKeyboard } from './schedule-keyboard.service';
 import { formatDate } from './roster-cell';
@@ -38,7 +39,10 @@ describe('KalenderComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(KalenderComponent);
     fixture.detectChanges();
-    pending('/employees').forEach((r) => r.flush({ data: [anna], total: 1 }));
+    const team = pending('/employees');
+    // Every employee: a cut-off page would leave people out of the roster.
+    expect(team.every((r) => r.request.params.get('limit') === String(ALL_EMPLOYEES))).toBeTrue();
+    team.forEach((r) => r.flush({ data: [anna], total: 1 }));
     pending('/shifts').forEach((r) => r.flush([]));
     pending('/workstations').forEach((r) => r.flush([]));
   }
@@ -269,6 +273,27 @@ describe('KalenderComponent', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.store.viewMode).toBe('month');
       expect(fixture.componentInstance.store.filters.workstations).toEqual([]);
+    });
+
+    it("opens the weekly roster's links: one workstation or shift, in its week, with the filters", () => {
+      openWithTwo({ group: 'workstation', week: '2026-03-04', workstations: 'w2', shifts: 's1' });
+      const store = fixture.componentInstance.store;
+      expect([store.viewMode, store.groupMode, formatDate(store.days[0].date)]).toEqual(['week', 'workstation', '2026-03-02']);
+      expect(store.workstationRows.map((r) => r.key)).toEqual(['w2']);
+      expect(names()).toEqual(['Ben Ott']);
+      expect(store.linkedView).toBeTrue();
+
+      store.setGroupMode('shift');
+      expect(store.shiftRows.map((r) => [r.key, r.total, ...r.stations.map((s) => s.key)])).toEqual([['s1', 1, 'w2']]);
+    });
+
+    it('counts against no minimum when a filter hides people', () => {
+      openWithTwo({ group: 'workstation' });
+      const store = fixture.componentInstance.store;
+      const bucket = () => store.workstationRows[0].cells[0].buckets[0];
+      expect(bucket().required).toBe(1);
+      store.filterEmployees('anna');
+      expect(bucket().required).toBe(0);
     });
 
     it("opens the replacement dialog for the command palette's link", () => {
