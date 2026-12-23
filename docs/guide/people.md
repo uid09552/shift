@@ -94,6 +94,14 @@ soft means someone may be rostered while they are abroad.
 
 ---
 
+### Standing availability and expiring capabilities
+
+On the same form, **Standing availability** records rules that hold every week,
+such as *never Wednesdays* or *early shifts only*, as hard or soft.
+
+A capability can have a **Valid until** date. After that day the person no
+longer counts as holding it, and the employee list warns you 60 days ahead.
+
 ## Shift wishes
 
 A **shift wish** is the positive version: *"I'd like the early shift on the
@@ -102,8 +110,7 @@ A **shift wish** is the positive version: *"I'd like the early shift on the
 Wishes are set from the **Employee Calendar**, not the employee form. Open
 **Planner → Employee Calendar**, choose the person, and click an empty day.
 
-![The day menu in the employee calendar, offering shift assignment and shift
-wishes](../assets/screenshots/employee-calendar-add.png)
+![The day menu in the employee calendar, offering shift assignment and shift wishes](../assets/screenshots/employee-calendar-add.png)
 
 The menu has three parts:
 
@@ -136,7 +143,7 @@ role sees.
 | **Date range** | Only days inside the range you set — the usual way to collect wishes for one month and then stop. |
 | **Closed** | Nothing. |
 
-![The Wish Window page, set to Open](../assets/screenshots/wish-settings.png)
+![The Wish window page, set to a date range](../assets/screenshots/wish-settings.png)
 
 Pick a state, set the two dates if you chose *Date range*, and press **Save
 Changes**. A line under the choices spells out what staff will experience.

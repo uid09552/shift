@@ -15,8 +15,9 @@ workstation**, and *is every early shift fully staffed?* is the same view **By
 shift**. See [below](#coverage-by-place-the-schedules-workstation-view).
 
 Both are under **Planner** in the menu. The week and month views, and the
-Employee Calendar, have an **Export Excel** button in the top right that saves
-exactly what you are looking at.
+Employee Calendar, have an **Export Excel** button that saves exactly what you
+are looking at. For the weekly overview of all workstations, see
+[the weekly roster](first-steps.md#the-weekly-roster).
 
 ---
 
@@ -53,14 +54,28 @@ Click any square.
   hover to remove the assignment entirely.
 
 Changes take effect immediately — this *is* the confirmed roster, not a
-proposal. There is a confirmation step before deleting, but not before
-changing.
+proposal. A single edit asks for no confirmation; **Undo** appears for a few
+seconds, and **Ctrl+Z** takes back the last ten. In a published month see
+[publishing](day-to-day.md#publishing-a-month).
 
 !!! tip "Hand edits and recalculation"
     Anything you change here is overwritten if someone later confirms a
     calculated plan covering the same dates. For a few corrections that is
     fine. For a large reshuffle, it is safer to fix the underlying data
     (absences, availability) and recalculate.
+
+### Filtering, saving a view, printing
+
+**Filter** narrows the grid to workstations, shifts, capabilities or people.
+**Views** saves a combination under a name; planners can share it with
+colleagues. **Print** makes one A4 or A3 page per workstation, readable without
+colour; save it as a PDF from the print dialog.
+
+### Editing with the keyboard
+
+Arrow keys move between squares and Shift extends the selection. Type a shift's
+short name to assign it, **Del** to clear, **-** for a day off, **Ctrl+C** and
+**Ctrl+V** to copy. Press **?** for the full list.
 
 ### Swapping shifts with a colleague
 
@@ -215,50 +230,48 @@ calendar.
 It reads the **confirmed** roster only. To see how a proposal would share the
 work before you take it, use **Compare** on the Schedule Optimizer.
 
-## Ontology — who can work where
+## Week clock — when the roster runs thin
 
-![Relationships, with Intensivpflege selected and the roster of one week shown](../assets/screenshots/relationships.png)
+![The week clock with one ring per workstation, and the backup depth below](../assets/screenshots/week-clock.png)
 
-**Reports → Ontology** draws your ward as a network: everyone, every
-capability, every workstation and every shift, with a line for each
-connection. It answers questions like *who could cover the ICU?* or *which
-qualification rests on one person?* at a glance. Planners and admins see it;
-staff with the viewer role do not, since it shows everyone's qualifications.
+**Reports → Week clock** shows one week of the confirmed roster as a dial: one
+turn is Monday to Sunday, with one ring per workstation. Planners and admins see
+it; staff with the viewer role do not.
 
-| Shape | Is | A line to it means |
-|---|---|---|
-| ● circle | an employee | — |
-| ◆ diamond | a capability | the employee has it, or the workstation requires it |
-| ■ square | a workstation (hollow when closed) | — |
-| ⬢ hexagon, in the shift's colour | a shift | the employee may work it, or the workstation runs it |
+| Colour | Means |
+|---|---|
+| Red | fewer people planned than the minimum, or than the demand curve asks for |
+| Light blue | the minimum is met |
+| Strong blue | more people than needed |
+| Grey | no shift, or the workstation is closed |
 
-**Roster** adds what was actually planned: pick a **Day** or a **Week** and
-a dashed line joins each person to the workstation and shift they are
-rostered on, with the number of days. A line in amber means the person is
-rostered at a workstation that requires a capability they don't have.
-Absences and days off are not drawn.
+The number in the middle is the share of the required time that is fully
+staffed. Point at a stretch to read it; click it to keep the details open and to
+go to that week in the Schedule. **Where it is thinnest** lists the times of day
+with the most missing hours. **Show as a table** gives the same figures in rows.
+On-call duties from home do not count as presence. With more than eight
+workstations the rings come in pages, the thinnest first.
 
-An **amber ring** around a capability marks a single point of failure: an open
-workstation requires it and fewer than two people hold it.
+**How many could step in?** shows, for each workstation, one dot per person who
+holds everything it requires for the whole week. The black line marks how many
+people the week takes, at the usual hours of those who are qualified; a dashed red
+circle is a person missing even if everyone qualified worked only there. A dark
+dot can work nowhere else, a light one can — and can only be in one place at a time, so
+read the rows together. The count does not consider leave or rest times.
 
-Click a node to light up its neighbours and list them on the right; click
-the background to clear it. **Show** hides or shows each kind of node —
-shifts start hidden because they connect to almost everything — and the
-search box highlights matching names. Drag a node to move it out of the
-way; it stays where you drop it until you double-click it. **Reset layout**
-releases every node and fits the picture to the window.
-
-Nothing on this page changes anything: dragging a person onto a workstation
-moves a dot on the screen, not a shift in the roster.
+Nothing on this page changes the roster.
 
 ---
 
 ## Analytics — the ward over time
 
+![The Analytics page: filters, key figures and staffing against the
+minimum](../assets/screenshots/analytics.png)
+
 **Reports → Analytics** looks back over up to a year: was the ward short,
 who carried the nights and weekends, who was absent, what changed after a
 month was published, who edited what, and how planning runs went. Planners
-and admins see it; viewers do not. Like Ontology, it only reads.
+and admins see it; viewers do not. Like the Week clock, it only reads.
 
 **Filters.** One bar at the top applies to everything on the page: a
 period (this month, last month, this quarter, last 3 or 12 months, or your

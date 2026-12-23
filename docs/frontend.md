@@ -46,7 +46,7 @@ All application routes render inside `AppLayoutComponent` (sidebar + header):
 | `/scheduler` | Optimization workbench, in tabs — `?tab=calculate\|check\|compare\|runs` opens one (no `tab` = Proposal) |
 | `/rotations` | Rotation patterns: write a cycle, preview and apply it as fixed assignments |
 | `/fairness` | Nights, weekends, hours vs target and wishes per employee, from the confirmed roster |
-| `/ontology` | Reports › Ontology: d3 network of employees, capabilities, workstations and shifts, optionally with a day's or week's roster. Planners and admins (`writerGuard`); lazy-loaded, the only page with d3. The former address `/relationships` redirects here |
+| `/ontology` | Reports › Week clock: staffing against the minimum around the week, one ring per workstation, and how many people are qualified for each. `?week=YYYY-MM-DD`. Planners and admins (`writerGuard`); lazy-loaded. It replaced the Ontology network graph and kept its address. The former address `/relationships` redirects here |
 | `/analytics` | Reports › Analytics: ECharts report over the confirmed roster, change notices, audit activity and planning runs, one filter bar and cross-filtering, state in the query string. Planners and admins (`writerGuard`); lazy-loaded, the only page with ECharts |
 | `/user-profiles` | Employee profiles |
 | `/shifts` | Shift configuration |
@@ -76,7 +76,7 @@ ui/src/app/
 │   ├── dashboard/          landing dashboard
 │   ├── planner/            kalender, day-view, employee-calendar, rotations,
 │   │                       scheduler, fairness, user-profiles
-│   ├── reports/            ontology (d3 network), analytics (ECharts report); both read-only
+│   ├── reports/            ontology (week clock), analytics (ECharts report); both read-only
 │   ├── configuration/      shifts, workstations, capabilities, planner-settings,
 │   │                       wish-settings, users, audit-log
 │   └── auth-pages/         sign-in, sign-up

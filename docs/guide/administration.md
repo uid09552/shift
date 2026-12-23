@@ -137,8 +137,7 @@ Along the top:
 
 Click any row to open it.
 
-![An audit entry opened: which planner settings changed, before and
-after](../assets/screenshots/audit-log.png)
+![An audit entry opened, showing the values that were saved](../assets/screenshots/audit-log.png)
 
 - **A change** shows a three-column table — *Field*, *Before*, *After* — with
   one row per thing that actually differs, and a line saying which earlier

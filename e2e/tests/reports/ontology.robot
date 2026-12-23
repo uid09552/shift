@@ -1,7 +1,8 @@
 *** Settings ***
-Documentation       Reports › Ontology draws who can work where as a network. It
-...                 is for planners and admins: it shows every colleague's
-...                 qualifications, so a viewer is neither offered it nor shown it.
+Documentation       Reports › Week clock shows when the confirmed roster runs thin,
+...                 and how many people are qualified for each workstation. It is for
+...                 planners and admins: a viewer is neither offered it nor shown it.
+...                 Its address, /ontology, dates from the page it replaced.
 ...
 ...                 Each test signs in as a different account, so the suite opens a
 ...                 fresh browser context per test rather than sharing a session.
@@ -18,35 +19,38 @@ Force Tags          reports    ontology
 
 
 *** Test Cases ***
-Admin Opens Ontology From The Sidebar
-    [Documentation]    The Reports group lists Ontology, and the entry leads
-    ...                to a drawn network with its legend.
+Admin Opens The Week Clock From The Sidebar
+    [Documentation]    The Reports group lists the page, and the entry leads to a
+    ...                drawn dial with its legend and the backup depth below.
     [Tags]    smoke
     Log In As    admin
-    Ontology Entry Should Be Offered
+    Week Clock Entry Should Be Offered
     Click    ${NAV_ONTOLOGY}
     Wait For Condition    Url    contains    /ontology    timeout=${TIMEOUT}
-    Network Should Be Drawn
+    Clock Should Be Drawn
+    Element Should Be Visible    ${BACKUP_DEPTH}
 
-Shifts Start Hidden And Can Be Shown And Hidden Again
-    [Documentation]    Shifts connect to nearly everything, so they start hidden;
-    ...                the toggle brings them in and takes them out again, and the
-    ...                other node types stay.
+Selecting A Stretch Leads To The Schedule
     Log In As    admin
-    Open Ontology
-    Network Should Be Drawn
-    Node Type Should Be Hidden    ${SHIFT_NODE}
-    Toggle Node Type    shift
-    Node Type Should Be Shown    ${SHIFT_NODE}
-    Toggle Node Type    shift
-    Node Type Should Be Hidden    ${SHIFT_NODE}
-    Node Type Should Be Shown    ${EMPLOYEE_NODE}
+    Open Week Clock
+    Clock Should Be Drawn
+    Select Any Stretch
+    Click    ${CLOCK_OPEN}
+    Wait For Condition    Url    contains    /kalender    timeout=${TIMEOUT}
 
-Viewer Is Not Offered Ontology
+Stepping A Week Changes The Address
+    Log In As    admin
+    Open Week Clock
+    Clock Should Be Drawn
+    Click    ${NEXT_WEEK}
+    Wait For Condition    Url    contains    week=    timeout=${TIMEOUT}
+    Clock Should Be Drawn
+
+Viewer Is Not Offered The Week Clock
     Log In As    viewer
-    Ontology Entry Should Be Hidden
+    Week Clock Entry Should Be Hidden
 
-Viewer Opening Ontology Directly Lands On The Overview
+Viewer Opening The Week Clock Directly Lands On The Overview
     [Documentation]    The route can still be typed in; the guard sends a viewer
     ...                to the overview instead of showing the page.
     Log In As    viewer
@@ -54,9 +58,8 @@ Viewer Opening Ontology Directly Lands On The Overview
     Wait For Condition    Url    not contains    /ontology    timeout=${TIMEOUT}
     Element Should Not Exist    ${ONTOLOGY_PAGE}
 
-Old Relationships Address Leads To Ontology
-    [Documentation]    The page was called Relationships; links and bookmarks to
-    ...                the old address still open it.
+Old Relationships Address Leads To The Week Clock
+    [Documentation]    Links and bookmarks to the first address still open the page.
     Log In As    admin
     Open Page    ${APP_PATH}relationships
     Wait For Condition    Url    contains    /ontology    timeout=${TIMEOUT}

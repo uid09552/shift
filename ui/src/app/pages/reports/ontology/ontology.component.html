@@ -1,0 +1,198 @@
+<app-page-breadcrumb pageTitle="nav.ontology" />
+
+<div class="space-y-4" data-testid="ontology-page">
+  <section class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-200 px-5 py-4 dark:border-gray-800">
+      <div class="min-w-0">
+        <h2 class="type-container-title text-gray-900 dark:text-white/90">{{ 'weekClock.title' | t }}</h2>
+        <p class="mt-0.5 max-w-2xl text-sm text-gray-500 dark:text-gray-400">{{ 'weekClock.intro' | t }}</p>
+      </div>
+      <app-calendar-nav [label]="weekLabel" periodType="week" (prev)="step(-1)" (next)="step(1)" (today)="goToday()" />
+    </div>
+
+    @if (failed) {
+      <app-load-error class="block p-5" [message]="'weekClock.failed' | t" (retry)="load()" />
+    } @else if (loading) {
+      <app-skeleton class="block p-5" variant="chart" [label]="'weekClock.loading' | t" />
+    } @else if (!rings.length) {
+      <app-empty-state icon="chart" [title]="'weekClock.empty' | t" [message]="'weekClock.emptyHint' | t" [actionLabel]="'weekClock.emptyAction' | t" actionLink="/workstations" />
+    } @else {
+      <div class="grid gap-6 p-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div class="min-w-0">
+          <div #clock class="mx-auto w-full max-w-[720px]">
+            <svg
+              class="block h-auto w-full" [attr.viewBox]="-size / 2 + ' ' + -size / 2 + ' ' + size + ' ' + size"
+              role="img" [attr.aria-label]="'weekClock.chartLabel' | t: { week: weekLabel }" data-testid="week-clock"
+              (mouseleave)="tip = null"
+            >
+              @for (r of drawn; track r.ring.station.id) {
+                <g [attr.data-testid]="'clock-ring-' + r.ring.station.id">
+                  @for (a of r.arcs; track a.segment.start) {
+                    <path
+                      [attr.d]="a.path" [attr.data-state]="a.segment.state"
+                      class="cursor-pointer hover:opacity-80"
+                      [ngClass]="[fill(a.segment.state), selected?.segment === a.segment ? 'stroke-gray-900 stroke-[3px] dark:stroke-white' : 'stroke-white stroke-1 dark:stroke-gray-900']"
+                      (mousemove)="hover($event, r.ring.station, a.segment)" (click)="select(r.ring.station, a.segment)"
+                    />
+                  }
+                  <text x="-10" text-anchor="end" class="fill-gray-900 font-bold dark:fill-white" [style.font-size.px]="fontSize" [attr.y]="r.labelY">
+                    @for (line of r.lines; track $index) {
+                      <tspan x="-10" [attr.dy]="($index ? 1.1 : 0.35 - (r.lines.length - 1) * 0.55) + 'em'">{{ line }}</tspan>
+                    }
+                  </text>
+                </g>
+              }
+              @for (d of days; track d.label) {
+                <path [attr.d]="d.line" class="pointer-events-none stroke-gray-900 stroke-[1.5px] dark:stroke-white" />
+                <text [attr.x]="d.x" [attr.y]="d.y" dy="0.35em" [attr.text-anchor]="d.anchor" class="fill-gray-900 font-bold dark:fill-white" [style.font-size.px]="fontSize">{{ narrow ? d.short : d.label }}</text>
+              }
+              <text y="6" text-anchor="middle" class="fill-gray-900 font-bold dark:fill-white" style="font-size: 44px" data-testid="clock-percent">{{ percent === null ? '–' : percent + ' %' }}</text>
+              <text text-anchor="middle" class="fill-gray-500 dark:fill-gray-400" [style.font-size.px]="fontSize" [attr.y]="14 + fontSize">
+                @for (line of centreLines; track $index) { <tspan x="0" [attr.dy]="$index ? '1.1em' : 0">{{ line }}</tspan> }
+              </text>
+            </svg>
+          </div>
+
+          @if (narrow) {
+            <ol class="mt-3 grid gap-1 text-sm text-gray-700 dark:text-gray-300" data-testid="clock-names">
+              @for (r of drawn; track r.ring.station.id) {
+                <li class="flex"><b class="w-6 shrink-0 text-gray-900 dark:text-white/90">{{ r.number }}</b><span>{{ r.ring.station.name }}</span></li>
+              }
+            </ol>
+          }
+
+          <ul class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-xs text-gray-700 dark:text-gray-300" data-testid="clock-legend">
+            @for (state of legend; track state) {
+              <li class="flex items-center gap-1.5">
+                <svg width="14" height="10" aria-hidden="true"><rect width="14" height="10" rx="2" [ngClass]="fill(state)" /></svg>{{ 'weekClock.state.' + state | t }}
+              </li>
+            }
+          </ul>
+
+          @if (rings.length > drawn.length) {
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm text-gray-700 dark:text-gray-300" data-testid="clock-pages">
+              <app-button size="sm" variant="outline" [disabled]="offset === 0" (btnClick)="page(-1)">{{ 'weekClock.previous' | t }}</app-button>
+              <span>{{ 'weekClock.shown' | t: { from: offset + 1, to: lastShown, total: rings.length } }}</span>
+              <app-button size="sm" variant="outline" [disabled]="lastShown === rings.length" (btnClick)="page(1)">{{ 'weekClock.next' | t }}</app-button>
+            </div>
+          }
+        </div>
+
+        <aside class="min-w-0 space-y-5">
+          <div aria-live="polite" data-testid="clock-detail">
+            @if (selected; as s) {
+              <div class="rounded-lg border border-gray-200 p-3 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300">
+                <p class="font-bold text-gray-900 dark:text-white/90">{{ s.station.name }}</p>
+                <p>{{ when(s.segment) }}@if (s.segment.shifts.length) { · {{ s.segment.shifts.join(', ') }} }</p>
+                <p>{{ (s.segment.need || s.segment.have ? 'weekClock.count' : 'weekClock.state.none') | t: { have: s.segment.have, need: s.segment.need } }}</p>
+                @if (s.segment.short) {
+                  <p class="font-bold text-error-600 dark:text-error-400">{{ 'weekClock.missing' | t: { count: s.segment.short } }}</p>
+                }
+                <a routerLink="/kalender" [queryParams]="scheduleLink(s.station, s.segment.date)" data-testid="clock-open" class="mt-1 inline-block font-bold text-brand-500 hover:text-brand-700 hover:underline dark:text-brand-400 dark:hover:text-brand-300">{{ 'weekClock.open' | t }}</a>
+              </div>
+            } @else {
+              <p class="text-sm text-gray-500 dark:text-gray-400">{{ 'weekClock.hint' | t }}</p>
+            }
+          </div>
+
+          <div>
+            <h3 class="type-label text-gray-900 dark:text-white/90">{{ 'weekClock.thinnest' | t }}</h3>
+            <ol class="mt-2 space-y-3" data-testid="clock-gaps">
+              @for (g of gaps; track g.key) {
+                <li class="text-xs text-gray-700 dark:text-gray-300">
+                  <a routerLink="/kalender" [queryParams]="scheduleLink(g.station, g.segments[0].date)" class="font-bold text-brand-500 hover:text-brand-700 hover:underline dark:text-brand-400 dark:hover:text-brand-300">{{ g.station.name }}</a>
+                  <span class="block">{{ time(g.start) }}–{{ time(g.end, true) }}@if (g.shifts.length) { · {{ g.shifts.join(', ') }} }</span>
+                  <span class="flex items-center gap-2">
+                    <span class="h-2 rounded-r-sm bg-error-600 dark:bg-error-400" [style.width.%]="(60 * g.hours) / gaps[0].hours" aria-hidden="true"></span>
+                    <b class="whitespace-nowrap text-gray-900 dark:text-white/90">{{ 'weekClock.hoursMissing' | t: { hours: (g.hours | number: '1.0-1' : locale) ?? '' } }}</b>
+                  </span>
+                  <span class="block text-gray-500 dark:text-gray-400">{{ gapDays(g) }}</span>
+                </li>
+              } @empty {
+                <li class="text-sm text-gray-500 dark:text-gray-400">{{ (percent === null ? 'weekClock.nothingRequiredHint' : 'weekClock.noGaps') | t }}</li>
+              }
+            </ol>
+          </div>
+        </aside>
+      </div>
+
+      <details class="border-t border-gray-200 px-5 py-3 dark:border-gray-800">
+        <summary class="cursor-pointer text-sm font-bold text-brand-500 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-400 dark:hover:text-brand-300" data-testid="clock-table-toggle">{{ 'weekClock.asTable' | t }}</summary>
+        <div class="table-scroll mt-3" tabindex="0" role="region" [attr.aria-label]="'weekClock.tableCaption' | t">
+          <table class="table-base" data-testid="clock-table">
+            <caption class="sr-only">{{ 'weekClock.tableCaption' | t }}</caption>
+            <thead class="table-head">
+              <tr>
+                <th scope="col" class="table-th">{{ 'weekClock.workstation' | t }}</th>
+                @for (d of days; track d.label) { <th scope="col" class="table-th table-num">{{ d.label }}</th> }
+                <th scope="col" class="table-th table-num">{{ 'weekClock.total' | t }}</th>
+              </tr>
+            </thead>
+            <tbody class="tabular-nums">
+              @for (row of table; track row.ring.station.id) {
+                <tr class="table-tr">
+                  <th scope="row" class="table-td text-left font-bold">{{ row.ring.station.name }}</th>
+                  @for (hours of row.days; track $index) {
+                    <td class="table-td table-num" [ngClass]="hours ? 'text-error-600 dark:text-error-400' : ''">{{ hours ? (hours | number: '1.0-1' : locale) + ' h' : '–' }}</td>
+                  }
+                  <td class="table-td table-num font-bold">{{ row.ring.shortHours ? (row.ring.shortHours | number: '1.0-1' : locale) + ' h' : '–' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+    }
+  </section>
+
+  @if (!failed && !loading && backups.length) {
+    <section class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]" data-testid="backup-depth">
+      <h2 class="type-container-title text-gray-900 dark:text-white/90">{{ 'weekClock.backup.title' | t }}</h2>
+      <p class="mt-0.5 max-w-3xl text-sm text-gray-500 dark:text-gray-400">{{ 'weekClock.backup.intro' | t }}</p>
+      <ul class="mt-3 divide-y divide-gray-200 dark:divide-gray-800">
+        @for (row of backups; track row.station.id) {
+          <li class="grid gap-x-4 gap-y-2 py-3 md:grid-cols-[14rem_minmax(0,1fr)]" [attr.data-testid]="'backup-' + row.station.id">
+            <div>
+              <p class="text-sm font-bold text-gray-900 dark:text-white/90">{{ row.station.name }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ 'weekClock.backup.count' | t: { qualified: row.people.length, needed: (row.needed | number: '1.0-1' : locale) ?? '' } }}</p>
+              @if (row.missing) {
+                <p class="text-xs font-bold text-error-600 dark:text-error-400">{{ 'weekClock.backup.missing' | t: { count: row.missing } }}</p>
+              }
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              @for (p of row.people.slice(0, maxDots); track p.employee.id; let i = $index) {
+                @if (markerAt(row, i)) { <span class="h-9 w-[3px] bg-gray-900 dark:bg-white" data-testid="backup-marker" aria-hidden="true"></span> }
+                <a
+                  routerLink="/employee-calendar" [queryParams]="personLink(p.employee)" [title]="personHint(p)"
+                  class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                  [ngClass]="p.elsewhere.length ? 'bg-brand-100 text-gray-900 dark:bg-brand-400/30 dark:text-white' : 'bg-brand-500 text-white dark:bg-brand-400 dark:text-gray-950'"
+                ><span aria-hidden="true">{{ initials(p.employee.name) }}</span><span class="sr-only">{{ personHint(p) }}</span></a>
+              }
+              @if (row.people.length <= maxDots && markerAt(row, row.people.length)) { <span class="h-9 w-[3px] bg-gray-900 dark:bg-white" data-testid="backup-marker" aria-hidden="true"></span> }
+              @for (i of dots(row.missing); track i) {
+                <span class="h-8 w-8 rounded-full border-2 border-dashed border-error-600 dark:border-error-400" aria-hidden="true"></span>
+              }
+              @if (row.people.length > maxDots) { <span class="text-xs text-gray-500 dark:text-gray-400">+{{ row.people.length - maxDots }}</span> }
+            </div>
+          </li>
+        }
+      </ul>
+      <ul class="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-gray-700 dark:text-gray-300">
+        <li class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-brand-500 dark:bg-brand-400"></span>{{ 'weekClock.backup.onlyHere' | t }}</li>
+        <li class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-brand-100 dark:bg-brand-400/30"></span>{{ 'weekClock.backup.elsewhere' | t }}</li>
+        <li class="flex items-center gap-1.5"><span class="h-3 w-[3px] bg-gray-900 dark:bg-white"></span>{{ 'weekClock.backup.line' | t }}</li>
+        @if (anyMissing) {
+          <li class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full border-2 border-dashed border-error-600 dark:border-error-400"></span>{{ 'weekClock.backup.gap' | t }}</li>
+        }
+      </ul>
+    </section>
+  }
+</div>
+
+@if (tip; as t) {
+  <div class="pointer-events-none fixed z-99999 max-w-64 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 shadow-overlay dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" [style.left.px]="t.x" [style.top.px]="t.y" aria-hidden="true">
+    <b class="block text-gray-900 dark:text-white/90">{{ t.station.name }}</b>
+    {{ when(t.segment) }}<br />
+    {{ (t.segment.need || t.segment.have ? 'weekClock.count' : 'weekClock.state.none') | t: { have: t.segment.have, need: t.segment.need } }}
+  </div>
+}

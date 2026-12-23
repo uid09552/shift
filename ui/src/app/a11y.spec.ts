@@ -20,6 +20,7 @@ import { EmployeeService } from './shared/services/employee.service';
 import { PlannerSettingsService } from './shared/services/planner-settings.service';
 import { Component } from '@angular/core';
 import { ForecastComponent } from './pages/reports/forecast/forecast.component';
+import { OntologyComponent } from './pages/reports/ontology/ontology.component';
 import { MyShiftsComponent } from './pages/dashboard/my-shifts/my-shifts.component';
 import { ScenariosComponent } from './pages/planner/scenarios/scenarios.component';
 import { FeaturesComponent } from './pages/configuration/features/features.component';
@@ -118,6 +119,24 @@ describe('Accessibility (axe)', () => {
     answer('/open-shifts/candidates', [{ employee_id: 'e1', eligible: true, reasons: [] }]);
     fixture.detectChanges();
     await expectAccessible(fixture.nativeElement.querySelector('[data-testid="assign-slot-dialog"]'), { contrast: true });
+  });
+
+  it('Week clock (rings, table, backup depth), colour contrast included', async () => {
+    configure();
+    const fixture = TestBed.createComponent(OntologyComponent);
+    fixture.detectChanges();
+    answer('/employees', { data: [anna], total: 1 });
+    answer('/shifts', [shift]);
+    answer('/workstations', [ward, { ...ward, id: 'w2', name: 'ICU', min_employees: 2 }]);
+    answer('/workstation-demand', []);
+    answer('/confirmed-shift-plans', { data: [], total: 0 });
+    answer('/workstation-unavailabilities', []);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('details').open = true;
+    fixture.nativeElement.querySelector('[data-state="short"]').dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="clock-open"]')).not.toBeNull();
+    await expectAccessible(fixture.nativeElement, { contrast: true });
   });
 
   it('Schedule (week grid, with filters and views open), colour contrast included', async () => {
