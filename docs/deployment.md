@@ -148,7 +148,7 @@ cannot start and `docker info` fails with *"Cannot connect to the Docker
 daemon"*.
 
 To pin the pipeline to a specific runner, tag that runner and add a matching
-`tags:` block to `.build` and `.mkdocs`.
+`tags:` block to `.build` and `.docs`.
 
 The CLI and dind must agree on transport. `.build` pins both sides to plain TCP
 (`DOCKER_TLS_CERTDIR: ""` with `DOCKER_HOST: tcp://docker:2375`), because
@@ -405,9 +405,9 @@ docker run --rm -v "$PWD/renovate.json5:/usr/src/app/renovate.json5:ro" \
 
 ### Pages stage
 
-The `pages` job builds this documentation with MkDocs and publishes it to
+The `pages` job builds this documentation with Zensical and publishes it to
 GitLab Pages on the default branch. A separate `docs:build` job runs on merge
-requests, so a broken MkDocs config fails review rather than the deploy.
+requests, so a broken docs config fails review rather than the deploy.
 
 ```yaml
 pages:
@@ -415,7 +415,8 @@ pages:
   image: python:3.12-slim
   script:
     - pip install -r docs/requirements.txt
-    - mkdocs build --strict --site-dir public
+    - zensical build --strict --clean
+    - mv site public
   artifacts:
     paths: [public]
   rules:
@@ -428,8 +429,8 @@ Build the site locally before pushing:
 
 ```bash
 pip install -r docs/requirements.txt
-mkdocs serve          # live reload on :8000
-mkdocs build --strict
+zensical serve          # live reload on :8000
+zensical build --strict
 ```
 
 ## GitHub Actions
@@ -441,7 +442,7 @@ reference; this is the overview.
 | Workflow | Runs on | What it does | GitLab counterpart |
 |---|---|---|---|
 | `ci.yml` | push, pull request, nightly, manual | Builds the four images, scans them with Trivy, uploads SARIF to code scanning and pushes to `ghcr.io/<owner>/<repo>/<component>` — and, when the GitLab token is set, to the GitLab registry too (see [below](#also-pushing-to-the-gitlab-registry)). Also scans the committed lockfiles (`sbom-source`) and, nightly or on demand, re-scans the images already published (`scan-published`). | build and scan stages |
-| `docs.yml` | pull request touching `docs/` or `mkdocs.yml`, push to `main`, manual | `mkdocs build --strict`; on `main` it deploys to GitHub Pages, on a pull request it keeps the built site as an artifact for seven days. | `docs:build`, `pages` |
+| `docs.yml` | pull request touching `docs/` or `zensical.toml`, push to `main`, manual | `zensical build --strict`; on `main` it deploys to GitHub Pages, on a pull request it keeps the built site as an artifact for seven days. | `docs:build`, `pages` |
 | `renovate.yml` | weekdays 03:00 UTC, manual | Runs Renovate against `renovate.json5` and opens one pull request per update or bundle. Nothing is merged automatically. | `renovate` |
 
 Every push builds and publishes `:<short sha>`. A git tag also publishes
@@ -499,5 +500,5 @@ give (`latest` by default), without rebuilding.
 
 ## Production checklist
 
-See [Production checklist](knowledge/operations/production-checklist.md) — the
+See [Production checklist](https://github.com/uid09552/shift/blob/main/docs/knowledge/operations/production-checklist.md) — the
 one list that is kept up to date.

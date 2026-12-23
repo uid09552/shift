@@ -1,0 +1,134 @@
+# Documentation site (Zensical). Sources in docs/; `zensical serve` previews it,
+# `zensical build --strict` is what CI runs.
+
+[project]
+site_name = "Shift Planner"
+site_description = "Hospital shift management: staff rosters that respect qualifications, rest rules and wishes."
+site_url = "https://uid09552.github.io/shift/"
+repo_url = "https://github.com/uid09552/shift"
+repo_name = "uid09552/shift"
+edit_uri = "edit/main/docs/"
+docs_dir = "docs"
+site_dir = "site"
+# The CI toolchain pin lives beside the sources but is not a page.
+# docs/knowledge/ is the OKF bundle: consumed as files by agents, not rendered.
+exclude_docs = """
+requirements.txt
+knowledge/
+"""
+extra_css = ["stylesheets/extra.css"]
+
+nav = [
+  { "Home" = "index.md" },
+  { "User guide" = [
+    "guide/index.md",
+    { "Set up" = [
+      { "First steps" = "guide/first-steps.md" },
+      { "Your ward" = "guide/setup.md" },
+      { "Your staff" = "guide/people.md" },
+    ] },
+    { "Plan" = [
+      { "Creating a schedule" = "guide/creating-a-plan.md" },
+      { "Reading the schedule" = "guide/calendars.md" },
+      { "Day to day" = "guide/day-to-day.md" },
+      { "How planning works" = "guide/how-planning-works.md" },
+    ] },
+    { "Administer" = [
+      { "Users, roles and history" = "guide/administration.md" },
+      { "The assistant" = "guide/assistant.md" },
+    ] },
+    { "Help" = [
+      { "Troubleshooting" = "guide/troubleshooting.md" },
+      { "Glossary" = "guide/glossary.md" },
+    ] },
+  ] },
+  { "Developers" = [
+    { "Getting started" = "getting-started.md" },
+    { "Architecture" = "architecture.md" },
+    { "Domain model" = "domain-model.md" },
+    { "Services" = [
+      { "Backend" = "backend.md" },
+      { "Optimizer" = "planner.md" },
+      { "Agent and MCP" = "agent.md" },
+      { "Frontend" = "frontend.md" },
+    ] },
+    { "Reference" = [
+      { "REST API" = "api.md" },
+      { "Database" = "database.md" },
+    ] },
+  ] },
+  { "Operations" = [
+    { "Deployment" = "deployment.md" },
+    { "Configuration" = "configuration.md" },
+    { "Sign-in and tenants" = "auth.md" },
+    { "Observability" = "observability.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+logo = "assets/logo/logo-icon.svg"
+favicon = "assets/logo/logo-icon.svg"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.tabs.sticky",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+# The fonts of the application itself (Design.md).
+[project.theme.font]
+text = "Open Sans"
+code = "Source Code Pro"
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light mode"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/uid09552/shift"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.inlinehilite = {}
+pymdownx.snippets = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]

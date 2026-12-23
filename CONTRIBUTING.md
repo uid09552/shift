@@ -35,7 +35,7 @@ component. In short:
 | Optimizer (`planner/`) | Python 3.11+, [uv](https://docs.astral.sh/uv/) | `cd planner && make install && make nats` |
 | Web app (`ui/`) | Node.js 20+ | `cd ui && npm install && npm start` |
 | Assistant (`agent/`) | Python 3.11+, uv, an LLM API key | see [agent/README.md](agent/README.md) |
-| Documentation | Python | `pip install -r docs/requirements.txt && mkdocs serve` |
+| Documentation | Python | `pip install -r docs/requirements.txt && zensical serve` |
 
 `--dev-mode` (`DEV=1`) skips login and pins every request to one tenant. It is
 for development only.
@@ -49,7 +49,7 @@ Run the checks for whatever you touched:
 | Rust | `cargo fmt`, `cargo clippy --all-targets`, `make test` |
 | Optimizer | `cd planner && make test` |
 | Web app | `cd ui && npm run build && npm test -- --watch=false` |
-| Documentation | `mkdocs build --strict` |
+| Documentation | `zensical build --strict` |
 | `renovate.json5` | the validator command in [.gitlab-ci.yml](.gitlab-ci.yml), above the `renovate` job |
 
 Integration tests in `tests/` need PostgreSQL (`make db-up`). Without it they

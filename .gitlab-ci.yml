@@ -9,7 +9,7 @@
 # "Cannot connect to the Docker daemon".
 #
 # To pin these jobs back to a specific runner, tag that runner and add the
-# matching `tags:` to `.build` and `.mkdocs` below.
+# matching `tags:` to `.build` and `.docs` below.
 #
 # If the runner is instead a shell executor with a mounted Docker socket,
 # drop the `image:`, `services:` and the DOCKER_HOST/DOCKER_TLS_CERTDIR
@@ -475,14 +475,14 @@ scan:published:
       container_scanning: security/gl-container-scanning-report.json
 
 # ---------------------------------------------------------------------------
-# Documentation (MkDocs -> GitLab Pages)
+# Documentation (Zensical -> GitLab Pages)
 #
-# Sources live in docs/, configured by mkdocs.yml. `--strict` turns broken
+# Sources live in docs/, configured by zensical.toml. `--strict` turns broken
 # internal links and unknown config keys into build failures, so the MR job
 # below catches them before the default branch publishes anything.
 # ---------------------------------------------------------------------------
 
-.mkdocs:
+.docs:
   stage: pages
   image: python:3.14-slim
   before_script:
@@ -498,9 +498,9 @@ scan:published:
 
 # Build-only check: a broken docs build fails review instead of the deploy.
 docs:build:
-  extends: .mkdocs
+  extends: .docs
   script:
-    - mkdocs build --strict --site-dir site
+    - zensical build --strict --clean
   artifacts:
     paths:
       - site
@@ -509,13 +509,14 @@ docs:build:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
         - docs/**/*
-        - mkdocs.yml
+        - zensical.toml
 
 # GitLab Pages expects a job named "pages" publishing a "public" artifact.
 pages:
-  extends: .mkdocs
+  extends: .docs
   script:
-    - mkdocs build --strict --site-dir public
+    - zensical build --strict --clean
+    - mv site public
   artifacts:
     paths:
       - public
