@@ -21,6 +21,7 @@ import {
   sameViewState,
   ScheduleViewState,
 } from './schedule-view-state';
+import { FitViewportDirective } from '../../../shared/directives/fit-viewport.directive';
 
 export interface FilterOption {
   id: string;
@@ -38,7 +39,7 @@ type FilterKey = 'workstations' | 'shifts' | 'capabilities' | 'employees';
 @Component({
   selector: 'app-schedule-views',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, FitViewportDirective],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <div class="flex flex-wrap items-center gap-2">
@@ -67,6 +68,7 @@ type FilterKey = 'workstations' | 'shifts' | 'capabilities' | 'employees';
         </button>
         @if (panel === 'filters') {
           <div
+            appFitViewport
             id="schedule-filter-panel"
             role="dialog"
             [attr.aria-label]="'scheduleFilter.title' | t"
@@ -146,6 +148,7 @@ type FilterKey = 'workstations' | 'shifts' | 'capabilities' | 'employees';
         </button>
         @if (panel === 'views') {
           <div
+            appFitViewport
             id="schedule-views-menu"
             role="dialog"
             [attr.aria-label]="'views.title' | t"

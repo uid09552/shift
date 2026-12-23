@@ -47,7 +47,7 @@
             [attr.data-testid]="'duty-badge-' + duty">{{ 'schedule.duty.' + duty | t }}</span>
         }
       </span>
-      <span class="truncate font-mono text-[10.5px] leading-none text-gray-600 tabular-nums dark:text-gray-300">
+      <span class="text-[11px] leading-tight text-gray-600 tabular-nums dark:text-gray-300">
         {{ shiftTime(cell().shift, day()) || (cell().workstation ? getWorkstationName(cell().workstation) : '') }}
       </span>
     </div>
