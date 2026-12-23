@@ -10,6 +10,7 @@ import { TranslationService } from '../../../../shared/i18n/translation.service'
 import { CoverageCell, CoverageForecast, forecastCoverage } from '../coverage-forecast';
 import { PlanInputs, dayColumnLabel } from '../plan-inputs';
 import { SchedulerStore } from '../scheduler.store';
+import { FitViewportDirective } from '../../../../shared/directives/fit-viewport.directive';
 
 /**
  * Calculate tab: the period, options and staff of the next calculation, and a
@@ -19,7 +20,7 @@ import { SchedulerStore } from '../scheduler.store';
 @Component({
   selector: 'app-scheduler-calculate-tab',
   standalone: true,
-  imports: [NgClass, FormsModule, DateRangePickerComponent, TranslatePipe],
+  imports: [FitViewportDirective, NgClass, FormsModule, DateRangePickerComponent, TranslatePipe],
   templateUrl: './calculate-tab.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })

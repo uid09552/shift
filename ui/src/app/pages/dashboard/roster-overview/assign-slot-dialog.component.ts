@@ -38,7 +38,7 @@ interface Candidate {
     <app-modal [isOpen]="true" ariaLabelledby="assign-slot-title" className="m-4 max-w-[560px] p-5 sm:p-6" (close)="closed.emit()">
       <div data-testid="assign-slot-dialog">
         <h2 id="assign-slot-title" class="type-container-title pr-12 text-gray-900 dark:text-white/90">{{ 'rosterTree.assign.title' | t }}</h2>
-        <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">{{ slot.station.name }} · {{ slot.shift.name }} · {{ dateLabel }}</p>
+        <p class="mt-1 pr-12 text-sm text-gray-700 dark:text-gray-300">{{ slot.station.name }} · {{ slot.shift.name }} · {{ dateLabel }}</p>
         @if (requires) {
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ 'rosterTree.requires' | t: { skills: requires } }}</p>
         }
