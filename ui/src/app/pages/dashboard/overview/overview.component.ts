@@ -5,7 +5,7 @@ import { PlannerOverviewComponent } from './planner-overview.component';
 import { ViewerOverviewComponent } from './viewer-overview.component';
 
 /**
- * The page at `/`. The role decides which overview renders, and only that one
+ * The page at `/dashboard`. The role decides which overview renders, and only that one
  * is created — so a viewer's overview cannot request what is a planner's to see.
  */
 @Component({

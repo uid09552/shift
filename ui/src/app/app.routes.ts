@@ -29,6 +29,7 @@ import { NotificationSettingsComponent } from './pages/configuration/notificatio
 import { StaffingRulesComponent } from './pages/configuration/staffing-rules/staffing-rules.component';
 import { SetupComponent } from './pages/configuration/setup/setup.component';
 import { ScenariosComponent } from './pages/planner/scenarios/scenarios.component';
+import { RosterOverviewComponent } from './pages/dashboard/roster-overview/roster-overview.component';
 import { featureGuard } from './shared/guards/feature.guard';
 import { FeaturesComponent } from './pages/configuration/features/features.component';
 import { ForecastComponent } from './pages/reports/forecast/forecast.component';
@@ -41,8 +42,13 @@ export const routes: Routes = [
     children:[
       {
         path: '',
-        component: OverviewComponent,
+        component: RosterOverviewComponent,
         pathMatch: 'full',
+        title: 'title.rosterOverview',
+      },
+      {
+        path: 'dashboard',
+        component: OverviewComponent,
         title: 'title.dashboard',
       },
       {

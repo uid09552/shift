@@ -1,0 +1,316 @@
+<div class="space-y-4" data-testid="roster-overview-page">
+  @if (canPlan) {
+    <app-setup-banner class="block empty:hidden" />
+  }
+
+  <section class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-5 py-4 dark:border-gray-800">
+      <div>
+        <h1 class="type-page-title text-gray-900 dark:text-white/90">{{ 'rosterTree.title' | t }}</h1>
+        <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{{ (canPlan ? 'rosterTree.subtitle' : 'rosterTree.subtitleViewer') | t }}</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <app-calendar-nav [label]="periodLabel" [periodType]="periodType" (prev)="step(-1)" (next)="step(1)" (today)="goToday()" />
+        <div class="inline-flex items-center rounded-lg border border-gray-300 p-0.5 dark:border-gray-700" role="group" [attr.aria-label]="'schedule.view' | t">
+          @for (option of views; track option.view) {
+            <button
+              type="button"
+              (click)="setView(option.view)"
+              [attr.aria-pressed]="view === option.view"
+              [attr.data-testid]="'roster-view-' + option.view"
+              class="rounded-md px-3 py-1 text-xs font-bold focus-visible:outline-2 focus-visible:outline-brand-500"
+              [ngClass]="view === option.view ? 'bg-brand-500 text-white dark:bg-brand-400 dark:text-gray-950' : 'text-gray-700 hover:text-brand-500 dark:text-gray-300 dark:hover:text-brand-400'"
+            >{{ option.label | t }}</button>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex flex-wrap items-end gap-3 px-5 py-3" role="search" [attr.aria-label]="'rosterTree.filters' | t">
+      <select [(ngModel)]="filter.stationId" (ngModelChange)="applyFilter()" [attr.aria-label]="'rosterTree.filter.station' | t" data-testid="roster-filter-station" class="h-8 max-w-56 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+        <option value="">{{ 'rosterTree.filter.allStations' | t }}</option>
+        @for (s of stations; track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+      </select>
+      <select [(ngModel)]="filter.shiftId" (ngModelChange)="applyFilter()" [attr.aria-label]="'rosterTree.filter.shift' | t" data-testid="roster-filter-shift" class="h-8 max-w-56 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+        <option value="">{{ 'rosterTree.filter.allShifts' | t }}</option>
+        @for (s of shifts; track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+      </select>
+      <select [(ngModel)]="filter.capabilityId" (ngModelChange)="applyFilter()" [attr.aria-label]="'rosterTree.filter.capability' | t" data-testid="roster-filter-capability" class="h-8 max-w-56 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+        <option value="">{{ 'rosterTree.filter.allCapabilities' | t }}</option>
+        @for (c of capabilities; track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+      </select>
+      @if (canPlan) {
+        <select [(ngModel)]="filter.show" (ngModelChange)="applyFilter()" [attr.aria-label]="'rosterTree.filter.show' | t" data-testid="roster-filter-show" class="h-8 max-w-56 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+          @for (m of showModes; track m.mode) { <option [value]="m.mode">{{ m.label | t }}</option> }
+        </select>
+      }
+      @if (filtered) {
+        <button type="button" (click)="clearFilter()" data-testid="roster-filter-clear" class="h-8 text-sm font-bold text-brand-500 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-400 dark:hover:text-brand-300">{{ 'rosterTree.filter.clear' | t }}</button>
+      }
+      <input
+        type="search"
+        [(ngModel)]="filter.search"
+        (ngModelChange)="applyFilter()"
+        [placeholder]="'rosterTree.search' | t"
+        [attr.aria-label]="'rosterTree.search' | t"
+        data-testid="roster-search"
+        class="h-8 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-gray-400 sm:ml-auto sm:w-80"
+      />
+    </div>
+
+    <!-- Figures over the picked workstations and shifts -->
+    @if (!loading && !failed && figures; as f) {
+      <dl class="flex flex-wrap gap-x-8 gap-y-2 rounded-b-2xl border-t border-gray-200 bg-gray-50 px-5 py-3 text-sm dark:border-gray-800 dark:bg-white/[0.03]" data-testid="roster-figures">
+        <div class="flex gap-1.5">
+          <dt class="text-gray-700 dark:text-gray-300">{{ 'rosterTree.kpi.stations' | t }}</dt>
+          <dd class="font-bold text-gray-900 dark:text-white/90">{{ f.stations }}</dd>
+        </div>
+        @if (f.required) {
+          <div class="flex gap-1.5">
+            <dt class="text-gray-700 dark:text-gray-300">{{ 'rosterTree.kpi.staffed' | t }}</dt>
+            <dd class="font-bold text-gray-900 dark:text-white/90" data-testid="roster-kpi-staffed">{{ f.staffed }}/{{ f.required }}</dd>
+          </div>
+        }
+        <div class="flex gap-1.5">
+          <dt class="text-gray-700 dark:text-gray-300">{{ 'rosterTree.kpi.hours' | t }}</dt>
+          <dd class="font-bold text-gray-900 dark:text-white/90">{{ number(f.hours) }} h</dd>
+        </div>
+        @if (f.matchPercent !== null) {
+          <div class="flex gap-1.5">
+            <dt class="text-gray-700 dark:text-gray-300">{{ 'rosterTree.kpi.match' | t }}</dt>
+            <dd class="font-bold text-gray-900 dark:text-white/90">{{ number(f.matchPercent) }} %</dd>
+          </div>
+        }
+        @if (f.required) {
+          <div class="flex gap-1.5">
+            <dt class="text-gray-700 dark:text-gray-300">{{ 'rosterTree.kpi.gaps' | t }}</dt>
+            <dd class="flex items-center gap-1 font-bold" [ngClass]="f.short ? 'text-error-600 dark:text-error-400' : 'text-gray-900 dark:text-white/90'" data-testid="roster-kpi-gaps">
+              {{ f.short }}
+              @if (f.short) {
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01" /></svg>
+              }
+            </dd>
+          </div>
+        }
+        <div class="flex gap-1.5">
+          <dt class="text-gray-700 dark:text-gray-300">{{ 'rosterTree.kpi.staff' | t }}</dt>
+          <dd class="font-bold text-gray-900 dark:text-white/90">{{ f.activeStaff }}/{{ employees.length }}</dd>
+        </div>
+      </dl>
+    }
+  </section>
+
+  <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" [attr.aria-busy]="loading">
+    @if (loading) {
+      <app-skeleton variant="grid" [rows]="10" [cols]="compact ? 14 : days.length" />
+    } @else if (failed) {
+      <app-load-error [message]="'rosterTree.loadFailed' | t" (retry)="load()" />
+    } @else if (!stations.length) {
+      <app-empty-state icon="calendar" [title]="'rosterTree.empty.title' | t" [message]="'rosterTree.empty.message' | t" [actionLabel]="canPlan ? ('rosterTree.empty.action' | t) : ''" actionLink="/workstations/new" />
+    } @else if (!rows.length) {
+      <app-empty-state icon="search" [title]="'rosterTree.noMatch.title' | t" [message]="'rosterTree.noMatch.message' | t" [actionLabel]="'rosterTree.filter.clear' | t" (action)="clearFilter()" />
+    } @else {
+      <div class="relative overflow-x-auto" tabindex="0" role="region" [attr.aria-label]="'rosterTree.title' | t">
+        <table class="w-full border-separate border-spacing-0 text-sm" data-testid="roster-tree">
+          <caption class="sr-only">{{ 'rosterTree.caption' | t: { period: periodLabel } }}</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="sticky left-0 z-10 w-52 min-w-52 border-b border-r border-gray-200 bg-white px-3 py-2 text-left dark:border-gray-800 dark:bg-gray-900 md:w-96 md:min-w-96">
+                <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span class="font-bold text-gray-900 dark:text-white/90">{{ 'rosterTree.column' | t }}</span>
+                  <button type="button" (click)="setAll(true)" data-testid="roster-expand-all" class="text-xs font-bold text-brand-500 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-400 dark:hover:text-brand-300">{{ 'rosterTree.expandAll' | t }}</button>
+                  <button type="button" (click)="setAll(false)" data-testid="roster-collapse-all" class="text-xs font-bold text-brand-500 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-400 dark:hover:text-brand-300">{{ 'rosterTree.collapseAll' | t }}</button>
+                </span>
+              </th>
+              @for (day of days; track iso(day)) {
+                <th
+                  scope="col"
+                  class="border-b border-r border-gray-200 px-1 py-2 text-center dark:border-gray-800"
+                  [ngClass]="[compact ? 'min-w-11' : 'min-w-26', day.isToday ? 'bg-brand-50 dark:bg-brand-500/15' : weekend(day) ? 'bg-gray-50 dark:bg-white/[0.04]' : '']"
+                  [attr.aria-current]="day.isToday ? 'date' : null"
+                >
+                  <a routerLink="/kalender" [queryParams]="{ date: iso(day) }" class="block rounded-sm focus-visible:outline-2 focus-visible:outline-brand-500" [attr.data-testid]="'roster-day-' + iso(day)">
+                    <span class="block text-xs font-bold text-gray-700 dark:text-gray-300">{{ day.label }}</span>
+                    <span class="block font-bold" [ngClass]="day.isToday ? 'text-brand-600 dark:text-brand-300' : 'text-gray-900 dark:text-white/90'">{{ day.dayNum }}</span>
+                  </a>
+                </th>
+              }
+              <th scope="col" class="min-w-20 border-b border-gray-200 px-2 py-2 text-right text-xs font-bold text-gray-900 dark:border-gray-800 dark:text-white/90">{{ 'rosterTree.total' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (node of rows; track node.key; let first = $first) {
+              @let open = isOpen(node.key, node.short, first);
+              <!-- Workstation -->
+              <tr [attr.data-testid]="'roster-station-' + node.key">
+                <th scope="row" class="sticky left-0 z-10 border-b border-r border-gray-200 bg-gray-50 p-0 text-left font-normal dark:border-gray-800 dark:bg-gray-800">
+                  <button type="button" (click)="toggle(node.key, open)" [attr.aria-expanded]="open" class="flex w-full items-start gap-2 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500">
+                    <svg class="mt-0.5 size-4 shrink-0 text-gray-700 dark:text-gray-300" [class.rotate-90]="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                    <span class="min-w-0">
+                      <span class="block font-bold text-gray-900 dark:text-white/90">{{ node.station?.name ?? ('rosterTree.noStation' | t) }}</span>
+                      <span class="flex flex-wrap items-center gap-x-2 text-xs text-gray-700 dark:text-gray-300">
+                        @if (node.required) {
+                          <span>{{ 'rosterTree.staffed' | t: { staffed: node.staffed, required: node.required } }}</span>
+                        }
+                        @if (node.short) {
+                          <span class="font-bold text-error-600 dark:text-error-400">{{ (node.short === 1 ? 'rosterTree.gapOne' : 'rosterTree.gapMany') | t: { count: node.short } }}</span>
+                        }
+                        @if (node.station && !node.station.available) {
+                          <span>{{ 'rosterTree.inactive' | t }}</span>
+                        }
+                      </span>
+                    </span>
+                  </button>
+                </th>
+                @for (day of node.days; track day.date) {
+                  <td class="border-b border-r border-gray-200 bg-gray-50 px-1 py-2 text-center text-xs dark:border-gray-800 dark:bg-gray-800">
+                    @if (day.closed) {
+                      <span class="text-gray-500 dark:text-gray-400" [title]="'rosterTree.closed' | t">@if (compact) { <span aria-hidden="true">×</span><span class="sr-only">{{ 'rosterTree.closed' | t }}</span> } @else { {{ 'rosterTree.closed' | t }} }</span>
+                    } @else {
+                      <span class="inline-flex items-center gap-1.5" [ngClass]="day.short ? 'font-bold text-error-600 dark:text-error-400' : 'text-gray-900 dark:text-white/90'">
+                        @if (!compact) { <span class="size-2 rounded-full" [class]="dotClass(day)" aria-hidden="true"></span> }
+                        {{ day.required ? day.required - day.short + '/' + day.required : day.staffed }}
+                      </span>
+                    }
+                  </td>
+                }
+                <td class="border-b border-gray-200 bg-gray-50 px-2 py-2 text-right text-xs dark:border-gray-800 dark:bg-gray-800"></td>
+              </tr>
+
+              @if (open) {
+                @for (s of node.shifts; track s.key; let firstShift = $first) {
+                  @let shiftOpen = isOpen(s.key, s.short, first && firstShift);
+                  <!-- Shift -->
+                  <tr [attr.data-testid]="'roster-shift-' + s.key">
+                    <th scope="row" class="sticky left-0 z-10 border-b border-r border-gray-200 bg-white p-0 text-left font-normal dark:border-gray-800 dark:bg-gray-900">
+                      <span class="absolute inset-y-0 left-5 border-l border-gray-300 dark:border-gray-700" aria-hidden="true"></span>
+                      <button type="button" (click)="toggle(s.key, shiftOpen)" [attr.aria-expanded]="shiftOpen" class="flex w-full items-start gap-2 py-2 pl-8 pr-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500">
+                        <svg class="mt-0.5 size-4 shrink-0 text-gray-700 dark:text-gray-300" [class.rotate-90]="shiftOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                        <span class="mt-1 size-3 shrink-0 rounded-sm" [style.background-color]="color(s.shift)" aria-hidden="true"></span>
+                        <span class="min-w-0">
+                          <span class="block text-gray-900 dark:text-white/90"><span class="font-bold">{{ s.shift.name }}</span> {{ shiftTimes(s.shift) }}</span>
+                          <span class="flex flex-wrap items-center gap-x-2 text-xs text-gray-700 dark:text-gray-300">
+                            @if (s.required) {
+                              <span>{{ 'rosterTree.staffed' | t: { staffed: s.staffed, required: s.required } }}</span>
+                            }
+                            @if (s.short) {
+                              <span class="font-bold text-error-600 dark:text-error-400">{{ (s.short === 1 ? 'rosterTree.gapOne' : 'rosterTree.gapMany') | t: { count: s.short } }}</span>
+                            }
+                          </span>
+                        </span>
+                      </button>
+                    </th>
+                    @for (day of s.days; track day.date) {
+                      <td class="border-b border-r border-gray-200 px-1 py-2 text-center text-xs dark:border-gray-800">
+                        @if (day.closed || (!day.required && !day.staffed)) {
+                          <span class="text-gray-500 dark:text-gray-400">–</span>
+                        } @else {
+                          <span class="inline-flex items-center gap-1.5" [ngClass]="day.short ? 'font-bold text-error-600 dark:text-error-400' : 'text-gray-900 dark:text-white/90'">
+                            @if (!compact) { <span class="size-2 rounded-full" [class]="dotClass(day)" aria-hidden="true"></span> }
+                            {{ day.required ? day.staffed + '/' + day.required : day.staffed }}
+                          </span>
+                        }
+                      </td>
+                    }
+                    <td class="border-b border-gray-200 dark:border-gray-800"></td>
+                  </tr>
+
+                  @if (shiftOpen) {
+                    @for (p of s.people; track p.employee.id) {
+                      <tr [attr.data-testid]="'roster-person-' + p.employee.id">
+                        <th scope="row" class="sticky left-0 z-10 border-b border-r border-gray-200 bg-white py-1.5 pl-16 pr-3 text-left font-normal dark:border-gray-800 dark:bg-gray-900">
+                          <span class="absolute inset-y-0 left-5 border-l border-gray-300 dark:border-gray-700" aria-hidden="true"></span>
+                          <span class="absolute inset-y-0 left-10 border-l border-gray-300 dark:border-gray-700" aria-hidden="true"></span>
+                          <span class="absolute left-10 top-1/2 w-4 border-t border-gray-300 dark:border-gray-700" aria-hidden="true"></span>
+                          <span class="flex flex-wrap items-center gap-x-2">
+                            <span class="text-gray-900 dark:text-white/90">{{ p.employee.name }}</span>
+                            @if (p.skills) {
+                              <span class="max-w-full truncate rounded-sm bg-gray-100 px-1.5 text-xs leading-5 text-gray-700 dark:bg-gray-800 dark:text-gray-300 max-md:hidden" [title]="p.skills">{{ p.skills }}</span>
+                            }
+                          </span>
+                        </th>
+                        @for (cell of p.cells; track $index; let i = $index) {
+                          <td class="border-b border-r border-gray-200 p-1 text-center dark:border-gray-800">
+                            <span
+                              class="block whitespace-nowrap rounded-sm px-1 text-xs leading-6"
+                              [ngClass]="{
+                                'font-bold text-gray-900 dark:text-white': cell.kind === 'here',
+                                'border border-dashed border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300': cell.kind === 'elsewhere',
+                                'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300': cell.kind === 'absent',
+                                'text-gray-500 dark:text-gray-400': cell.kind === 'off'
+                              }"
+                              [style.background-color]="tint(cell)"
+                              [title]="chipTitle(cell, node.station, days[i])"
+                            ><span [attr.aria-hidden]="compact || cell.kind === 'elsewhere' ? true : null">{{ chipText(cell, days[i]) }}</span>@if (compact || cell.kind === 'elsewhere') {<span class="sr-only">{{ chipTitle(cell, node.station, days[i]) }}</span>}</span>
+                          </td>
+                        }
+                        <td class="border-b border-gray-200 px-2 text-right font-bold tabular-nums text-gray-900 dark:border-gray-800 dark:text-white/90">{{ number(p.hours) }} h</td>
+                      </tr>
+                    }
+
+                    @if (showsOpenSlots(s)) {
+                      <tr [attr.data-testid]="'roster-open-' + s.key">
+                        <th scope="row" class="sticky left-0 z-10 border-b border-r border-gray-200 bg-warning-50 py-1.5 pl-16 pr-3 text-left font-normal dark:border-gray-800 dark:bg-gray-800">
+                          <span class="absolute inset-y-0 left-5 border-l border-gray-300 dark:border-gray-700" aria-hidden="true"></span>
+                          <span class="absolute left-10 top-0 h-1/2 w-4 border-b border-l border-gray-300 dark:border-gray-700" aria-hidden="true"></span>
+                          <span class="block font-bold text-warning-800 dark:text-warning-300">{{ 'rosterTree.openSlot' | t }}</span>
+                          @if (requires(node)) {
+                            <span class="block truncate text-xs text-gray-700 dark:text-gray-300" [title]="requires(node)">{{ 'rosterTree.requires' | t: { skills: requires(node) } }}</span>
+                          }
+                        </th>
+                        @for (day of s.days; track day.date) {
+                          <td class="border-b border-r border-gray-200 bg-warning-50 p-1 text-center text-xs dark:border-gray-800 dark:bg-warning-500/10">
+                            @if (day.short) {
+                              @switch (slotState(node, s, day)) {
+                                @case ('assign') {
+                                  <button
+                                    type="button"
+                                    (click)="openAssign(node, s, day)"
+                                    [attr.data-testid]="'roster-assign-' + s.key + '-' + day.date"
+                                    class="w-full rounded-[20px] border-2 border-brand-500 bg-white px-1 text-xs font-bold leading-5 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-brand-400 dark:bg-gray-900 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:text-brand-300"
+                                    [attr.aria-label]="'rosterTree.assignLabel' | t: { count: day.short, shift: s.shift.name, station: node.station?.name ?? '', date: day.date }"
+                                  >@if (compact) { +{{ day.short }} } @else { {{ 'openShifts.assign' | t }}@if (day.short > 1) { ({{ day.short }})} }</button>
+                                }
+                                @case ('offered') {
+                                  <a routerLink="/open-shifts" class="font-bold text-brand-500 underline hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300" [title]="'rosterTree.offeredHint' | t">{{ compact ? day.short : ('rosterTree.offered' | t) }}@if (compact) {<span class="sr-only"> {{ 'rosterTree.offered' | t }}</span>}</a>
+                                }
+                                @default {
+                                  <span class="font-bold text-warning-800 dark:text-warning-300">{{ compact ? day.short : ('rosterTree.short' | t: { count: day.short }) }}</span>
+                                }
+                              }
+                            }
+                          </td>
+                        }
+                        <td class="border-b border-gray-200 bg-warning-50 dark:border-gray-800 dark:bg-warning-500/10"></td>
+                      </tr>
+                    }
+
+                    @if (!s.people.length && !showsOpenSlots(s)) {
+                      <tr>
+                        <td [attr.colspan]="days.length + 2" class="border-b border-gray-200 py-2 pl-16 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">{{ 'rosterTree.nobody' | t }}</td>
+                      </tr>
+                    }
+                  }
+                }
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@if (slot) {
+  <app-assign-slot-dialog
+    [slot]="slot"
+    [employees]="employees"
+    [hours]="plannedHours"
+    [saving]="saving"
+    [error]="assignError"
+    (assign)="assign($event)"
+    (errorDismissed)="assignError = null"
+    (closed)="closeAssign()"
+  />
+}

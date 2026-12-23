@@ -142,7 +142,7 @@ backend/
 ├── ui/                      # Angular frontend
 │   └── src/app/
 │       ├── pages/
-│       │   ├── dashboard/   # Main dashboard
+│       │   ├── dashboard/   # roster-overview/ (the page at /), overview/ (/dashboard), my-shifts/
 │       │   ├── planner/     # Scheduling components
 │       │   │   ├── kalender/        # Schedule page: shell + toolbar · grid · cell · dialogs;
 │       │   │   │                    # state in schedule.store.ts, edits in schedule-editor/-swap/-writes
@@ -326,6 +326,18 @@ backend/
   installable (with `site.webmanifest`, which opens `/my-shifts`) and keeps a short
   allow-list of read-only API answers (`/self`, shifts, workstations, own roster,
   change notices) for offline reading; the sign-out menu clears them
+
+### Weekly roster (the page at `/`)
+- `pages/dashboard/roster-overview/`: the default page, next to the Dashboard
+  (`/dashboard`) in the Overview menu. A tree — workstation → shift → people — over a
+  day, week, two weeks or month, with staffing per day, open slots, figures and
+  filters; `roster-tree.ts` holds the logic (pure, tested)
+- Staffing follows the rule of `/open-shifts/gaps`: a workstation's `min_employees` for
+  each shift it runs that day, none while closed. Viewers see published months only, so
+  they get no minimums and no gaps
+- Planners assign an open slot in place: `GET /open-shifts/candidates` says who may take
+  it (the open-shift check, nothing is offered or mailed), the write is a normal roster
+  write with undo. A slot already offered links to the Open shifts page instead
 
 ### Printable roster
 - The Schedule page's *Print* button (week/month, A4 or A3) builds
@@ -591,7 +603,7 @@ Base URL: `http://localhost:8080/api/v1`
 - `GET/POST /leave-requests` - Leave requests (`/pending-count`; `/cancel` by the
   requester, `/approve` `/reject` `/revoke` by planner/admin); `GET/POST
   /leave-blackouts`, `GET/PUT /leave-limits` for the rules
-- `GET/POST /open-shifts` - Open shifts (`/count`, `/gaps`; `/volunteer`
+- `GET/POST /open-shifts` - Open shifts (`/count`, `/gaps`, `/candidates`; `/volunteer`
   `/withdraw` by an employee, `/assign` `/close` by planner/admin)
 - `PUT /employees/{id}/capabilities/{capability_id}` - `{valid_until}`: when a
   held capability lapses; `GET /capability-expiries?within_days=60` (planner/admin)

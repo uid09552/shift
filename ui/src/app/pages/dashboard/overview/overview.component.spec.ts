@@ -27,9 +27,9 @@ describe('OverviewComponent', () => {
     return fixture.nativeElement;
   }
 
-  it('is the page at /', () => {
+  it('is the page at /dashboard', () => {
     const shell = routes.find((r) => r.path === '')!;
-    const home = shell.children!.find((r: Route) => r.path === '' && r.pathMatch === 'full');
+    const home = shell.children!.find((r: Route) => r.path === 'dashboard');
     expect(home?.component).toBe(OverviewComponent);
   });
 

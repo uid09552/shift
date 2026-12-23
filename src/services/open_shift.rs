@@ -70,6 +70,13 @@ pub struct AssignOpenShift {
     pub employee_id: Uuid,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct CandidatesQuery {
+    pub date: NaiveDate,
+    pub shift_id: Uuid,
+    pub workstation_id: Option<Uuid>,
+}
+
 #[derive(Deserialize)]
 pub struct GapsQuery {
     pub from: NaiveDate,
@@ -228,20 +235,24 @@ impl Surroundings {
 
     /// The reasons `employee` may not take `open`; empty when they may.
     fn reasons(&self, employee: &Employee, open: &OpenShift) -> Vec<String> {
-        let Some(shift) = self.shifts.get(&open.shift_id) else {
+        self.slot_reasons(employee, open.date, open.shift_id, open.workstation_id)
+    }
+
+    /// The reasons `employee` may not take this slot, offered or not.
+    fn slot_reasons(&self, employee: &Employee, date: NaiveDate, shift_id: Uuid, workstation_id: Option<Uuid>) -> Vec<String> {
+        let Some(shift) = self.shifts.get(&shift_id) else {
             return vec!["The shift no longer exists".to_string()];
         };
-        let required = open
-            .workstation_id
+        let required = workstation_id
             .and_then(|w| self.workstations.get(&w))
             .map(Vec::as_slice)
             .unwrap_or(&[]);
         let unavailable: Vec<Unavailability> =
-            self.unavailable.iter().filter(|u| u.unavailable_date == open.date).cloned().collect();
+            self.unavailable.iter().filter(|u| u.unavailable_date == date).cloned().collect();
         let mut reasons = ineligible_reasons(
             employee,
             &Facts {
-                date: open.date,
+                date,
                 shift,
                 required,
                 shifts: &self.shifts,
@@ -251,7 +262,7 @@ impl Surroundings {
             },
         );
         let rules = self.availability.get(&employee.id).map(Vec::as_slice).unwrap_or(&[]);
-        if crate::services::availability::hard_block(rules, open.date, open.shift_id).is_some() {
+        if crate::services::availability::hard_block(rules, date, shift_id).is_some() {
             reasons.push("Not available for this shift that day (standing availability)".to_string());
         }
         reasons
@@ -431,6 +442,31 @@ impl OpenShiftService {
         }
         gaps.sort_by_key(|g| g["date"].as_str().map(str::to_string));
         Ok(Json(Value::Array(gaps)))
+    }
+
+    /// GET /open-shifts/candidates?date&shift_id&workstation_id — every employee
+    /// with the reasons they may not take that slot (none = they may). The same
+    /// check as for an offered slot; read-only, nothing is offered. Planners only.
+    pub async fn candidates(
+        tenant: TenantContext,
+        roles: RoleContext,
+        Query(q): Query<CandidatesQuery>,
+        State(state): State<AppState>,
+    ) -> Result<Json<Value>, AppError> {
+        ensure_planner(&roles)?;
+        let around = Surroundings::load(&state, &tenant.0, q.date, q.date).await?;
+        if !around.shifts.contains_key(&q.shift_id) || q.workstation_id.is_some_and(|w| !around.workstations.contains_key(&w)) {
+            return Err(AppError::NotFound);
+        }
+        let people = state.employee_repo.list_employees(&tenant.0, None, None).await?;
+        let out: Vec<Value> = people
+            .iter()
+            .map(|e| {
+                let reasons = around.slot_reasons(e, q.date, q.shift_id, q.workstation_id);
+                json!({ "employee_id": e.id, "eligible": reasons.is_empty(), "reasons": reasons })
+            })
+            .collect();
+        Ok(Json(Value::Array(out)))
     }
 
     /// POST /open-shifts — `{date, shift_id, workstation_id?, note?}`. Offers the

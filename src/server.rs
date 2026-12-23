@@ -206,6 +206,7 @@ pub fn create_router(state: AppState) -> Router {
         .route("/open-shifts", get(OpenShiftService::list_open_shifts).post(OpenShiftService::create_open_shift))
         .route("/open-shifts/count", get(OpenShiftService::open_count))
         .route("/open-shifts/gaps", get(OpenShiftService::gaps))
+        .route("/open-shifts/candidates", get(OpenShiftService::candidates))
         .route("/open-shifts/:open_shift_id/volunteer", post(OpenShiftService::volunteer))
         .route("/open-shifts/:open_shift_id/withdraw", post(OpenShiftService::withdraw))
         .route("/open-shifts/:open_shift_id/assign", post(OpenShiftService::assign))

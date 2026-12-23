@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 
 import { axeFindings, inDarkTheme } from './shared/testing/axe';
 import { PlannerOverviewComponent } from './pages/dashboard/overview/planner-overview.component';
+import { RosterOverviewComponent } from './pages/dashboard/roster-overview/roster-overview.component';
 import { KalenderComponent } from './pages/planner/kalender/kalender.component';
 import { SchedulerComponent } from './pages/planner/scheduler/scheduler.component';
 import { UserProfilesComponent } from './pages/planner/user-profiles/user-profiles.component';
@@ -92,6 +93,31 @@ describe('Accessibility (axe)', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="setup-banner"]')).not.toBeNull();
     await expectAccessible(fixture.nativeElement);
+  });
+
+  it('Weekly roster (tree, open slots, assign dialog), colour contrast included', async () => {
+    configure();
+    const fixture = TestBed.createComponent(RosterOverviewComponent);
+    fixture.detectChanges();
+    answer('/employees', { data: [anna], total: 1 });
+    answer('/shifts', [shift]);
+    answer('/workstations', [{ ...ward, min_employees: 2, required_capabilities: [{ id: 'c1', name: 'General care' }] }]);
+    answer('/self', { roles: ['shift-planner'] });
+    const today = formatDate(new Date());
+    answer('/confirmed-shift-plans', {
+      data: [{ id: 'p1', employee_id: 'e1', date: today, shift_id: 's1', workstation_id: 'w1', is_present: true, absence_type: null, creation_type: 'manual' }],
+      total: 1,
+    });
+    answer('/workstation-unavailabilities', []);
+    answer('/open-shifts', []);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="roster-person-e1"]')).not.toBeNull();
+    await expectAccessible(fixture.nativeElement, { contrast: true });
+    (fixture.nativeElement.querySelector(`[data-testid="roster-assign-w1|s1-${today}"]`) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    answer('/open-shifts/candidates', [{ employee_id: 'e1', eligible: true, reasons: [] }]);
+    fixture.detectChanges();
+    await expectAccessible(fixture.nativeElement.querySelector('[data-testid="assign-slot-dialog"]'), { contrast: true });
   });
 
   it('Schedule (week grid, with filters and views open), colour contrast included', async () => {
