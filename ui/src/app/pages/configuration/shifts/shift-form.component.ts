@@ -13,6 +13,8 @@ import { DirtyAware } from '../../../shared/guards/form.guards';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { crossesMidnight, durationHours, sameTimes, weekdayName } from './shift-time';
+import { NumberErrorComponent } from '../../../shared/components/form/number/number-error.component';
+import { numberError, typedNumber } from '../../../shared/components/form/number/number-rules';
 
 /** Monday-first weekday indices, matching the backend's weekday numbering. */
 const WEEKDAY_COUNT = 7;
@@ -53,7 +55,7 @@ function emptyWeekdays(): WeekdayForm[] {
  */
 @Component({
   selector: 'app-shift-form',
-  imports: [FormPageComponent, InputFieldComponent, LabelComponent, NgClass, TranslatePipe],
+  imports: [NumberErrorComponent, FormPageComponent, InputFieldComponent, LabelComponent, NgClass, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-form-page
@@ -146,8 +148,10 @@ function emptyWeekdays(): WeekdayForm[] {
         min="0"
         max="240"
         [value]="form.breakMinutes"
+        [error]="!!breakError"
         (valueChange)="onBreakChange($event)"
       />
+      <app-number-error [error]="breakError" />
       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ 'shifts.breakHint' | t }}</p>
     </div>
 
@@ -229,6 +233,8 @@ function emptyWeekdays(): WeekdayForm[] {
                     min="0"
                     [value]="form.weekdays[day.value].min_employees"
                     (input)="onMinEmployeesChange(day.value, $event)"
+                    [attr.aria-invalid]="!!staffingError(form.weekdays[day.value].min_employees)"
+                    [class.!border-error-600]="staffingError(form.weekdays[day.value].min_employees)"
                     class="w-16 h-9 rounded border border-gray-300 px-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
                   />
                   <span class="whitespace-nowrap">{{ 'shifts.max' | t }}</span>
@@ -238,6 +244,8 @@ function emptyWeekdays(): WeekdayForm[] {
                     [value]="form.weekdays[day.value].max_employees ?? ''"
                     placeholder="∞"
                     (input)="onMaxEmployeesChange(day.value, $event)"
+                    [attr.aria-invalid]="!!staffingError(form.weekdays[day.value].max_employees)"
+                    [class.!border-error-600]="staffingError(form.weekdays[day.value].max_employees)"
                     class="w-16 h-9 rounded border border-gray-300 px-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
                   />
                   <span class="whitespace-nowrap">{{ 'shifts.freeDaysAfter' | t }}</span>
@@ -247,8 +255,15 @@ function emptyWeekdays(): WeekdayForm[] {
                     max="5"
                     [value]="form.weekdays[day.value].free_days_after_shift"
                     (input)="onFreeDaysAfterShiftChange(day.value, $event)"
+                    [attr.aria-invalid]="!!freeDaysError(form.weekdays[day.value].free_days_after_shift)"
+                    [class.!border-error-600]="freeDaysError(form.weekdays[day.value].free_days_after_shift)"
                     class="w-16 h-9 rounded border border-gray-300 px-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
                   />
+                </div>
+                <div class="w-full">
+                  <app-number-error [error]="staffingError(form.weekdays[day.value].min_employees)" [label]="'shifts.min' | t" />
+                  <app-number-error [error]="staffingError(form.weekdays[day.value].max_employees)" [label]="'shifts.max' | t" />
+                  <app-number-error [error]="freeDaysError(form.weekdays[day.value].free_days_after_shift)" [label]="'shifts.freeDaysAfter' | t" />
                 </div>
               }
             </div>
@@ -333,8 +348,7 @@ export class ShiftFormComponent implements OnInit, DirtyAware {
   }
 
   onBreakChange(value: string | number): void {
-    const minutes = typeof value === 'string' ? parseInt(value, 10) : value;
-    this.form.breakMinutes = Number.isFinite(minutes) ? Math.min(Math.max(minutes, 0), 240) : 0;
+    this.form.breakMinutes = typedNumber(value, 0);
   }
 
   onTimeChange(weekday: number, field: 'start_time' | 'end_time', value: string | number): void {
@@ -357,19 +371,52 @@ export class ShiftFormComponent implements OnInit, DirtyAware {
     return wd.enabled && sameTimes(wd);
   }
 
+  get breakError() {
+    return numberError(this.form.breakMinutes, { min: 0, max: 240 });
+  }
+
+  staffingError(value: number | null) {
+    return numberError(value, { min: 0 });
+  }
+
+  freeDaysError(value: number) {
+    return numberError(value, { min: 0, max: 5 });
+  }
+
+  /** A number somewhere on the form that would not be saved as typed. */
+  private hasNumberError(): boolean {
+    return (
+      !!this.breakError ||
+      this.form.weekdays.some(
+        (wd) =>
+          wd.enabled &&
+          !!(this.staffingError(wd.min_employees) || this.staffingError(wd.max_employees) || this.freeDaysError(wd.free_days_after_shift)),
+      )
+    );
+  }
+
   onMinEmployeesChange(weekday: number, event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.form.weekdays[weekday].min_employees = val === '' ? 1 : Math.max(0, parseInt(val, 10) || 0);
+    const input = event.target as HTMLInputElement;
+    // Half-typed ("-"): the browser reports '' — not the same as a cleared field.
+    if (input.validity?.badInput) return;
+    const val = input.value;
+    this.form.weekdays[weekday].min_employees = typedNumber(val, 1);
   }
 
   onMaxEmployeesChange(weekday: number, event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.form.weekdays[weekday].max_employees = val === '' ? null : Math.max(0, parseInt(val, 10) || 0);
+    const input = event.target as HTMLInputElement;
+    // Half-typed ("-"): the browser reports '' — not the same as a cleared field.
+    if (input.validity?.badInput) return;
+    const val = input.value;
+    this.form.weekdays[weekday].max_employees = typedNumber(val, null);
   }
 
   onFreeDaysAfterShiftChange(weekday: number, event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.form.weekdays[weekday].free_days_after_shift = val === '' ? 0 : Math.min(5, Math.max(0, parseInt(val, 10) || 0));
+    const input = event.target as HTMLInputElement;
+    // Half-typed ("-"): the browser reports '' — not the same as a cleared field.
+    if (input.validity?.badInput) return;
+    const val = input.value;
+    this.form.weekdays[weekday].free_days_after_shift = typedNumber(val, 0);
   }
 
   save(): void {
@@ -383,6 +430,10 @@ export class ShiftFormComponent implements OnInit, DirtyAware {
     // sees which weekday is wrong instead of a failed request.
     if (this.form.weekdays.some((_, i) => this.weekdayTimeInvalid(i))) {
       this.error = this.translations.t('shifts.equalTimesError');
+      return;
+    }
+    if (this.hasNumberError()) {
+      this.error = this.translations.t('form.fixFields');
       return;
     }
 

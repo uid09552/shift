@@ -5,6 +5,8 @@ import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { DemandService } from '../../../shared/services/demand.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { NumberErrorComponent } from '../../../shared/components/form/number/number-error.component';
+import { numberError, typedNumber } from '../../../shared/components/form/number/number-rules';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -16,7 +18,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 @Component({
   selector: 'app-demand-editor',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [NumberErrorComponent, CommonModule, FormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <section class="mb-5" data-testid="demand-editor" aria-labelledby="demand-title">
@@ -48,6 +50,8 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
                       [attr.aria-label]="'demand.cellLabel' | t: { day: weekdayName(row.weekday), from: pad(h), to: pad(h + 1) }"
                       [attr.data-testid]="'demand-' + row.weekday + '-' + h"
                       class="h-7 w-9 rounded border border-gray-200 bg-transparent px-0 text-center text-xs tabular-nums text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90"
+                      [attr.aria-invalid]="!!cellError(row.hours[h])"
+                      [class.!border-error-600]="cellError(row.hours[h])"
                       [class.bg-brand-50]="row.hours[h] > 0"
                       [class.dark:bg-brand-500/10]="row.hours[h] > 0"
                     />
@@ -59,6 +63,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
           </tbody>
         </table>
       </div>
+      <app-number-error [error]="firstError" />
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" (click)="copyMonday()" data-testid="demand-copy-monday"
           class="px-3 py-1.5 text-xs font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
@@ -68,7 +73,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
           class="px-3 py-1.5 text-xs font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
           {{ 'demand.clear' | t }}
         </button>
-        <button type="button" (click)="save()" [disabled]="saving" data-testid="demand-save"
+        <button type="button" (click)="save()" [disabled]="saving || !!firstError" data-testid="demand-save"
           class="rounded-[20px] bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">
           {{ 'demand.save' | t }}
         </button>
@@ -119,9 +124,22 @@ export class DemandEditorComponent implements OnInit {
   }
 
   set(weekday: number, hour: number, value: unknown): void {
-    const n = Math.round(Number(value));
-    this.rows[weekday].hours[hour] = Number.isFinite(n) ? Math.min(Math.max(n, 0), 99) : 0;
+    this.rows[weekday].hours[hour] = typedNumber(value as string | number | null, 0);
     this.message = null;
+  }
+
+  cellError(value: number) {
+    return numberError(value, { min: 0, max: 99 });
+  }
+
+  get firstError() {
+    for (const row of this.rows) {
+      for (const value of row.hours) {
+        const error = this.cellError(value);
+        if (error) return error;
+      }
+    }
+    return null;
   }
 
   copyMonday(): void {
@@ -133,6 +151,7 @@ export class DemandEditorComponent implements OnInit {
   }
 
   save(): void {
+    if (this.firstError) return;
     this.saving = true;
     this.demand.save(this.workstationId, this.rows.filter((r) => r.hours.some((h) => h > 0))).subscribe({
       next: () => {

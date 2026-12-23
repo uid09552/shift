@@ -69,6 +69,9 @@ export class InputFieldComponent {
 
   onInput(event: Event) {
     const input = event.target as HTMLInputElement;
-    this.valueChange.emit(this.type === 'number' ? +input.value : input.value);
+    // Half-typed ("-"): the browser reports '' — wait for the number.
+    if (input.validity?.badInput) return;
+    // An emptied number field is '' (not set), not 0.
+    this.valueChange.emit(this.type === 'number' && input.value !== '' ? +input.value : input.value);
   }
 }
