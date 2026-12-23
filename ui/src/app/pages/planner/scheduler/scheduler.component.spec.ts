@@ -7,6 +7,7 @@ import { SchedulerComponent } from './scheduler.component';
 import { SchedulerStore } from './scheduler.store';
 import { ProposalTabComponent } from './proposal-tab/proposal-tab.component';
 import { By } from '@angular/platform-browser';
+import { ALL_EMPLOYEES } from '../../../shared/services/employee.service';
 import { UndoService } from '../../../shared/services/undo.service';
 
 /** Real services, fake backend; requests the test does not care about stay unanswered. */
@@ -32,6 +33,10 @@ describe('SchedulerComponent', () => {
     pending('/employees').forEach((r) => r.flush(null, { status: 0, statusText: '' }));
     fixture.detectChanges();
     expect(query('[data-testid="load-error"]')?.textContent).toContain('could not be loaded');
+  });
+
+  it('loads every employee, since "Select all" plans exactly those it lists', () => {
+    expect(pending('/employees').map((r) => r.request.params.get('limit'))).toEqual([String(ALL_EMPLOYEES)]);
   });
 
   it('loads everything again on retry', () => {
