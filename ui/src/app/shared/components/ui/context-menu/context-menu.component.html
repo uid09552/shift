@@ -1,12 +1,26 @@
 @if (state) {
   <div
     #menuRef
-    class="fixed z-99999 min-w-[200px] max-h-[80vh] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1.5 shadow-overlay dark:border-gray-700 dark:bg-gray-dark"
+    class="fixed z-99999 min-w-[200px] max-h-[calc(100vh-16px)] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1.5 shadow-overlay dark:border-gray-700 dark:bg-gray-dark"
     [style.left.px]="state.x"
     [style.top.px]="state.y"
     role="menu"
   >
-    @for (item of state.items; track $index) {
+    @if (submenu) {
+      <!-- stopPropagation: the list is replaced under the pointer, which must not count as a click elsewhere -->
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="context-menu-back"
+        (mousedown)="$event.stopPropagation()"
+        (click)="show(null)"
+        class="flex w-full items-center gap-2.5 border-b border-gray-200 px-4 py-2 text-left text-sm font-bold text-gray-900 hover:bg-gray-50 dark:border-gray-700 dark:text-white/90 dark:hover:bg-white/[0.05]"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+        <span class="sr-only">{{ 'common.back' | t }}: </span>{{ submenu.label }}
+      </button>
+    }
+    @for (item of items; track item) {
       @if (item.separator) {
         <div class="my-1 border-t border-gray-100 dark:border-gray-800" role="separator"></div>
       } @else if (item.heading) {
@@ -19,7 +33,8 @@
           role="menuitem"
           [disabled]="item.disabled"
           [attr.data-testid]="item.testId"
-          (click)="runAction(item.action)"
+          (click)="choose(item)"
+          [attr.aria-haspopup]="item.children ? 'menu' : null"
           class="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50"
           [class.text-gray-700]="!item.danger"
           [class.dark:text-gray-300]="!item.danger"
@@ -77,6 +92,9 @@
           <span class="flex-1">{{ item.label }}</span>
           @if (item.hint) {
             <span class="text-[11px] font-normal text-gray-400 dark:text-gray-500">{{ item.hint }}</span>
+          }
+          @if (item.children) {
+            <svg class="shrink-0 text-gray-500" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           }
           @if (item.active) {
             <svg

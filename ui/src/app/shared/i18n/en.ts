@@ -41,6 +41,7 @@ export const en = {
   'common.downloadFailed': 'The download failed.',
   'common.search': 'Search',
   'common.loading': 'Loading…',
+  'common.back': 'Back',
   'common.none': 'None',
   'common.all': 'All',
   'common.yes': 'Yes',

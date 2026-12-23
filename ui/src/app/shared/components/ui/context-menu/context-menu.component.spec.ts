@@ -17,4 +17,26 @@ describe('ContextMenuComponent', () => {
     TestBed.inject(ContextMenuService).close();
     fixture.nativeElement.remove();
   });
+
+  it('opens a sub menu in place, goes back, and runs what is chosen there', () => {
+    const fixture = TestBed.createComponent(ContextMenuComponent);
+    const chosen: string[] = [];
+    TestBed.inject(ContextMenuService).open(new MouseEvent('contextmenu'), [
+      { label: 'Workstation', testId: 'parent', children: [{ label: 'Ward A', testId: 'child', action: () => chosen.push('a') }] },
+    ]);
+    fixture.detectChanges();
+    const click = (id: string) => {
+      (fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+
+    click('parent');
+    expect(fixture.nativeElement.querySelector('[data-testid="child"]')).not.toBeNull();
+    click('context-menu-back');
+    expect(fixture.nativeElement.querySelector('[data-testid="child"]')).toBeNull();
+    click('parent');
+    click('child');
+    expect(chosen).toEqual(['a']);
+    expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeNull();
+  });
 });

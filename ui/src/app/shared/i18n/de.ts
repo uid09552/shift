@@ -40,6 +40,7 @@ export const de: Record<TranslationKey, string> = {
   'common.downloadFailed': 'Der Download ist fehlgeschlagen.',
   'common.search': 'Suchen',
   'common.loading': 'Wird geladen…',
+  'common.back': 'Zurück',
   'common.none': 'Keine',
   'common.all': 'Alle',
   'common.yes': 'Ja',

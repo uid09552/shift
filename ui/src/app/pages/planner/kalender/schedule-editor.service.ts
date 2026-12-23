@@ -59,17 +59,13 @@ export class ScheduleEditor {
     const t = (key: string) => this.t.t(key);
     const items: ContextMenuItem[] = [];
 
-    const shiftItems = (heading: string): void => {
-      items.push({ label: heading, heading: true });
-      for (const shift of this.store.shifts) {
-        items.push({
-          label: `${shift.short_name} – ${shift.name}`,
-          color: shift.color,
-          active: plan?.shift_id === shift.id,
-          action: () => this.setShift(employeeId, day, shift.id),
-        });
-      }
-    };
+    const shiftItems = (): ContextMenuItem[] =>
+      this.store.shifts.map((shift) => ({
+        label: `${shift.short_name} – ${shift.name}`,
+        color: shift.color,
+        active: plan?.shift_id === shift.id,
+        action: () => this.setShift(employeeId, day, shift.id),
+      }));
 
     if (this.swap.canRequest(employeeId, plan)) {
       items.push(
@@ -92,7 +88,7 @@ export class ScheduleEditor {
     }
 
     if (!plan) {
-      shiftItems(t('schedule.assignShift'));
+      items.push({ label: t('schedule.assignShift'), heading: true }, ...shiftItems());
     } else if (plan.is_present) {
       if (plan.shift_id) {
         items.push(
@@ -101,27 +97,42 @@ export class ScheduleEditor {
           { label: '', separator: true },
         );
       }
-      shiftItems(t('schedule.changeShift'));
-      items.push({ label: '', separator: true }, { label: t('common.workstation'), heading: true });
-      for (const ws of this.store.workstations) {
+      // Sub menus: every shift and station listed at once outgrew the window.
+      const stations: ContextMenuItem[] = this.store.workstations.map((ws) => {
         // A closed station stays listed (it may be the current one) but cannot be picked.
         const current = plan.workstation_id === ws.id;
         const closed = this.store.isClosed(ws, day);
-        items.push({
+        return {
           label: ws.name,
           icon: 'workstation',
           active: current,
           disabled: closed && !current,
           hint: closed ? t('schedule.workstationClosed') : undefined,
           action: () => this.setWorkstation(employeeId, day, ws.id),
-        });
-      }
-      items.push({
+        };
+      });
+      stations.push({
         label: t('common.none'),
         icon: 'ban',
         active: !plan.workstation_id,
         action: () => this.setWorkstation(employeeId, day, null),
       });
+      items.push(
+        {
+          label: t('schedule.changeShift'),
+          icon: 'shift',
+          hint: this.store.shifts.find((s) => s.id === plan.shift_id)?.short_name,
+          testId: 'cell-menu-shift',
+          children: shiftItems(),
+        },
+        {
+          label: t('common.workstation'),
+          icon: 'workstation',
+          hint: this.store.workstations.find((w) => w.id === plan.workstation_id)?.name ?? t('common.none'),
+          testId: 'cell-menu-workstation',
+          children: stations,
+        },
+      );
     }
 
     if (plan) {
