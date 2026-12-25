@@ -1,3 +1,5 @@
+import { NumberErrorComponent } from '../../../shared/components/form/number/number-error.component';
+import { NumberError, numberError } from '../../../shared/components/form/number/number-rules';
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -36,7 +38,7 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
 @Component({
   selector: 'app-wish-settings',
   standalone: true,
-  imports: [
+  imports: [NumberErrorComponent, 
     SkeletonComponent,
     CommonModule,
     FormsModule,
@@ -141,6 +143,8 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
               <input
                 id="windowStart"
                 type="date"
+                [attr.aria-invalid]="!!windowError"
+                [class.!border-error-600]="windowError"
                 [ngModel]="form.window_start"
                 (ngModelChange)="onWindowChange('window_start', $event)"
                 [max]="form.window_end || ''"
@@ -154,6 +158,8 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
               <input
                 id="windowEnd"
                 type="date"
+                [attr.aria-invalid]="!!windowError"
+                [class.!border-error-600]="windowError"
                 [ngModel]="form.window_end"
                 (ngModelChange)="onWindowChange('window_end', $event)"
                 [min]="form.window_start || ''"
@@ -162,6 +168,9 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
               />
               <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ 'wishSettings.windowEndHint' | t }}</p>
             </div>
+            @if (windowError; as key) {
+              <p class="text-xs text-error-600 dark:text-error-400 sm:col-span-2" role="alert" data-testid="wish-window-error">{{ key | t }}</p>
+            }
           </div>
 
           <!-- What employees will see, in one sentence -->
@@ -212,6 +221,7 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
                   [max]="maxInterval"
                   [(ngModel)]="schedule.interval"
                   [disabled]="!canEdit"
+                  [attr.aria-invalid]="!!intervalError"
                   [class]="inputClass + ' !w-24'"
                 />
                 <select [(ngModel)]="schedule.unit" [disabled]="!canEdit" [class]="inputClass" data-testid="wish-schedule-unit">
@@ -220,6 +230,7 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
                   }
                 </select>
               </div>
+              <app-number-error [error]="intervalError" />
             </div>
 
             @if (schedule.unit === 'weeks') {
@@ -235,19 +246,24 @@ const MAX_INTERVAL: Record<ScheduleUnit, number> = { days: 365, weeks: 52, month
             @if (schedule.unit === 'months') {
               <div>
                 <app-label for="scheduleDom" className="mb-1.5">{{ 'wishSettings.schedule.dayOfMonth' | t }}</app-label>
-                <input id="scheduleDom" type="number" min="1" max="31" [(ngModel)]="schedule.day_of_month" [disabled]="!canEdit" [class]="inputClass" />
+                <input id="scheduleDom" type="number" min="1" max="31" [(ngModel)]="schedule.day_of_month" [disabled]="!canEdit" [class]="inputClass" [attr.aria-invalid]="!!dayError" />
+                <app-number-error [error]="dayError" />
                 <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ 'wishSettings.schedule.dayOfMonthHint' | t }}</p>
               </div>
             }
 
             <div>
               <app-label for="scheduleTime" className="mb-1.5">{{ 'wishSettings.schedule.time' | t }}</app-label>
-              <input id="scheduleTime" type="time" [(ngModel)]="schedule.time" [disabled]="!canEdit" [class]="inputClass" />
+              <input id="scheduleTime" type="time" [(ngModel)]="schedule.time" [disabled]="!canEdit" [class]="inputClass" [attr.aria-invalid]="!schedule.time" />
+              @if (!schedule.time) {
+                <p class="mt-1 text-xs text-error-600 dark:text-error-400" role="alert">{{ 'form.required' | t }}</p>
+              }
             </div>
 
             <div>
               <app-label for="scheduleOpenDays" className="mb-1.5">{{ 'wishSettings.schedule.openDays' | t }}</app-label>
-              <input id="scheduleOpenDays" type="number" min="1" max="366" [(ngModel)]="schedule.open_days" [disabled]="!canEdit" [class]="inputClass" />
+              <input id="scheduleOpenDays" type="number" min="1" max="366" [(ngModel)]="schedule.open_days" [disabled]="!canEdit" [class]="inputClass" [attr.aria-invalid]="!!openDaysError" />
+              <app-number-error [error]="openDaysError" />
               <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ 'wishSettings.schedule.openDaysHint' | t }}</p>
             </div>
 
@@ -380,27 +396,29 @@ export class WishSettingsComponent implements OnInit {
     this.form[field] = value === '' ? null : value;
   }
 
+  /** Said under the window's two dates, as soon as it is true. */
+  get windowError(): string | null {
+    const { mode, window_start: from, window_end: to } = this.form;
+    if (mode === 'date_range' && (!from || !to)) return 'wishSettings.windowRequired';
+    return from && to && from > to ? 'wishSettings.windowInverted' : null;
+  }
+
+  get intervalError(): NumberError | null {
+    return numberError(this.schedule.interval ?? NaN, { min: 1, max: this.maxInterval });
+  }
+
+  get dayError(): NumberError | null {
+    return numberError(this.schedule.day_of_month ?? NaN, { min: 1, max: 31 });
+  }
+
+  get openDaysError(): NumberError | null {
+    return numberError(this.schedule.open_days ?? NaN, { min: 1, max: 366 });
+  }
+
   save(): void {
-    if (this.form.mode === 'date_range' && (!this.form.window_start || !this.form.window_end)) {
-      this.showMessage('wishSettings.windowRequired', 'error');
-      return;
-    }
-    if (
-      this.form.window_start &&
-      this.form.window_end &&
-      this.form.window_start > this.form.window_end
-    ) {
-      this.showMessage('wishSettings.windowInverted', 'error');
-      return;
-    }
     const s = this.schedule;
-    if (
-      !Number.isInteger(s.interval) || s.interval < 1 || s.interval > this.maxInterval ||
-      !Number.isInteger(s.open_days) || s.open_days < 1 || s.open_days > 366 ||
-      !Number.isInteger(s.day_of_month) || s.day_of_month < 1 || s.day_of_month > 31 ||
-      !s.time
-    ) {
-      this.showMessage('wishSettings.schedule.invalid', 'error');
+    if (this.windowError || this.intervalError || this.dayError || this.openDaysError || !s.time) {
+      this.showMessage('form.fixMarkedFields', 'error');
       return;
     }
 

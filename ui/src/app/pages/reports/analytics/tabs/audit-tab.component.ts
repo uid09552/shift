@@ -27,7 +27,7 @@ const TOP_ACTIONS = 6;
         <app-kpi-tile testId="audit-top" label="analytics.audit.kpiTop" [value]="v.topAction" />
       </div>
       <div class="mt-3 grid gap-3 xl:grid-cols-2">
-        <app-chart-card testId="audit-trend" title="analytics.audit.trend" [summary]="v.trendSummary" [option]="v.trend" [empty]="!v.total" (chartClick)="selectSeries('action', v.actionKeys, v.actionKeys, $event)" />
+        <app-chart-card testId="audit-trend" title="analytics.audit.trend" [summary]="v.trendSummary" [option]="v.trend" [empty]="!v.total" (chartClick)="selectSeries('action', v.actionKeys, v.actionNames, $event)" />
         <app-chart-card testId="audit-actors" title="analytics.audit.byActor" [summary]="v.actorSummary" [option]="v.byActor" [empty]="!v.total" (chartClick)="select('actor', v.actorKeys, $event)" />
         <app-chart-card testId="audit-entities" title="analytics.audit.byEntity" [summary]="v.entitySummary" [option]="v.byEntity" [empty]="!v.total" (chartClick)="select('entity', v.entityKeys, $event)" />
         <app-chart-card testId="audit-actions" title="analytics.audit.byAction" [summary]="v.actionSummary" [option]="v.byAction" [empty]="!v.total" (chartClick)="select('action', v.allActionKeys, $event)" />
@@ -48,8 +48,8 @@ const TOP_ACTIONS = 6;
 export class AuditTabComponent extends TabBase {
   readonly columns = computed<TableColumn<AuditActivityGroup>[]>(() => [
     { key: 'day', label: 'analytics.col.date', value: (g) => g.day },
-    { key: 'action', label: 'analytics.dim.action', value: (g) => g.action, link: (g) => this.logLink(g) },
-    { key: 'entity', label: 'analytics.dim.entity', value: (g) => g.entity_type },
+    { key: 'action', label: 'analytics.dim.action', value: (g) => this.labels().value('action', g.action), link: (g) => this.logLink(g) },
+    { key: 'entity', label: 'analytics.dim.entity', value: (g) => this.labels().value('entity', g.entity_type ?? '') },
     { key: 'actor', label: 'analytics.dim.actor', value: (g) => g.actor },
     { key: 'count', label: 'analytics.col.count', value: (g) => g.count, numeric: true },
   ]);
@@ -81,7 +81,7 @@ export class AuditTabComponent extends TabBase {
     const series = actionKeys.map((a) => ({
       type: 'bar',
       stack: 'audit',
-      name: a,
+      name: this.labels().value('action', a),
       data: timeBuckets.map((b) => byAction.byActionOverTime.get(a)?.get(b) ?? 0),
     }));
     if (others.length) {
@@ -103,8 +103,9 @@ export class AuditTabComponent extends TabBase {
       groups: shown,
       total: all.total,
       actors: all.byActor.size,
-      topAction: top ? `${top[0]} (${top[1]})` : '—',
+      topAction: top ? `${this.labels().value('action', top[0])} (${top[1]})` : '—',
       actionKeys,
+      actionNames: actionKeys.map((a) => this.labels().value('action', a)),
       allActionKeys,
       actorKeys,
       entityKeys,
@@ -119,10 +120,10 @@ export class AuditTabComponent extends TabBase {
       trendSummary: this.t('analytics.audit.trendSummary', { total: byAction.total, actions: allActions.length }),
       byActor: categoryBars(`audit-actors_${this.fileStem()}`, actorKeys, emphasise(actors.map(([, n]) => n), actorKeys, this.selected('actor')), { horizontal: true }),
       actorSummary: actors.slice(0, 3).map(([a, n]) => `${a} ${n}`).join(', '),
-      byEntity: categoryBars(`audit-entities_${this.fileStem()}`, entityKeys, emphasise(entities.map(([, n]) => n), entityKeys, this.selected('entity'))),
-      entitySummary: entities.slice(0, 3).map(([e, n]) => `${e} ${n}`).join(', '),
-      byAction: categoryBars(`audit-actions_${this.fileStem()}`, allActionKeys, emphasise(allActions.slice(0, 15).map(([, n]) => n), allActionKeys, this.selected('action')), { horizontal: true }),
-      actionSummary: allActions.slice(0, 3).map(([a, n]) => `${a} ${n}`).join(', '),
+      byEntity: categoryBars(`audit-entities_${this.fileStem()}`, entityKeys.map((e) => this.labels().value('entity', e)), emphasise(entities.map(([, n]) => n), entityKeys, this.selected('entity'))),
+      entitySummary: entities.slice(0, 3).map(([e, n]) => `${this.labels().value('entity', e)} ${n}`).join(', '),
+      byAction: categoryBars(`audit-actions_${this.fileStem()}`, allActionKeys.map((a) => this.labels().value('action', a)), emphasise(allActions.slice(0, 15).map(([, n]) => n), allActionKeys, this.selected('action')), { horizontal: true }),
+      actionSummary: allActions.slice(0, 3).map(([a, n]) => `${this.labels().value('action', a)} ${n}`).join(', '),
     };
   });
 }

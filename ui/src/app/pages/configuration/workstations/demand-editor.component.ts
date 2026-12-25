@@ -25,13 +25,13 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       <h3 id="demand-title" class="text-sm font-medium text-gray-700 dark:text-gray-400">{{ 'demand.title' | t }}</h3>
       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ 'demand.hint' | t }}</p>
       <div class="mt-3 overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
-        <table class="min-w-max border-collapse text-xs">
+        <table class="w-full border-collapse text-xs">
           <caption class="sr-only">{{ 'demand.caption' | t }}</caption>
           <thead>
             <tr class="bg-gray-50 dark:bg-white/[0.03]">
               <th scope="col" class="sticky left-0 bg-gray-50 px-2 py-1.5 text-left font-medium text-gray-600 dark:bg-gray-900 dark:text-gray-400">{{ 'demand.weekday' | t }}</th>
               @for (h of hours; track h) {
-                <th scope="col" class="w-9 px-0.5 py-1.5 text-center font-mono font-normal text-gray-500 dark:text-gray-400">{{ pad(h) }}</th>
+                <th scope="col" class="w-8 px-px py-1.5 text-center font-mono font-normal text-gray-500 dark:text-gray-400">{{ pad(h) }}</th>
               }
               <th scope="col" class="px-2 py-1.5 text-right font-medium text-gray-600 dark:text-gray-400">{{ 'demand.total' | t }}</th>
             </tr>
@@ -41,7 +41,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
               <tr class="border-t border-gray-100 dark:border-white/[0.05]">
                 <th scope="row" class="sticky left-0 bg-white px-2 py-1 text-left font-medium text-gray-700 dark:bg-gray-900 dark:text-gray-300">{{ weekdayName(row.weekday) }}</th>
                 @for (h of hours; track h) {
-                  <td class="px-0.5 py-1">
+                  <td class="px-px py-1">
                     <input
                       type="number" min="0" max="99" inputmode="numeric"
                       [ngModel]="row.hours[h] || null"
@@ -49,7 +49,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
                       [ngModelOptions]="{ standalone: true }"
                       [attr.aria-label]="'demand.cellLabel' | t: { day: weekdayName(row.weekday), from: pad(h), to: pad(h + 1) }"
                       [attr.data-testid]="'demand-' + row.weekday + '-' + h"
-                      class="h-7 w-9 rounded border border-gray-200 bg-transparent px-0 text-center text-xs tabular-nums text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90"
+                      class="h-7 w-8 rounded border border-gray-200 bg-transparent px-0 text-center text-xs tabular-nums text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90"
                       [attr.aria-invalid]="!!cellError(row.hours[h])"
                       [class.!border-error-600]="cellError(row.hours[h])"
                       [class.bg-brand-50]="row.hours[h] > 0"

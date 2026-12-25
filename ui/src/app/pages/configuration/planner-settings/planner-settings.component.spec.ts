@@ -290,3 +290,28 @@ describe('PlannerSettingsComponent: automatic planning', () => {
     expect(body['auto_plan_start_date']).toBe('2026-11-02');
   });
 });
+
+describe('PlannerSettingsComponent: a value out of range', () => {
+  it('is said at the field, and nothing is saved', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(PlannerSettingsComponent);
+    fixture.detectChanges();
+    const values = USE_CASE_TEMPLATES[0].values;
+    http
+      .expectOne((r) => r.url.endsWith('/planner-settings'))
+      .flush({ ...fixture.componentInstance.form, ...values, labor_law_profile: 'arbzg_de' });
+    fixture.componentInstance.expert = true;
+    fixture.componentInstance.form.min_free_sundays_per_year = 99;
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    (element.querySelector('[data-testid="planner-settings-save"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    http.expectNone((r) => r.method === 'PUT');
+    const field = element.querySelector('[data-testid="planner-settings-free-sundays"]')!;
+    expect(field.querySelector('input')!.getAttribute('aria-invalid')).toBe('true');
+    expect(field.querySelector('[data-testid="number-error"]')).not.toBeNull();
+  });
+});

@@ -2,6 +2,7 @@ import { ApplicationConfig, ErrorHandler, LOCALE_ID, provideZoneChangeDetection 
 import { registerLocaleData } from '@angular/common';
 import localeDe from '@angular/common/locales/de';
 import { provideRouter, TitleStrategy } from '@angular/router';
+import { serverTextInterceptor } from './shared/http/server-text.interceptor';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
@@ -20,7 +21,7 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
     // A change to a published roster that needs a reason asks for one and retries.
-    provideHttpClient(withXhr(), withInterceptors([reasonRequiredInterceptor])),
+    provideHttpClient(withXhr(), withInterceptors([reasonRequiredInterceptor, serverTextInterceptor])),
     provideAnimationsAsync(),
     // Errors Angular catches itself go to Grafana Faro (see src/faro.ts).
     { provide: ErrorHandler, useClass: FaroErrorHandler },

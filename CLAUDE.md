@@ -539,6 +539,14 @@ backend/
 - Dialogs trap and return focus (`shared/a11y/focus-trap.directive.ts`); axe-core
   checks key pages in both themes in `ui/src/app/a11y.spec.ts`
 
+### Server text in the UI
+- The server answers in English. `ui/src/app/shared/i18n/server-messages.de.ts` holds the
+  German for every error message and open-shift reason, keyed by the Rust template;
+  `serverTextInterceptor` translates error bodies, the `serverText` pipe the reasons
+- `ui/scripts/server-messages-lint.mjs` (`npm run lint:messages`, part of `prebuild`) fails on a
+  new server message without German, and on an audit action or item type without a name
+  in `en.ts` / `de.ts`
+
 ### Feature toggles
 - Optional modules can be switched off per tenant so the menu keeps to what is needed
   (`/feature-flags`, Configuration → Features; everyone reads, `shift-admin` writes,

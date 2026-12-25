@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../../shared/components/ui/confirm-dialog/confirm-dialog.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -210,11 +211,19 @@ describe('LeaveComponent', () => {
       expect(query('[data-testid="leave-revoke-r1"]')).not.toBeNull('and it can be taken back');
     });
 
-    it('rejects, and revokes approved leave that has not ended', () => {
+    it('rejects only after asking, and revokes approved leave that has not ended', async () => {
       const future = '2099-01-10';
       openPlanner([leave({ id: 'r2', status: 'approved', start_date: future, end_date: future }), leave()]);
 
+      const confirm = TestBed.inject(ConfirmDialogService);
       click('leave-reject-r1');
+      confirm.respond(false);
+      await Promise.resolve();
+      http.expectNone('/api/v1/leave-requests/r1/reject');
+
+      click('leave-reject-r1');
+      confirm.respond(true);
+      await Promise.resolve();
       http.expectOne((r) => r.url === '/api/v1/leave-requests/r1/reject').flush(leave({ status: 'rejected' }));
       fixture.detectChanges();
       expect(query('[data-testid="leave-status-r1"]')?.textContent?.trim()).toBe(i18n.t('leave.status.rejected'));

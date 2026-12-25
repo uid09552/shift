@@ -40,6 +40,10 @@ export class AnalyticsLabels {
         return this.fmt.weekday(+value);
       case 'month':
         return this.fmt.month(value);
+      case 'action':
+        return this.translated(`auditLog.action.${value}`, value);
+      case 'entity':
+        return this.translated(`auditLog.entity.${value}`, value);
       case 'absence':
         return this.translated(`analytics.absence.${value}`, value);
       case 'source':

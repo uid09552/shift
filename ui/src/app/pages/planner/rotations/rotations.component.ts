@@ -89,6 +89,9 @@ import { PatternIssue, checkPattern, formatSequence, parseSequence } from './rot
             @if (editError) {
               <p class="text-sm text-error-600 dark:text-error-400" role="alert">{{ editError }}</p>
             }
+            @if (saveMissing; as key) {
+              <p class="text-right text-xs text-gray-500 dark:text-gray-400" data-testid="rotation-save-missing">{{ key | t }}</p>
+            }
             <div class="flex items-center justify-end gap-2">
               <button type="button" (click)="cancelEdit()"
                 class="px-3 py-1.5 text-sm font-medium rounded-[20px] border-2 border-brand-500 text-brand-500 hover:border-brand-700 hover:bg-brand-50 hover:text-brand-700 dark:border-brand-400 dark:text-brand-400 dark:hover:border-brand-300 dark:hover:bg-gray-800 dark:hover:text-brand-300">
@@ -376,6 +379,13 @@ export class RotationsComponent implements OnInit {
     this.editSlots = parsed.slots;
     this.editUnknown = parsed.unknown;
     this.editIssues = this.settings ? checkPattern(parsed.slots, this.shifts, this.settings) : [];
+  }
+
+  /** Why the pattern cannot be saved yet. */
+  get saveMissing(): string | null {
+    if (!this.editName.trim()) return 'rotations.missing.name';
+    if (!this.editSlots.length) return 'rotations.missing.days';
+    return this.editUnknown.length ? 'rotations.missing.codes' : null;
   }
 
   savePattern(): void {

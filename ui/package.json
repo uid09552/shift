@@ -4,11 +4,12 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve ",
-    "prebuild": "node scripts/design-lint.mjs",
+    "prebuild": "node scripts/design-lint.mjs && node scripts/server-messages-lint.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "lint:design": "node scripts/design-lint.mjs"
+    "lint:design": "node scripts/design-lint.mjs",
+    "lint:messages": "node scripts/server-messages-lint.mjs"
   },
   "private": true,
   "license": "Apache-2.0",

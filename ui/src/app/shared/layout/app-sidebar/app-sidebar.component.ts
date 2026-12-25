@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, ElementRef, inject, QueryList, ViewChildren, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, ElementRef, HostListener, inject, QueryList, ViewChildren, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { SidebarService } from '../../services/sidebar.service';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { SafeHtmlPipe } from '../../pipe/safe-html.pipe';
 import { SidebarWidgetComponent } from './app-sidebar-widget.component';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { combineLatest, Subscription } from 'rxjs';
+import { combineLatest, distinctUntilChanged, skip, Subscription } from 'rxjs';
+import { focusableIn } from '../../a11y/focus-trap.directive';
 import { UserService } from '../../services/user.service';
 import { NAV_ITEMS, NavItem } from './nav-items';
 import { FeatureService } from '../../services/feature.service';
@@ -60,7 +61,16 @@ export class AppSidebarComponent {
     this.isHovered$ = this.sidebarService.isHovered$;
   }
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private mobileOpen = false;
+  private returnFocus: HTMLElement | null = null;
+
   ngOnInit() {
+    this.subscription.add(
+      this.sidebarService.isMobileOpen$
+        .pipe(distinctUntilChanged(), skip(1))
+        .subscribe((open) => this.onMobileOpen(open)),
+    );
     // Subscribe to router events
     this.subscription.add(
       this.router.events.subscribe(event => {
@@ -102,6 +112,43 @@ export class AppSidebarComponent {
     );
     // Initial load
     this.setActiveMenuFromRoute(this.router.url);
+  }
+
+  /**
+   * The phone menu covers the page, so it holds focus like a dialog: Tab wraps
+   * inside it, Escape closes it, and focus goes back to where it was.
+   */
+  @HostListener('keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (!this.mobileOpen) return;
+    if (event.key === 'Escape') {
+      this.sidebarService.setMobileOpen(false);
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const items = focusableIn(this.host.nativeElement);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  private onMobileOpen(open: boolean): void {
+    this.mobileOpen = open;
+    if (open) {
+      this.returnFocus = document.activeElement as HTMLElement | null;
+      // After the menu has rendered its links.
+      setTimeout(() => focusableIn(this.host.nativeElement)[0]?.focus());
+    } else {
+      const active = document.activeElement;
+      if (!active || active === document.body || this.host.nativeElement.contains(active)) this.returnFocus?.focus();
+    }
   }
 
   ngOnDestroy() {
