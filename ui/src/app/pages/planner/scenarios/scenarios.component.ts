@@ -160,6 +160,11 @@ export function shortfalls(message: string | null | undefined): number {
           </button>
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ 'scenarios.safe' | t }}</p>
         </div>
+        @if (missing.length) {
+          <ul class="mt-2 list-disc pl-4 text-xs text-gray-500 dark:text-gray-400" data-testid="scenario-missing">
+            @for (key of missing; track key) { <li>{{ key | t }}</li> }
+          </ul>
+        }
       </form>
 
       <section class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] xl:col-span-2" aria-labelledby="scenario-results-title">
@@ -248,6 +253,15 @@ export class ScenariosComponent implements OnInit, OnDestroy {
 
   get canRun(): boolean {
     return !!this.name.trim() && !!this.startDate && !!this.endDate && this.endDate >= this.startDate && overrideCount(this.overrides) > 0;
+  }
+
+  /** What still has to be filled in before the scenario can be calculated. */
+  get missing(): string[] {
+    const missing: string[] = [];
+    if (!this.name.trim()) missing.push('scenarios.missing.name');
+    if (!this.startDate || !this.endDate || this.endDate < this.startDate) missing.push('scenarios.missing.period');
+    if (overrideCount(this.overrides) === 0) missing.push('scenarios.missing.change');
+    return missing;
   }
 
   gaps(r: OptimizedShiftResultResponse): number {

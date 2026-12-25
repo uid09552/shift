@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../../shared/components/ui/confirm-dialog/confirm-dialog.service';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -117,6 +118,7 @@ export class LeaveComponent implements OnInit {
     private employeeService: EmployeeService,
     private capabilityService: CapabilityService,
     private i18n: TranslationService,
+    private confirm: ConfirmDialogService,
     private cdr: ChangeDetectorRef,
   ) {}
 
@@ -208,6 +210,12 @@ export class LeaveComponent implements OnInit {
   }
 
   /** A blackout the chosen dates touch, shown before the server refuses. */
+  /** Why the request cannot be sent yet. */
+  get formMissing(): string | null {
+    if (!this.start || !this.end) return 'leave.request.pickDates';
+    return this.end < this.start ? 'leave.request.endBeforeStart' : null;
+  }
+
   get blackoutHit(): LeaveBlackout | undefined {
     if (!this.formValid) return undefined;
     return this.blackouts.find((b) => b.start_date <= this.end && b.end_date >= this.start);
@@ -231,8 +239,22 @@ export class LeaveComponent implements OnInit {
       });
   }
 
-  act(request: LeaveRequest, action: LeaveAction): void {
+  async act(request: LeaveRequest, action: LeaveAction): Promise<void> {
     if (this.busy) return;
+    // A rejection cannot be taken back, so it is asked first.
+    if (action === 'reject') {
+      const ok = await this.confirm.confirm({
+        title: this.i18n.t('leave.rejectConfirm.title'),
+        message: this.i18n.t('leave.rejectConfirm.message', {
+          name: this.employeeName(request.employee_id),
+          from: request.start_date,
+          to: request.end_date,
+        }),
+        confirmLabel: this.i18n.t('leave.reject'),
+        danger: true,
+      });
+      if (!ok || this.busy) return;
+    }
     this.busy = true;
     this.error = null;
     const comment = this.comments[request.id]?.trim() || undefined;

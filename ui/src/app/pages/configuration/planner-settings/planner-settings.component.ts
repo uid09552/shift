@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -934,6 +934,7 @@ const DEFAULT_BAND: { min: number; max: number } = { min: 30, max: 45 };
 export class PlannerSettingsComponent implements OnInit {
   private readonly plannerSettingsService = inject(PlannerSettingsService);
   private readonly translations = inject(TranslationService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly templates = USE_CASE_TEMPLATES;
 
@@ -1416,6 +1417,13 @@ export class PlannerSettingsComponent implements OnInit {
   // ── Persistence ───────────────────────────────────────────────
 
   save(): void {
+    const invalid = this.host.nativeElement.querySelector<HTMLElement>('input[aria-invalid="true"]');
+    if (invalid) {
+      this.showMessage('form.fixMarkedFields', 'error');
+      // Focusing scrolls to the field: the message alone is far from it.
+      invalid.focus();
+      return;
+    }
     this.saving = true;
     this.message = null;
 

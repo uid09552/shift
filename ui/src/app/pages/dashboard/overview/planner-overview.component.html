@@ -38,7 +38,8 @@
             <li>
               <a routerLink="/kalender" [queryParams]="{ month: m.month }" class="flex items-center gap-3 rounded-lg py-3 text-sm text-gray-700 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-gray-300 dark:hover:text-brand-400" [attr.data-testid]="'needs-you-item-month-' + m.month">
                 <span class="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-semibold tabular-nums" [ngClass]="m.deadline === 'overdue' ? 'bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400' : 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400'">
-                  @if (m.deadline === 'overdue') { ! } @else { {{ 'overview.needs.daysLeft' | t: { count: daysUntil(m.publish_by) } }} }
+                  @let left = daysUntil(m.publish_by);
+                  @if (m.deadline === 'overdue') { ! } @else if (left < 0) { {{ (left === -1 ? 'overview.needs.dayOver' : 'overview.needs.daysOver') | t: { count: -left } }} } @else { {{ 'overview.needs.daysLeft' | t: { count: left } }} }
                 </span>
                 <span class="flex-1">
                   <span class="font-medium">{{ monthName(m.month) }}</span>
