@@ -122,20 +122,20 @@ type Preset = 'thisMonth' | 'lastMonth' | 'thisQuarter' | 'last3Months' | 'last6
 
           <!-- Everyone, sortable by any column -->
           <div class="table-scroll mt-4">
-            <table class="table-base" data-testid="fairness-table">
+            <table class="table-base [&_td]:!px-2" data-testid="fairness-table">
               <thead class="table-head">
                 <tr>
                   @for (col of columns; track col.key) {
                     <th
                       scope="col"
-                      class="table-th"
+                      class="table-th !whitespace-normal !px-2 align-bottom"
                       [class.table-num]="col.key !== 'employee_name'"
                       [attr.aria-sort]="sortColumn === col.key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"
                     >
                       <button
                         type="button"
                         (click)="sortBy(col.key)"
-                        class="inline-flex items-center gap-1 whitespace-nowrap text-xs transition-colors hover:text-gray-800 dark:hover:text-white"
+                        class="inline-flex items-center gap-1 text-xs transition-colors hover:text-gray-800 dark:hover:text-white"
                         [class.text-gray-800]="sortColumn === col.key"
                         [class.dark:text-white]="sortColumn === col.key"
                         [attr.data-testid]="'fairness-sort-' + col.key"

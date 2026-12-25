@@ -29,8 +29,8 @@ export class ButtonComponent {
   get sizeClasses(): string {
     // Cloudscape button: bold 14/20, 20px radius, 4px 20px padding (32px high); sm is the compact toolbar size.
     return this.size === 'sm'
-      ? 'h-7 px-4 text-sm font-bold leading-5 rounded-[20px]'
-      : 'h-8 px-5 text-sm font-bold leading-5 rounded-[20px]';
+      ? 'h-7 px-4 text-sm font-bold leading-5 whitespace-nowrap rounded-[20px]'
+      : 'h-8 px-5 text-sm font-bold leading-5 whitespace-nowrap rounded-[20px]';
   }
 
   get variantClasses(): string {

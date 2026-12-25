@@ -72,7 +72,7 @@ import { ROLE_OPTIONS } from './user-roles';
 
       <!-- Members -->
       <div class="table-card">
-        <div class="flex items-center justify-between px-5 py-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div>
             <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ 'users.overview' | t }}</h3>
             <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ 'users.overviewSub' | t }}</p>

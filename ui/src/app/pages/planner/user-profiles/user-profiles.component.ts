@@ -48,11 +48,11 @@ import { NoResultsComponent } from '../../../shared/components/ui/no-results/no-
 
     <!-- User Profiles Table -->
     <div class="table-card">
-      <div class="flex items-center justify-between px-5 py-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
           {{ 'userProfiles.overview' | t }}
         </h3>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <app-button size="sm" variant="outline" (btnClick)="downloadTemplate()">
             {{ 'config.downloadTemplate' | t }}
           </app-button>
