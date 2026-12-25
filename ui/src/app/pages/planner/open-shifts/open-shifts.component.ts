@@ -8,6 +8,7 @@ import { ErrorNoticeComponent } from '../../../shared/components/ui/error-notice
 import { LoadErrorComponent } from '../../../shared/components/ui/load-error/load-error.component';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
+import { ServerTextPipe } from '../../../shared/i18n/server-text.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { Employee, EmployeeService } from '../../../shared/services/employee.service';
 import { OpenShift, OpenShiftGap, OpenShiftService } from '../../../shared/services/open-shift.service';
@@ -30,7 +31,7 @@ function iso(date: Date): string {
 @Component({
   selector: 'app-open-shifts',
   standalone: true,
-  imports: [EmptyStateComponent, SkeletonComponent, CommonModule, FormsModule, PageBreadcrumbComponent, TranslatePipe, ErrorNoticeComponent, LoadErrorComponent],
+  imports: [EmptyStateComponent, SkeletonComponent, CommonModule, FormsModule, PageBreadcrumbComponent, TranslatePipe, ServerTextPipe, ErrorNoticeComponent, LoadErrorComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './open-shifts.component.html',
 })

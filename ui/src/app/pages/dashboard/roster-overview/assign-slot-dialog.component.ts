@@ -6,6 +6,7 @@ import { LoadErrorComponent } from '../../../shared/components/ui/load-error/loa
 import { ModalComponent } from '../../../shared/components/ui/modal/modal.component';
 import { SkeletonComponent } from '../../../shared/components/ui/skeleton/skeleton.component';
 import { TranslatePipe } from '../../../shared/i18n/translate.pipe';
+import { ServerTextPipe } from '../../../shared/i18n/server-text.pipe';
 import { TranslationService } from '../../../shared/i18n/translation.service';
 import { Employee } from '../../../shared/services/employee.service';
 import { OpenShiftService } from '../../../shared/services/open-shift.service';
@@ -32,7 +33,7 @@ interface Candidate {
  */
 @Component({
   selector: 'app-assign-slot-dialog',
-  imports: [ButtonComponent, ErrorNoticeComponent, LoadErrorComponent, ModalComponent, SkeletonComponent, TranslatePipe],
+  imports: [ButtonComponent, ErrorNoticeComponent, LoadErrorComponent, ModalComponent, SkeletonComponent, TranslatePipe, ServerTextPipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-modal [isOpen]="true" ariaLabelledby="assign-slot-title" className="m-4 max-w-[560px] p-5 sm:p-6" (close)="closed.emit()">
@@ -77,7 +78,7 @@ interface Candidate {
                   @for (c of others; track c.employee.id) {
                     <li class="text-sm text-gray-700 dark:text-gray-300">
                       {{ c.employee.name }}
-                      <span class="block text-xs text-gray-500 dark:text-gray-400">{{ c.reasons.join(' · ') }}</span>
+                      <span class="block text-xs text-gray-500 dark:text-gray-400">{{ c.reasons.join('; ') | serverText }}</span>
                     </li>
                   }
                 </ul>
