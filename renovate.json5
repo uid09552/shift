@@ -181,6 +181,15 @@
       enabled: false,
     },
 
+    // jasmine-core 7 stops the whole Karma run before the first test ("Cannot
+    // assign to read only property 'describe'"), and no pipeline runs these
+    // tests to catch it. Lift this once `npx ng test` passes with 7.
+    {
+      matchFileNames: ['ui/**'],
+      matchPackageNames: ['jasmine-core', '@types/jasmine'],
+      allowedVersions: '<7',
+    },
+
     // ---- Container images --------------------------------------------------
     // The planner and agent share a base image; the docs job uses the same
     // Python line. Move them together.
