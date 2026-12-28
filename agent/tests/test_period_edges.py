@@ -75,3 +75,19 @@ def test_a_holiday_on_a_weekend_already_worked_adds_no_weekend():
     rules["holidays"] = ["2026-09-01"]
     report = validate(rules, _result({"anna": [("2026-09-01", "early")]}))
     assert _finding(report, "personal_max_weekends") is None
+
+
+def test_a_streak_from_before_the_period_blocks_the_next_day():
+    from datetime import date
+
+    from shift_agent.agent.repair import _Plan, _Rules
+    from tests.test_replacement import _emp, _rules
+
+    rules = _rules([_emp("anna")], max_consecutive_days=3)
+    rules["history"] = [
+        {"employee_id": "anna", "date": d, "shift_id": "early"}
+        for d in ("2026-08-29", "2026-08-30", "2026-08-31")
+    ]
+    reason = _Rules(rules).blocking_reason("anna", date(2026, 9, 1), "early", "ward", _Plan())
+    assert reason.code == "max_consecutive_days"
+    assert reason.params == {"count": 4, "limit": 3}

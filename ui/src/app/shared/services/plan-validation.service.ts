@@ -40,6 +40,39 @@ export interface CellFix {
   edits: CellFixEdit[];
 }
 
+/** One checkable fact or rule, worded by the page from its code (`scheduler.explain.reason.*`). */
+export interface ExplanationReason {
+  code: string;
+  params: Record<string, string | number | null>;
+  /** Set when the reason holds at this station only. */
+  workstation: string | null;
+}
+
+export interface WishExplanation {
+  shift_id: string;
+  shift_name: string;
+  outcome: 'fulfilled' | 'impossible' | 'blocked' | 'outweighed';
+  reasons: ExplanationReason[];
+  /** Reasons beyond the listed ones. */
+  more: number;
+}
+
+/** Why one employee-day of a proposal looks the way it does. */
+export interface DayExplanation {
+  employee_name: string;
+  date: string;
+  assignment: {
+    shift_name: string;
+    workstation_name: string | null;
+    reasons: ExplanationReason[];
+    qualification: 'exact' | 'higher' | null;
+    breaks: ExplanationReason[];
+    against: 'preferred_off'[];
+    colleagues: { could: number; names: string[]; busy: number; ruled_out: number };
+  } | null;
+  wishes: WishExplanation[];
+}
+
 /**
  * Breaches of the labor-law profile, kept apart from the ward's own rules —
  * a breach here is never listed among `findings` too. `compliant` is null
@@ -154,6 +187,15 @@ export class PlanValidationService {
   /** What could be done about one flagged employee-day; read-only, nothing is changed. */
   cellFixes(resultId: string, employeeId: string, date: string): Observable<{ fixes: CellFix[] }> {
     return this.http.post<{ fixes: CellFix[] }>(`${this.apiUrl}/plan/cell-fixes`, {
+      result_id: resultId,
+      employee_id: employeeId,
+      date,
+    });
+  }
+
+  /** Why someone works this day, and why a wish was not met; read-only. */
+  explainDay(resultId: string, employeeId: string, date: string): Observable<DayExplanation> {
+    return this.http.post<DayExplanation>(`${this.apiUrl}/plan/explain`, {
       result_id: resultId,
       employee_id: employeeId,
       date,

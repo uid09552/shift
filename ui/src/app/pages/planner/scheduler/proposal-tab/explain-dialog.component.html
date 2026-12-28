@@ -1,0 +1,87 @@
+<app-modal [isOpen]="!!target" (close)="closed.emit()" [showCloseButton]="false" ariaLabelledby="explain-title" className="mx-4 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
+  @if (target) {
+    <div data-testid="explain-dialog">
+      <h3 id="explain-title" class="type-container-title text-gray-900 dark:text-white/90">{{ target.employeeName }}</h3>
+      <p class="text-sm text-gray-500 dark:text-gray-400">{{ dateLabel }}</p>
+
+      <div class="mt-4 space-y-4 text-sm text-gray-900 dark:text-gray-300" aria-live="polite">
+        @if (failed) {
+          <app-load-error [message]="'scheduler.explain.failed' | t" (retry)="load()" />
+        } @else if (!explanation) {
+          <p role="status">{{ 'scheduler.explain.loading' | t }}</p>
+        } @else {
+          @if (explanation.assignment; as a) {
+            <section class="space-y-2">
+              <h4 class="type-label text-gray-900 dark:text-white/90">{{ 'scheduler.explain.whyHere' | t: { name: explanation.employee_name } }}</h4>
+              <p class="text-gray-700 dark:text-gray-300">{{ a.shift_name }}@if (a.workstation_name) { · {{ a.workstation_name }} }</p>
+              @if (a.reasons.length) {
+                <ul class="list-disc space-y-1 pl-5">
+                  @for (reason of a.reasons; track $index) {
+                    <li>{{ text(reason) }}</li>
+                  }
+                </ul>
+              } @else {
+                <p>{{ 'scheduler.explain.noReason' | t }}</p>
+              }
+              @if (a.qualification) {
+                <p>{{ 'scheduler.explain.qualification.' + a.qualification | t }}</p>
+              }
+              <p>
+                {{ (a.colleagues.could ? 'scheduler.explain.colleagues.some' : 'scheduler.explain.colleagues.none')
+                   | t: { count: a.colleagues.could, names: a.colleagues.names.join(', '), busy: a.colleagues.busy, out: a.colleagues.ruled_out } }}
+              </p>
+              @if (a.breaks.length) {
+                <div class="rounded-xl border border-error-500 p-3 dark:border-error-400">
+                  <p class="font-bold text-error-600 dark:text-error-400">{{ 'scheduler.explain.breaks' | t }}</p>
+                  <ul class="list-disc pl-5">
+                    @for (reason of a.breaks; track $index) {
+                      <li>{{ text(reason) }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+              @for (against of a.against; track against) {
+                <p class="text-gray-700 dark:text-gray-300">{{ 'scheduler.explain.against.' + against | t }}</p>
+              }
+            </section>
+          }
+
+          @if (explanation.wishes.length) {
+            <section class="space-y-3">
+              <h4 class="type-label text-gray-900 dark:text-white/90">{{ (notMet ? 'scheduler.explain.whyNotWish' : 'scheduler.explain.wish') | t }}</h4>
+              @for (wish of explanation.wishes; track wish.shift_id) {
+                <div class="space-y-1">
+                  <p class="text-gray-700 dark:text-gray-300">{{ 'scheduler.explain.wishedShift' | t: { shift: wish.shift_name } }}</p>
+                  <p>{{ 'scheduler.explain.outcome.' + wish.outcome | t }}</p>
+                  @if (wish.reasons.length) {
+                    <ul class="list-disc space-y-1 pl-5">
+                      @for (reason of wish.reasons; track $index) {
+                        <li>{{ text(reason) }}</li>
+                      }
+                    </ul>
+                  }
+                  @if (wish.more) {
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ 'scheduler.explain.more' | t: { count: wish.more } }}</p>
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          @if (!explanation.assignment && !explanation.wishes.length) {
+            <p>{{ 'scheduler.explain.nothing' | t }}</p>
+          }
+          <p class="text-xs text-gray-500 dark:text-gray-400">{{ 'scheduler.explain.note' | t }}</p>
+        }
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex gap-2">
+          <app-button size="sm" variant="outline" [disabled]="date <= periodStart" (btnClick)="step(-1)" data-testid="explain-prev">{{ 'scheduler.explain.prevDay' | t }}</app-button>
+          <app-button size="sm" variant="outline" [disabled]="date >= periodEnd" (btnClick)="step(1)" data-testid="explain-next">{{ 'scheduler.explain.nextDay' | t }}</app-button>
+        </div>
+        <app-button size="sm" variant="outline" (btnClick)="closed.emit()" data-testid="explain-close">{{ 'common.close' | t }}</app-button>
+      </div>
+    </div>
+  }
+</app-modal>
