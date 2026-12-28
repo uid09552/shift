@@ -82,7 +82,7 @@ from shift_agent.agent.documents import (
 )
 from shift_agent.agent.graph import build_graph, connect_mcp, disconnect_mcp
 from shift_agent.llm import build_llm
-from shift_agent.agent import repair, replacement, roster, validation
+from shift_agent.agent import explain, repair, replacement, roster, validation
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -576,6 +576,53 @@ def create_app(knowledge_path: str | None = None) -> Flask:
         finally:
             reset_forwarded_token(reset_token)
         return jsonify({"result_id": result_id, "employee_id": employee_id, "date": day_text, "fixes": fixes})
+
+    @app.route("/api/v1/plan/explain", methods=["POST"])
+    @require_auth
+    def explain_plan_cell():
+        """Why one employee-day of a proposed plan looks the way it does.
+
+        Body: { "result_id": str, "employee_id": str, "date": "YYYY-MM-DD" }
+        Response: the assignment and the day's wishes — see
+        ``explain.explain_day``. Read-only, derived from the rules, not written
+        by the model. The data is read with the caller's own token, so only
+        those who may read proposals get an answer.
+        """
+        if not request.is_json:
+            return jsonify({"error": "Content-Type must be application/json"}), 415
+
+        data = request.get_json(silent=True) or {}
+        result_id = data.get("result_id")
+        employee_id = data.get("employee_id")
+        day_text = data.get("date")
+        if not all(isinstance(v, str) and v for v in (result_id, employee_id, day_text)):
+            return jsonify({"error": "Missing 'result_id', 'employee_id' or 'date' (strings)"}), 400
+        try:
+            day = _date.fromisoformat(day_text)
+        except ValueError:
+            return jsonify({"error": "'date' must be YYYY-MM-DD"}), 400
+
+        reset_token = set_forwarded_token(_request_token())
+        try:
+            with telemetry.span("agent.explain_plan_cell", **{"agent.result_id": result_id}):
+                try:
+                    graph = _get_or_create_graph()
+                except Exception:
+                    logger.exception("Graph build / MCP connection failed")
+                    return jsonify({"error": "Agent backend unavailable"}), 503
+                try:
+                    rules, result, capability_names = validation.collect(
+                        graph.mcp_client.call_sync, result_id
+                    )
+                    explanation = explain.explain_day(rules, result, employee_id, day, capability_names)
+                except (validation.ValidationError, repair.RepairError) as exc:
+                    return jsonify({"error": str(exc)}), 404
+                except Exception:
+                    logger.exception("Could not explain plan %s", result_id)
+                    return jsonify({"error": "The explanation could not be worked out."}), 502
+        finally:
+            reset_forwarded_token(reset_token)
+        return jsonify({"result_id": result_id, **explanation})
 
     # ---- Short-notice replacement (auth-protected) ----
     @app.route("/api/v1/roster/replacements", methods=["POST"])

@@ -43,6 +43,7 @@ import { PlanConflict } from '../../../../shared/services/planner.service';
 import { isoDate } from '../plan-inputs';
 import { RosterCell } from '../plan-changes';
 import { SCHEDULER_UNDO_SCOPE, SchedulerStore } from '../scheduler.store';
+import { ExplainDialogComponent, ExplainTarget } from './explain-dialog.component';
 import { NoResultsComponent } from '../../../../shared/components/ui/no-results/no-results.component';
 
 interface DayInfo {
@@ -78,7 +79,7 @@ function monday(d: Date): Date {
 @Component({
   selector: 'app-scheduler-proposal-tab',
   standalone: true,
-  imports: [NoResultsComponent, FormsModule, RouterLink, CalendarNavComponent, CalendarTableComponent, ModalComponent, SkeletonComponent, EmptyStateComponent, ButtonComponent, TranslatePipe],
+  imports: [NoResultsComponent, FormsModule, RouterLink, CalendarNavComponent, CalendarTableComponent, ModalComponent, SkeletonComponent, EmptyStateComponent, ButtonComponent, ExplainDialogComponent, TranslatePipe],
   templateUrl: './proposal-tab.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
@@ -101,7 +102,8 @@ export class ProposalTabComponent implements OnInit, DoCheck, OnDestroy {
 
   /** Employee rows picked for a bulk action. */
   editSelectedIds = new Set<string>();
-  selectedCellDetail: { rowName: string; date: Date; cell: CalendarTableCellData } | null = null;
+  selectedCellDetail: { rowId: string; rowName: string; date: Date; cell: CalendarTableCellData } | null = null;
+  explaining: ExplainTarget | null = null;
   editingAssignment: EditingAssignment | null = null;
 
   searchTerm = '';
@@ -419,11 +421,24 @@ export class ProposalTabComponent implements OnInit, DoCheck, OnDestroy {
   // ── Cell detail ───────────────────────────────────────────────────
 
   onTableCellClick(event: CalendarTableCellClickEvent): void {
-    this.selectedCellDetail = { rowName: event.row.name, date: event.day.date, cell: event.cell };
+    this.selectedCellDetail = { rowId: event.row.id, rowName: event.row.name, date: event.day.date, cell: event.cell };
   }
 
   closeCellDetail(): void {
     this.selectedCellDetail = null;
+  }
+
+  // ── Explanation of one day ───────────────────────────────────────
+
+  openExplain(employeeId: string, employeeName: string, date: string): void {
+    this.explaining = { employeeId, employeeName, date };
+  }
+
+  explainFromDetail(): void {
+    const detail = this.selectedCellDetail;
+    if (!detail) return;
+    this.closeCellDetail();
+    this.openExplain(detail.rowId, detail.rowName, isoDate(detail.date));
   }
 
   formatModalDate(date: Date): string {
@@ -463,6 +478,13 @@ export class ProposalTabComponent implements OnInit, DoCheck, OnDestroy {
           action: () => this.editCell(employee, date, { status: 'unassigned', shiftId: null, workstationId: null }, 'undo.proposal.cleared'),
         });
       }
+      items.push({
+        label: t('scheduler.explain.menu'),
+        testId: 'explain-day',
+        // The agent reads the stored plan.
+        disabled: this.store.savingSchedule,
+        action: () => this.openExplain(employee.id, employee.name, date),
+      });
       this.contextMenu.open(evt.event, items);
       return;
     }

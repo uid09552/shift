@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ContextMenuService } from '../../../../shared/components/ui/context-menu/context-menu.service';
 import { isoDate } from '../plan-inputs';
 import { buildProposalGrids } from '../proposal-grid';
 import { PlanCheckState } from '../plan-check.state';
@@ -50,6 +51,29 @@ describe('ProposalTabComponent', () => {
     component.nextWeek();
     component.ngDoCheck();
     expect(isoDate(component.weekStart)).not.toBe(thisWeek);
+  });
+
+  it('offers an explanation of a day in the employee view only, not while saving', () => {
+    const menu = TestBed.inject(ContextMenuService);
+    const open = spyOn(menu, 'open');
+    store.selectedResult = result('d', '2099-01-05', '2099-01-05');
+    const click = { event: new MouseEvent('contextmenu'), row: { id: 'anna', name: 'Anna' }, day: { date: new Date(2099, 0, 5) }, cell: { groups: [] } } as any;
+    const item = () => (open.calls.mostRecent()?.args[1] ?? []).find((i) => i.testId === 'explain-day');
+
+    component.viewMode = 'employee';
+    component.onCellContextMenu(click);
+    expect(item()!.disabled).toBeFalsy();
+    item()!.action!();
+    expect(component.explaining).toEqual({ employeeId: 'anna', employeeName: 'Anna', date: '2099-01-05' });
+
+    store.savingSchedule = true;
+    component.onCellContextMenu(click);
+    expect(item()!.disabled).toBeTrue();
+
+    open.calls.reset();
+    component.viewMode = 'workstation';
+    component.onCellContextMenu(click);
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('colours each shift as the Schedule page does', () => {

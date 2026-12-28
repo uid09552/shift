@@ -221,6 +221,20 @@ minimum). Each option carries `edits` the page applies as ordinary, undoable
 proposal edits. The options come from the repair's rules (`repair.cell_fixes`);
 why a colleague may not take the slot is never returned.
 
+## Explaining a day
+
+`POST /api/v1/plan/explain` — `{result_id, employee_id, date}` — answers why
+this person works that day and why a shift wish was not met, read-only and
+without a model (`explain.py`). The solver records no reasons, so only checkable
+facts are stated: the rules applied to the plan as it is now, plus fixed
+assignments, the published roster, wishes, minimum staffing and the home
+workstation. A wish is `fulfilled`, `impossible` (the rules never allow it),
+`blocked` (by the rest of the plan) or `outweighed` (nothing forbids it).
+Reasons are codes (`REASON_CODES`) the UI words in its language. Every
+labor-law reason is `labor_law` without statute or limit, and colleagues who may
+not take the slot are only counted. Locks and per-run settings are not in the
+result, so they are not considered.
+
 ## Plan repair
 
 `POST /api/v1/plan/fix` answers the planner's next question: *then put it

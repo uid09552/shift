@@ -273,6 +273,19 @@ def _safe_date(value: Any) -> date | None:
         return None
 
 
+class Reason(str):
+    """A blocking reason: the English sentence, plus the rule and its numbers so
+    a page can word it in its own language."""
+
+    code: str
+    params: dict
+
+    def __new__(cls, text: str, code: str, **params: Any) -> "Reason":
+        self = super().__new__(cls, text)
+        self.code, self.params = code, params
+        return self
+
+
 # ---------------------------------------------------------------------------
 # The plan, as something that can be changed
 # ---------------------------------------------------------------------------
@@ -510,12 +523,13 @@ class _Rules:
                 after += 1
             limit = self.cfg["max_consecutive_nights"]
             if before + 1 + after > limit:
-                yield f"would be {before + 1 + after} night shifts in a row (limit {limit})"
+                yield Reason(f"would be {before + 1 + after} night shifts in a row (limit {limit})",
+                             "max_consecutive_nights", count=before + 1 + after, limit=limit)
         owed = self.recovery_days(shift_id, day)
         if not (joins and night(1)):
             for offset in range(1, owed + 1):
                 if self.shift_on(employee_id, day + timedelta(days=offset), plan):
-                    yield f"owes {owed} recovery day(s) afterwards"
+                    yield Reason(f"owes {owed} recovery day(s) afterwards", "recovery_after", days=owed)
                     break
         if joins and night(-1):
             return
@@ -523,7 +537,8 @@ class _Rules:
             earlier = day - timedelta(days=offset)
             worked = self.shift_on(employee_id, earlier, plan)
             if worked and self.recovery_days(worked, earlier) >= offset:
-                yield f"still recovering from the {self.shift_name(worked)} on {earlier.isoformat()}"
+                yield Reason(f"still recovering from the {self.shift_name(worked)} on {earlier.isoformat()}",
+                             "recovery_before", shift=self.shift_name(worked), date=earlier.isoformat())
                 break
 
     def _rest_between(self, first: str, day: date, second: str, following: date) -> float | None:
@@ -555,13 +570,20 @@ class _Rules:
                 rest = self._rest_between(previous, earlier, shift_id, day)
                 if rest is not None and rest < self.min_rest_before(employee_id, day):
                     when = "the previous day's" if gap == 1 else "an earlier"
-                    yield f"only {rest:.1f} h rest after {when} shift"
+                    yield self._rest_reason(f"only {rest:.1f} h rest after {when} shift", "rest_before", rest)
             following = self.shift_on(employee_id, later, plan)
             if following and self.needs_rest(following) and not recovering(shift_id, day, following, gap):
                 rest = self._rest_between(shift_id, day, following, later)
                 if rest is not None and rest < self.min_rest_before(employee_id, later):
                     when = "the next day's" if gap == 1 else "a later"
-                    yield f"only {rest:.1f} h rest before {when} shift"
+                    yield self._rest_reason(f"only {rest:.1f} h rest before {when} shift", "rest_after", rest)
+
+    def _rest_reason(self, text: str, code: str, rest: float) -> Reason:
+        # Short of the law's stricter limit only: the hours would tell a minor
+        # apart from everybody else, so it is reported as the law alone.
+        if rest >= (self.cfg["min_rest_hours"] or 0):
+            return Reason(text, "labor_law")
+        return Reason(text, code, hours=round(rest, 1))
 
     def recovery_days(self, shift_id: str, day: date) -> int:
         """Free days owed after working this shift on this day."""
@@ -606,48 +628,54 @@ class _Rules:
         """The half of the question that does not depend on the rest of the plan
         — exactly the conditions under which the solver creates a variable."""
         if employee_id not in self.employees:
-            return "not in this plan's staff list"
+            return Reason("not in this plan's staff list", "unknown_employee")
         if shift_id not in self.shifts:
-            return "unknown shift"
+            return Reason("unknown shift", "unknown_shift")
         if not (self.start <= day <= self.end):
-            return "outside the planning period"
+            return Reason("outside the planning period", "outside_period")
         if self.weekday_time(shift_id, day) is None:
-            return f"{self.shift_name(shift_id)} does not run on that weekday"
+            return Reason(f"{self.shift_name(shift_id)} does not run on that weekday",
+                          "shift_not_operating", shift=self.shift_name(shift_id))
         if shift_id not in self.available_shifts.get(employee_id, set()):
-            return f"does not work the {self.shift_name(shift_id)}"
+            return Reason(f"does not work the {self.shift_name(shift_id)}",
+                          "shift_not_available", shift=self.shift_name(shift_id))
         if day.isoformat() in self.unavailable.get(employee_id, set()):
-            return "away that day"
+            return Reason("away that day", "employee_unavailable")
         if (day.isoformat(), shift_id) in self.blocked.get(employee_id, set()):
-            return f"does not work the {self.shift_name(shift_id)} that day"
+            return Reason(f"does not work the {self.shift_name(shift_id)} that day",
+                          "shift_blocked", shift=self.shift_name(shift_id))
         if (
             (self.employees.get(employee_id) or {}).get("no_night_shifts")
             and (self.shifts.get(shift_id) or {}).get("is_night_shift")
         ):
-            return "does not work night shifts (personal limit)"
+            return Reason("does not work night shifts (personal limit)", "personal_no_nights")
         reason = self._legal_day_reason(employee_id, day, shift_id)
         if reason:
-            return reason
+            return Reason(reason, "labor_law")
         if workstation_id is None:
             return None
         workstation = self.workstations.get(workstation_id)
         if workstation is None:
-            return "unknown workstation"
+            return Reason("unknown workstation", "unknown_workstation")
         if shift_id not in set(workstation.get("operating_shifts") or []):
-            return f"{self.workstation_name(workstation_id)} does not run that shift"
+            return Reason(f"{self.workstation_name(workstation_id)} does not run that shift",
+                          "workstation_shift_mismatch", station=self.workstation_name(workstation_id))
         if not self.workstation_open(workstation_id, day):
-            return f"{self.workstation_name(workstation_id)} is closed that day"
+            return Reason(f"{self.workstation_name(workstation_id)} is closed that day",
+                          "workstation_unavailable", station=self.workstation_name(workstation_id))
         if self.compat(employee_id, workstation_id, day) is None:
             if self.compat(employee_id, workstation_id) is not None:
                 employee = self.employees.get(employee_id) or {}
                 expired = sorted(set(employee.get("skills") or []) - skills_on(employee, day))
                 names = ", ".join(self.capability_names.get(c, c) for c in expired)
-                return f"{names} expired before that day"
+                return Reason(f"{names} expired before that day", "capability_expired", skills=names)
             missing = sorted(
                 self.capability_names.get(c, c)
                 for c in (workstation.get("required_skills") or [])
                 if c not in set((self.employees.get(employee_id) or {}).get("skills") or [])
             )
-            return f"lacks {', '.join(missing) or 'a required qualification'}"
+            return Reason(f"lacks {', '.join(missing) or 'a required qualification'}",
+                          "missing_skills", skills=", ".join(missing))
         return None
 
     def _legal_day_reason(self, employee_id: str, day: date, shift_id: str) -> str | None:
@@ -753,19 +781,22 @@ class _Rules:
             yield reason
 
         if plan.get(employee_id, day) is not None:
-            yield "already has a shift that day"
+            yield Reason("already has a shift that day", "double_booking")
 
         # Staffing maximums — hard in the solver, both per shift and per station.
         weekday_time = self.weekday_time(shift_id, day)
         maximum = (weekday_time or {}).get("max_employees")
         if maximum is not None and plan.per_shift.get((day, shift_id), 0) + 1 > maximum:
-            yield f"{self.shift_name(shift_id)} is already full on {day.isoformat()}"
+            yield Reason(f"{self.shift_name(shift_id)} is already full on {day.isoformat()}",
+                         "shift_over_max", shift=self.shift_name(shift_id))
         if workstation_id:
             ws_max = (self.workstations.get(workstation_id) or {}).get("max_employees")
             if ws_max is not None and plan.per_ws.get((day, shift_id, workstation_id), 0) + 1 > ws_max:
-                yield f"{self.workstation_name(workstation_id)} is already full on {day.isoformat()}"
+                yield Reason(f"{self.workstation_name(workstation_id)} is already full on {day.isoformat()}",
+                             "workstation_over_max", station=self.workstation_name(workstation_id))
 
-        worked = plan.days_by_employee.get(employee_id) or set()
+        # With the confirmed days around the period, as the plan check counts.
+        worked = self.worked_days(employee_id, plan)
 
         yield from self._recovery_reasons(employee_id, day, shift_id, plan)
 
@@ -784,7 +815,8 @@ class _Rules:
                 streak += 1
                 probe += timedelta(days=1)
             if streak > limit:
-                yield f"would be {streak} working days in a row (limit {limit})"
+                yield Reason(f"would be {streak} working days in a row (limit {limit})",
+                             "max_consecutive_days", count=streak, limit=limit)
 
         # Personal night / weekend caps per calendar month — hard only in
         # hard personal_limits_mode; in soft mode the solver may go over.
@@ -794,7 +826,7 @@ class _Rules:
 
         reason = self._legal_window_reason(employee_id, day, shift_id, plan)
         if reason:
-            yield reason
+            yield Reason(reason, "labor_law")
 
         if self.mix_rules or self.pair_rules:
             def cell_of(other: str, iso: str) -> Cell | None:
@@ -807,10 +839,12 @@ class _Rules:
                     if d == on and s == slot_shift and (slot_ws is None or w == slot_ws)
                 ]
 
-            yield from skill_mix.placement_reasons(
-                self.mix_rules, self.pair_rules, employee_id, day.isoformat(), shift_id, workstation_id,
-                cell_of, slot_people, self.skills, self.mix_catalog, self.employee_name,
-            )
+            for code, mix, pairs in (("skill_mix", self.mix_rules, []), ("pairing", [], self.pair_rules)):
+                for text in skill_mix.placement_reasons(
+                    mix, pairs, employee_id, day.isoformat(), shift_id, workstation_id,
+                    cell_of, slot_people, self.skills, self.mix_catalog, self.employee_name,
+                ):
+                    yield Reason(text, code)
 
         # Working days per calendar week, Monday to Sunday, as in the solver:
         # the days worked just outside the period count.
@@ -819,7 +853,8 @@ class _Rules:
             monday = day - timedelta(days=day.weekday())
             week = {monday + timedelta(days=i) for i in range(7)} - {day}
             if len(week & self.worked_days(employee_id, plan)) + 1 > weekly:
-                yield f"would be more than {weekly} working days in that week"
+                yield Reason(f"would be more than {weekly} working days in that week",
+                             "max_weekly_days", limit=weekly)
 
     def _personal_limit_reason(
         self, employee_id: str, day: date, shift_id: str, plan: _Plan
@@ -838,12 +873,14 @@ class _Rules:
         max_on_call = employee.get("max_on_call_per_month")
         if max_on_call is not None and on_call:
             if sum(1 for shift in month if legal.duty_type(shift) == "on_call") + 1 > max_on_call:
-                return f"would be more than {max_on_call} on-call duties this month (personal limit)"
+                return Reason(f"would be more than {max_on_call} on-call duties this month (personal limit)",
+                              "personal_max_on_call", limit=max_on_call)
         max_nights = employee.get("max_nights_per_month")
         if max_nights is not None and not on_call and (self.shifts.get(shift_id) or {}).get("is_night_shift"):
             nights = sum(1 for shift in month if shift.get("is_night_shift") and legal.duty_type(shift) != "on_call")
             if nights + 1 > max_nights:
-                return f"would be more than {max_nights} night shifts this month (personal limit)"
+                return Reason(f"would be more than {max_nights} night shifts this month (personal limit)",
+                              "personal_max_nights", limit=max_nights)
         max_weekends = employee.get("max_weekends_per_month")
         if max_weekends is not None and _weekend_key(day, self.holidays) is not None:
             saturday = _weekend_key(day, self.holidays)
@@ -854,7 +891,8 @@ class _Rules:
             }
             weekends = {s for s in weekends if (s.year, s.month) == (saturday.year, saturday.month)}
             if saturday not in weekends and len(weekends) + 1 > max_weekends:
-                return f"would be more than {max_weekends} weekends this month (personal limit)"
+                return Reason(f"would be more than {max_weekends} weekends this month (personal limit)",
+                              "personal_max_weekends", limit=max_weekends)
         return None
 
 

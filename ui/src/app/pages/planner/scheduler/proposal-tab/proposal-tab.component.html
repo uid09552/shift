@@ -244,9 +244,24 @@
           </div>
         }
       </div>
+      @if (viewMode === 'employee') {
+        <div class="mt-4 flex justify-end">
+          <app-button size="sm" variant="outline" [disabled]="store.savingSchedule" (btnClick)="explainFromDetail()" data-testid="explain-from-detail">
+            {{ 'scheduler.explain.menu' | t }}
+          </app-button>
+        </div>
+      }
     </div>
   }
 </app-modal>
+
+<app-explain-dialog
+  [resultId]="store.selectedResult?.id ?? null"
+  [target]="explaining"
+  [periodStart]="store.selectedResult?.result?.planning_period?.start_date ?? ''"
+  [periodEnd]="store.selectedResult?.result?.planning_period?.end_date ?? ''"
+  (closed)="explaining = null"
+/>
 
 <!-- Edit Assignment Modal -->
 <app-modal [isOpen]="!!editingAssignment" (close)="closeEditAssignment()" [showCloseButton]="false" ariaLabelledby="proposal-edit-title" className="mx-4 w-full max-w-sm rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">

@@ -120,7 +120,7 @@ One service per backend resource, in `ui/src/app/shared/services/`:
 | `rotation.service.ts` | `/rotation-patterns`, `/rotation-patterns/{id}/apply` |
 | `analysis.service.ts` | `/analysis/*`, including `/analysis/fairness` |
 | `audit-log.service.ts` | `/audit-logs` |
-| `plan-validation.service.ts` | the agent's `/agent/plan/validate` and `/agent/plan/fix` |
+| `plan-validation.service.ts` | the agent's `/agent/plan/validate`, `/agent/plan/fix`, `/agent/plan/cell-fixes` and `/agent/plan/explain` |
 | `organization-user.service.ts` | `/users`, `/users/{id}/roles` |
 | `info.service.ts` | `/info` — the version shown under the sidebar |
 | `user.service.ts` | `/self` — identity and `roles`, via `isAdmin()` / `canPlan()` |
@@ -163,6 +163,8 @@ the `tab` query parameter, so reloads and shared links keep it.
 - **Calculate** triggers a run, then polls `/planner/plan/{task_id}/status`
   until it settles. Above the button, the coverage check compares demand per
   shift and day with the staff who could take it, before anything is solved.
+- **Proposal** offers *Explain this day* in the employee view (cell menu and cell
+  dialog): why the person works, and why a wish was not met (see [Agent](agent.md)).
 - **Proposal** renders the returned plan by workstation or by employee, allows
   hand edits (employee view, right-click), and offers *Take as Plan*, which
   promotes the result into `confirmed_shift_plans`; the calendars and dashboard
