@@ -15,7 +15,9 @@
 # limitations under the License.
 #
 
-version: "3"
+# Development gateway with etcd and the Admin API (used by iam/bootstrap.sh).
+# Deployments use the standalone gateway in ../docker-compose.yml instead.
+# Copy .env.example to .env and fill it in first; there are no default secrets.
 
 services:
   apisix:
@@ -24,14 +26,19 @@ services:
     restart: always
     volumes:
       - ./apisix_conf/config.yaml:/usr/local/apisix/conf/config.yaml:ro
+    environment:
+      # Read by config.yaml as ${{NAME}}.
+      APISIX_ADMIN_KEY: ${APISIX_ADMIN_KEY:?is not set - see .env.example}
+      ETCD_ROOT_PASSWORD: ${ETCD_ROOT_PASSWORD:?is not set - see .env.example}
     depends_on:
       - etcd
     ports:
-      - "9180:9180/tcp"
       - "80:9080/tcp"
-      - "9091:9091/tcp"
       - "9443:9443/tcp"
-      - "9092:9092/tcp"
+      # Management ports: this machine only.
+      - "127.0.0.1:9180:9180/tcp" # Admin API
+      - "127.0.0.1:9091:9091/tcp" # metrics
+      - "127.0.0.1:9092:9092/tcp" # control API
     networks:
       - dev_backend
   etcd:
@@ -41,11 +48,9 @@ services:
       - etcd_data:/bitnami/etcd
     environment:
       ETCD_ENABLE_V2: "true"
-      ALLOW_NONE_AUTHENTICATION: "yes"
+      ETCD_ROOT_PASSWORD: ${ETCD_ROOT_PASSWORD:?is not set - see .env.example}
       ETCD_ADVERTISE_CLIENT_URLS: "http://etcd:2379"
       ETCD_LISTEN_CLIENT_URLS: "http://0.0.0.0:2379"
-    ports:
-      - "2379:2379/tcp"
     networks:
       - dev_backend
       

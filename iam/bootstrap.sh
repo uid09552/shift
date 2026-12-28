@@ -10,12 +10,14 @@ log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 
 APISIX_ADMIN_URL="${APISIX_ADMIN_URL:-http://localhost:9180}"
 ZITADEL_API_URL="${ZITADEL_API_URL:-http://localhost}"
-APISIX_API_KEY="${APISIX_API_KEY:-edd1c9f034335f136f87ad84b625c8f1}"
+# The gateway's APISIX_ADMIN_KEY (deploy/gateway/.env); no default.
+APISIX_API_KEY="${APISIX_API_KEY:-${APISIX_ADMIN_KEY:-}}"
 ORG_NAME="${ORG_NAME:-planner}"; PROJECT_NAME="${PROJECT_NAME:-planner}"
 SESSION_SECRET="${SESSION_SECRET:-$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')}"
 REDIRECT_URI="${REDIRECT_URI:-http://localhost/callback}"
 POST_LOGOUT_URI="${POST_LOGOUT_URI:-http://localhost/}"
 
+check_apisix_key() { [ -z "$APISIX_API_KEY" ] && { log_error "Set APISIX_ADMIN_KEY (the value in deploy/gateway/.env)"; exit 1; }; return 0; }
 check_zitadel() {
     log_info "Checking Zitadel at $ZITADEL_API_URL..."
     curl -s -f "$ZITADEL_API_URL/.well-known/openid-configuration" > /dev/null 2>&1 || { log_error "Zitadel not accessible"; exit 1; }
@@ -66,6 +68,7 @@ create_client() {
 }
 
 configure_gateway() {
+    check_apisix_key
     log_info "Configuring APISIX gateway..."
     [ ! -f .client-credentials.env ] && { log_error "No credentials"; exit 1; }
     source .client-credentials.env
@@ -88,6 +91,7 @@ configure_gateway() {
 }
 
 clean_gateway() {
+    check_apisix_key
     log_info "Removing APISIX routes..."
     for i in 10 11 100 101 102 103 104 105 106 107 108 109; do curl -s -X DELETE "$APISIX_ADMIN_URL/apisix/admin/routes/$i" -H "X-API-KEY: $APISIX_API_KEY" 2>/dev/null || true; done
     log_info "Gateway routes removed"
